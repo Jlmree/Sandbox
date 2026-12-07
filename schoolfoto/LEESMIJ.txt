@@ -49,7 +49,7 @@ bijvoorbeeld "OBS De Regenboog 2026".
 3. FOTO'S INLADEN
    - Kies de map met foto's (bijvoorbeeld van je geheugenkaart of je kopie daarvan).
    - Het programma zoekt de kaartjes en zet alle foto's na een kaartje bij dat kind,
-     tot het volgende kaartje. Reken op ongeveer 5 tot 10 minuten per 2000 foto's.
+     tot het volgende kaartje. Reken op ongeveer 3 tot 6 minuten per 2000 foto's.
    - Je originele foto's worden nooit verplaatst of veranderd.
 
 4. CONTROLEREN
@@ -57,6 +57,10 @@ bijvoorbeeld "OBS De Regenboog 2026".
      en per klas alle kinderen met het aantal foto's.
    - Selecteer foto's (Ctrl/Shift-klik voor meer), kies een kind bij "Toewijzen aan"
      (je kunt typen om te zoeken) en klik "Toewijzen".
+   - "Even controleren" (oranje) = kinderen bij wie waarschijnlijk foto's van een ander
+     kind staan, meestal omdat een kaartje vergeten of bewogen is.
+     Oplossing: klik de eerste foto van het juiste kind aan, kies dat kind bij
+     "Toewijzen aan" en klik "Vanaf deze foto toewijzen".
    - "Mislukt" = foto niet exporteren (ogen dicht, bewogen).
    - "Favoriet" = beste foto van dit kind (komt terug in het overzicht).
    - Dubbelklik op een foto om hem groot te bekijken; bladeren met de pijltjestoetsen.
@@ -68,6 +72,8 @@ bijvoorbeeld "OBS De Regenboog 2026".
        Groep_5\_Groepsfoto\Groep_5_groepsfoto_01.jpg
        overzicht_fotos.csv           (alle foto's per kind, te openen in Excel)
        leerlingen_zonder_foto.csv    (wie moet er nog op de inhaaldag?)
+   - Later iets aangepast? Exporteer gewoon opnieuw naar dezelfde map: foto's die
+     inmiddels bij een ander kind horen worden daar automatisch weggehaald.
 
 
 PRIVACY (AVG)

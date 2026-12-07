@@ -107,22 +107,25 @@ class FotoRaster(ttk.Frame):
         self.mini = mini
         self.bij_dubbelklik, self.bij_selectie = bij_dubbelklik, bij_selectie
         self.canvas = tk.Canvas(self, bg="#2b2b2b", highlightthickness=0)
-        sb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        sb = ttk.Scrollbar(self, orient="vertical", command=self._scroll)
         self.canvas.configure(yscrollcommand=sb.set)
         self.canvas.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
         self.fotos: list[kern.Foto] = []
         self.geselecteerd: set[int] = set()
         self.anker = None
-        self.canvas.bind("<Configure>", lambda e: self.teken())
+        self.canvas.bind("<Configure>", lambda e: self.teken_later())
         self.canvas.bind("<Button-1>", self._klik)
         self.canvas.bind("<Double-Button-1>", self._dubbel)
-        self.canvas.bind("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-e.delta / 120), "units"))
-        self.canvas.bind("<Button-4>", lambda e: self.canvas.yview_scroll(-3, "units"))
-        self.canvas.bind("<Button-5>", lambda e: self.canvas.yview_scroll(3, "units"))
+        self.canvas.configure(yscrollincrement=CEL_H // 3)
+        self.canvas.bind("<MouseWheel>", lambda e: self._scroll("scroll", int(-e.delta / 40) or (-1 if e.delta > 0 else 1), "units"))
+        self.canvas.bind("<Button-4>", lambda e: self._scroll("scroll", -3, "units"))
+        self.canvas.bind("<Button-5>", lambda e: self._scroll("scroll", 3, "units"))
+        self._teken_gepland = False
         self.canvas.bind("<Enter>", lambda e: self.canvas.focus_set())
         self.canvas.bind("<Control-a>", self._alles)
-        mini.bij_klaar = self.teken
+        self.toon_doel = None
+        mini.bij_klaar = self.teken_later
 
     def toon(self, fotos):
         self.fotos = list(fotos)
@@ -135,29 +138,53 @@ class FotoRaster(ttk.Frame):
     def kolommen(self):
         return max(1, self.canvas.winfo_width() // CEL_B)
 
+    def _scroll(self, *args):
+        self.canvas.yview(*args)
+        self.teken_later()
+
+    def teken_later(self):
+        if not self._teken_gepland:
+            self._teken_gepland = True
+            self.after(15, self.teken)
+
     def teken(self):
+        """Tekent alleen de rijen die in beeld zijn, zodat ook 3000 foto's vlot blijven."""
+        self._teken_gepland = False
         c = self.canvas
         c.delete("all")
         k = self.kolommen()
+        rijen = (len(self.fotos) + k - 1) // k
+        c.configure(scrollregion=(0, 0, k * CEL_B, max(rijen * CEL_H + 10, c.winfo_height())))
         if not self.fotos:
             c.create_text(20, 20, anchor="nw", fill="#bbbbbb", font=("Segoe UI", 11),
                           text="Geen foto's hier. Kies links een klas, kind of map.")
-        for i, f in enumerate(self.fotos):
+            return
+        boven = c.canvasy(0)
+        eerste_rij = max(0, int(boven // CEL_H) - 1)
+        laatste_rij = int((boven + c.winfo_height()) // CEL_H) + 1
+        for i in range(eerste_rij * k, min(len(self.fotos), (laatste_rij + 1) * k)):
+            f = self.fotos[i]
             x, y = (i % k) * CEL_B + 8, (i // k) * CEL_H + 8
             if i in self.geselecteerd:
                 c.create_rectangle(x - 5, y - 5, x + THUMB + 5, y + THUMB + 22, fill="#3d6fb6", outline="")
             img = self.mini.haal(f.pad)
+            top = y
             if img:
                 c.create_image(x + THUMB // 2, y + THUMB // 2, image=img)
+                top = y + (THUMB - img.height()) // 2
+                links = x + (THUMB - img.width()) // 2
             else:
                 c.create_rectangle(x, y, x + THUMB, y + THUMB, fill="#444444", outline="")
+                links = x
             label = ("★ " if f.favoriet else "") + f.naam + (" ✋" if f.handmatig else "")
             kleur = "#ffd75e" if f.favoriet else ("#ff9d9d" if f.toegewezen == WEG else "#dddddd")
             c.create_text(x + THUMB // 2, y + THUMB + 9, text=label, fill=kleur, font=("Segoe UI", 8))
             if f.qr:
-                c.create_text(x + 6, y + 6, anchor="nw", text="QR", fill="#7fe07f", font=("Segoe UI", 9, "bold"))
-        rijen = (len(self.fotos) + k - 1) // k
-        c.configure(scrollregion=(0, 0, k * CEL_B, rijen * CEL_H + 10))
+                c.create_rectangle(links + 2, top + 2, links + 28, top + 18, fill="#1d6b1d", outline="")
+                c.create_text(links + 15, top + 10, text="QR", fill="white", font=("Segoe UI", 8, "bold"))
+            if self.toon_doel:
+                c.create_text(x + THUMB // 2, y + THUMB - 8, text=self.toon_doel(f), fill="white",
+                              font=("Segoe UI", 8, "bold"))
 
     def _index(self, e):
         x, y = self.canvas.canvasx(e.x), self.canvas.canvasy(e.y)
@@ -352,6 +379,7 @@ class App:
         sb.pack(side="left", fill="y")
         self.boom.tag_configure("waarschuwing", foreground="#b00000")
         self.boom.tag_configure("ok", foreground="#1d6b1d")
+        self.boom.tag_configure("let_op", foreground="#b36b00")
         self.boom.bind("<<TreeviewSelect>>", lambda e: self.toon_knoop())
         paned.add(links, weight=0)
 
@@ -370,6 +398,7 @@ class App:
         self.cb_doel.bind("<KeyRelease>", self._filter_doelen)
         self.cb_doel.bind("<Return>", lambda e: self.wijs_toe())
         ttk.Button(acties, text="Toewijzen", command=self.wijs_toe).pack(side="left", padx=2)
+        ttk.Button(acties, text="Vanaf deze foto toewijzen", command=self.wijs_toe_vanaf).pack(side="left", padx=2)
         self.lbl_sel = ttk.Label(acties, text="", foreground="#3d6fb6")
         self.lbl_sel.pack(side="left", padx=10)
         acties2 = ttk.Frame(rechts, padding=(0, 2, 0, 4))
@@ -378,9 +407,9 @@ class App:
         ttk.Button(acties2, text="Mislukt (niet exporteren)", command=lambda: self._wijs(WEG)).pack(side="left", padx=2)
         ttk.Button(acties2, text="Losmaken", command=lambda: self._wijs(GEEN)).pack(side="left", padx=2)
         ttk.Button(acties2, text="Terug naar automatisch", command=self.herstel_auto).pack(side="left", padx=2)
-        ttk.Label(rechts, foreground="#777", text=(
+        ttk.Label(rechts, foreground="#777", wraplength=900, justify="left", text=(
             "Klik = selecteren · Ctrl/Shift-klik = meerdere · Ctrl+A = alles · Dubbelklik = groot bekijken · "
-            "✋ = handmatig toegewezen · QR = naamkaartje gevonden")).pack(anchor="w")
+            "✋ = handmatig · QR = kaartje · Kaartje gemist? Kies de eerste foto van het kind en 'Vanaf deze foto toewijzen'.")).pack(anchor="w")
         paned.add(rechts, weight=4)
         self.doelen: dict[str, str] = {}
 
@@ -543,12 +572,17 @@ class App:
     # ------------------------------------------------------------------ tab 2
     def _start_taak(self):
         self.taak_bezig, self._stop = True, False
+        for i in range(4):
+            if i != self.tabs.index(self.tabs.select()):
+                self.tabs.tab(i, state="disabled")
         self.knop_scan.configure(state="disabled")
         self.knop_export.configure(state="disabled")
         self.knop_stop.configure(state="normal")
 
     def _einde_taak(self):
         self.taak_bezig = False
+        for i in range(4):
+            self.tabs.tab(i, state="normal" if (i == 0 or self.project) else "disabled")
         self.knop_scan.configure(state="normal")
         self.knop_export.configure(state="normal")
         self.knop_stop.configure(state="disabled")
@@ -613,7 +647,8 @@ class App:
                     r = b[1]
                     self._einde_taak()
                     p = self.project
-                    tekst = (f"Klaar: {r['nieuw']} nieuwe foto's gelezen, {r['kaartjes']} naamkaartjes gevonden.\n"
+                    tekst = (("Gestopt. " if r.get("gestopt") else "Klaar: ") +
+                             f"{r['nieuw']} nieuwe foto's gelezen, {r['kaartjes']} naamkaartjes gevonden.\n"
                              f"{len(p.los())} losse foto's en {len(p.zonder_fotos())} kinderen zonder foto. "
                              f"Ga naar '3. Controleren'.")
                     self.lbl_scan.configure(text=tekst)
@@ -625,7 +660,12 @@ class App:
                 elif b[0] == "export_klaar":
                     _, r, m = b
                     self._einde_taak()
-                    self.lbl_export.configure(text=f"Klaar: {r['gekopieerd']} foto's gekopieerd naar {m}.")
+                    extra = ""
+                    if r.get("opgeruimd"):
+                        extra += f"\n{r['opgeruimd']} oude bestanden uit een eerdere export weggehaald (stonden bij het verkeerde kind)."
+                    if r.get("ontbreekt"):
+                        extra += f"\nLet op: {r['ontbreekt']} originelen niet gevonden en dus niet gekopieerd."
+                    self.lbl_export.configure(text=f"Klaar: {r['gekopieerd']} foto's naar {m}.{extra}")
                     open_in_verkenner(m)
                 elif b[0] == "fout":
                     self._einde_taak()
@@ -652,6 +692,21 @@ class App:
                              tags=("waarschuwing" if zonder else "ok",), open="@zonder" in open_klassen)
         for l in zonder:
             self.boom.insert(z, "end", iid=f"z:{l.id}", text=f"{l.klas} – {l.volledige_naam}")
+        verdacht = p.verdachten()
+        if verdacht:
+            v = self.boom.insert("", "end", iid="@verdacht", text=f"🔍 Even controleren ({len(verdacht)})",
+                                 tags=("let_op",), open=True)
+            for l in p.leerlingen_gesorteerd():
+                if l.id in verdacht:
+                    self.boom.insert(v, "end", iid=f"v:{l.id}", text=f"{l.volledige_naam}: {verdacht[l.id]}")
+        onbekend = p.onbekende_kaartjes()
+        if onbekend:
+            self.boom.insert("", "end", iid="@onbekend", tags=("waarschuwing",),
+                             text=f"⚠ Kaartjes van kinderen die niet in de lijst staan ({len(onbekend)})")
+        weg_kwijt = p.ontbrekende_originelen()
+        if weg_kwijt:
+            self.boom.insert("", "end", iid="@kwijt", tags=("waarschuwing",),
+                             text=f"⚠ Originele bestanden niet gevonden ({len(weg_kwijt)})")
         for klas in p.klassen():
             ll = [l for l in p.leerlingen_gesorteerd() if l.klas == klas]
             if zoek:
@@ -698,10 +753,16 @@ class App:
         if iid == "@weg":
             return p.fotos_van(WEG), "Mislukte foto's (worden niet geëxporteerd)"
         if iid == "@alles":
-            return list(p.fotos), "Alle foto's op volgorde van opname"
-        if iid == "@zonder" or iid.startswith("k:"):
+            return list(p.fotos), "Alle foto's op volgorde van opname (met het kind erbij)"
+        if iid == "@onbekend":
+            return p.onbekende_kaartjes(), ("Kaartjes van kinderen die niet (meer) in de lijst staan. "
+                                            "Foto's daarna staan bij 'Losse foto's'")
+        if iid == "@kwijt":
+            return p.ontbrekende_originelen(), ("Deze originelen zijn verplaatst of verwijderd. "
+                                                "Sluit de schijf of kaart weer aan")
+        if iid in ("@zonder", "@verdacht") or iid.startswith("k:"):
             return None, ""
-        if iid.startswith("z:"):
+        if iid.startswith(("z:", "v:")):
             iid = iid[2:]
         return p.fotos_van(iid), self.doel_naam(iid)
 
@@ -713,10 +774,18 @@ class App:
         if fotos is None:
             return
         self.lbl_knoop.configure(text=f"{titel}  –  {len(fotos)} foto's")
+        self.raster.toon_doel = self._kort_doel if sel[0] in ("@alles", "@kwijt") else None
         self.raster.toon(fotos)
-        if sel[0] in self.project.leerlingen or sel[0].startswith("KLAS:"):
-            naam = next((k for k, v in self.doelen.items() if v == sel[0]), "")
+        lid = sel[0][2:] if sel[0].startswith(("v:", "z:")) else sel[0]
+        if lid in self.project.leerlingen or lid.startswith("KLAS:"):
+            naam = next((k for k, v in self.doelen.items() if v == lid), "")
             self.var_doel.set(naam)
+
+    def _kort_doel(self, f):
+        if f.toegewezen in (GEEN, WEG, KAARTJE):
+            return {GEEN: "— los —", WEG: "mislukt", KAARTJE: ""}[f.toegewezen]
+        l = self.project.leerlingen.get(f.toegewezen)
+        return l.volledige_naam[:24] if l else f.toegewezen.replace("KLAS:", "Groep: ")[:24]
 
     def _selectie_veranderd(self):
         n = len(self.raster.geselecteerd)
@@ -728,6 +797,21 @@ class App:
             messagebox.showwarning(APPNAAM, "Kies eerst een kind of groepsfoto in de lijst 'Toewijzen aan'.")
             return
         self._wijs(doel)
+
+    def wijs_toe_vanaf(self):
+        """Kaartje niet herkend? Kies de eerste foto van het juiste kind: die en alle foto's erna
+        (tot het volgende kaartje) gaan naar dat kind."""
+        doel = self.doelen.get(self.var_doel.get())
+        fotos = self.raster.selectie()
+        if len(fotos) != 1 or not doel:
+            messagebox.showinfo(APPNAAM, "Selecteer precies één foto (de eerste foto van het juiste kind) "
+                                         "en kies bij 'Toewijzen aan' het juiste kind.\n\n"
+                                         "Die foto en alle foto's erna, tot het volgende kaartje, "
+                                         "gaan dan naar dat kind.")
+            return
+        n = self.project.wijs_toe_vanaf(fotos[0], doel)
+        self._na_wijziging()
+        self.status.configure(text=f"{n} foto's toegewezen aan {self.doel_naam(doel)}")
 
     def _wijs(self, doel):
         fotos = self.raster.selectie()

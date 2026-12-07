@@ -19,9 +19,21 @@ jobs:
       - name: Onderdelen installeren
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-      - name: Test (lijst, kaartjes, QR, sorteren, export)
-        run: python tests/smoke_test.py
+          pip install -r requirements.txt pyinstaller pytest
+      - name: Tests (lijsten, QR, sorteren, export, kaartjes)
+        run: python -m pytest -q tests
+      - name: Snelle controle
+        run: python tests/snelle_controle.py
+      - name: Fotodag-simulatie (klein)
+        run: python tests/grote_fotodag.py "$env:RUNNER_TEMP\fotodag met spatie" --klein
+      - name: Programma doorlopen met screenshots
+        run: python tests/gui_doorloop.py "$env:RUNNER_TEMP\gui Zoë" "$env:GITHUB_WORKSPACE\screenshots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots-Windows
+          path: screenshots
+          retention-days: 30
       - name: Programma bouwen
         run: pyinstaller --noconfirm --windowed --name Schoolfoto schoolfoto.py
       - name: Extra bestanden erbij
