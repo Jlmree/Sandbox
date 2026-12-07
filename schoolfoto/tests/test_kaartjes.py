@@ -49,13 +49,13 @@ def test_unicode_lettertype_aanwezig():
     assert kern._lettertype()[0] == "SF-Normaal", "geen lettertype met ş/ı/ł gevonden"
 
 
-def test_lettertekens_in_pdf(tmp_path):
-    if shutil.which("pdftotext") is None:
-        pytest.skip()
-    pdf = kern.maak_kaartjes_pdf([kern.Leerling("1", "Şükrü", "Yılmaz", "4"), kern.Leerling("2", "Łucja", "Wójcik", "4")],
-                                 tmp_path / "k.pdf")
-    tekst = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout
-    assert "Şükrü Yılmaz" in tekst and "Łucja Wójcik" in tekst
+def test_lettertype_heeft_alle_letters():
+    from reportlab.pdfbase import pdfmetrics
+    kern._lettertype()
+    for naam in ("SF-Normaal", "SF-Vet"):
+        face = pdfmetrics.getFont(naam).face
+        for ch in "ŞşİıĞğŁłŃńŚśŹźŻżĆćĘęĄąÖöÜüÉéËëÏï":
+            assert ord(ch) in face.charToGlyph, (naam, ch)
 
 
 def test_grote_school(tmp_path):

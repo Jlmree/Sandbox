@@ -111,6 +111,10 @@ def kaartjes_maken():
     antwoorden["opslaan"].append(str(werk / "kaartjes.pdf"))
     app.kaartjes()
     assert (werk / "kaartjes.pdf").stat().st_size > 10000
+    import shutil, subprocess
+    if shutil.which("pdftoppm"):
+        subprocess.run(["pdftoppm", "-r", "70", "-png", "-f", "1", "-l", "1", "-singlefile",
+                        str(werk / "kaartjes.pdf"), str(shots / "00_naamkaartjes")])
 
 
 def fotos_maken_en_inlezen():
