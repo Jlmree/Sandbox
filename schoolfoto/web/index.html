@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schoolfoto Sorteerder</title>
+<meta name="claude:search" content="Werkplaats voor schoolfotografen die foto's per kind sorteert, volledig in de browser. Je leest een leerlingenlijst uit Excel in, print naamkaartjes met QR-code, laadt de map met foto's van de fotodag en het programma zet elke foto bij het juiste kind. Daarna controleer je alles in een donker contactvel en download je een zip met mappen per klas en kind.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work tool for a photographer, calm and exact
+   IDEA a photo lab's contact sheet on a light table: dark sheet of frames, white index cards beside it
+   PICTURE the contact sheet itself, every frame labelled with the child it belongs to
+   COLOUR white paper, ink #15171c, charcoal sheet #1c1e23, safelight red #d93a25 accent, green ok, amber check
+   TYPE Archivo 800 for titles and numbers, Inter for text
+   LAYOUT four steps across the top; step 3 = index list left, contact sheet right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#15171c,#eceef2);--mut:light-dark(#5d6270,#a3a8b4);--line:light-dark(#e3e4e8,#2b2e35);--panel:light-dark(#f4f5f7,#1a1c21);--sheet:#1c1e23;--sheet2:#26292f;--red:light-dark(#d93a25,#ff6a52);--ok:light-dark(#1f7a45,#5fd08f);--warn:light-dark(#a85a00,#f0a540);--sel:#3d7bdc}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(22px,3vw,30px);font-weight:800}
+h2{font-size:22px;font-weight:800;margin-bottom:6px}
+p{margin:0 0 10px;max-width:72ch}
+button,.knop{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:hover,.knop:hover{border-color:var(--mut)}
+button:focus-visible,.knop:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+button.hoofd,.knop.hoofd{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.knop input{position:absolute;width:1px;height:1px;opacity:0}
+input[type=text],input[list],input:not([type]){font:16px Inter,system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:40px}
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px max(2vw,16px);border-bottom:1px solid var(--line)}
+header .acties{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.lens{width:34px;height:34px;flex:none}
+nav.stappen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+nav.stappen button{border:0;border-radius:0;min-height:58px;justify-content:flex-start;padding:8px max(1.4vw,10px);background:transparent;border-bottom:3px solid transparent;flex-direction:column;align-items:flex-start;gap:0;white-space:normal;text-align:left}
+nav.stappen button b{font:800 15px Archivo,Inter,sans-serif}
+nav.stappen button span{font-weight:500;font-size:13px;color:var(--mut)}
+nav.stappen button[aria-selected=true]{border-bottom-color:var(--red)}
+.banner{display:none;gap:10px;align-items:center;flex-wrap:wrap;padding:10px max(2vw,16px);background:color-mix(in srgb,var(--warn) 12%,var(--bg));border-bottom:1px solid var(--line);font-size:14px}
+.banner.aan{display:flex}
+main{padding:18px max(2vw,16px) 28px}
+.paneel{display:none}.paneel.aan{display:block}
+.rij{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.kolommen{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.kaartvb{background:var(--panel);border-radius:12px;padding:16px}
+.mini{font-size:13px;color:var(--mut)}
+.tabel{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--panel);font-weight:600;position:sticky;top:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.leeg td{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:3px 10px;border-radius:99px;background:var(--panel);font-size:13px;white-space:nowrap}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:28px;display:grid;gap:12px;justify-items:start;background:var(--panel)}
+.drop.over{border-color:var(--red)}
+.balk{height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.balk i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.groot{font:800 clamp(28px,4vw,44px) Archivo,Inter,sans-serif;letter-spacing:-.02em}
+.cijfers{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin:14px 0}
+.cijfers div{background:var(--panel);border-radius:10px;padding:10px 14px}
+.cijfers b{display:block;font:800 26px Archivo,Inter,sans-serif}
+.controle{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;height:calc(100vh - 200px);min-height:520px}
+.zij{display:flex;flex-direction:column;gap:8px;min-height:0}
+.boom{overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;flex:1}
+.boom button{width:100%;border:0;min-height:32px;padding:4px 8px;justify-content:space-between;font-weight:500;background:transparent;border-radius:6px}
+.boom button .t{overflow:hidden;text-overflow:ellipsis}
+.boom button.kies{background:var(--sel);color:#fff}
+.boom button.warn{color:var(--red)}.boom button.okk{color:var(--ok)}.boom button.let{color:var(--warn)}
+.boom details>summary{list-style:none;cursor:pointer;padding:6px 8px;font-weight:600;border-radius:6px;display:flex;justify-content:space-between}
+.boom details>summary::-webkit-details-marker{display:none}
+.boom details>summary>span:first-child::before{content:"▸ ";display:inline-block;width:1.1em}.boom details[open]>summary>span:first-child::before{content:"▾ "}
+.boom details>div{padding-left:14px}
+.boom .reden{display:block;font-size:12px;color:var(--mut);padding:0 8px 4px;white-space:normal}
+.blad{display:flex;flex-direction:column;min-height:0;gap:8px}
+.blad h3{font-size:17px;font-weight:700}
+.raster{position:relative;flex:1;overflow:auto;background:var(--sheet);border-radius:10px;min-height:260px;user-select:none}
+.raster .leeg{color:#b9bcc4;padding:22px}
+.cel{position:absolute;width:176px;height:168px;padding:6px;border-radius:6px;cursor:pointer;color:#d9dbe0;font-size:12px}
+.cel.sel{background:var(--sel)}
+.cel .f{height:118px;display:grid;place-items:center;background:var(--sheet2);border-radius:3px;overflow:hidden;position:relative}
+.cel img{max-width:100%;max-height:118px;display:block}
+.cel .qr{position:absolute;left:4px;top:4px;background:#1f7a45;color:#fff;font:700 10px Inter,sans-serif;padding:2px 5px;border-radius:3px}
+.cel .wie{display:block;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.cel .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a9adb7}
+.cel.fav .nm{color:#ffd75e}.cel.weg .f{opacity:.35}
+.acties2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acties2 input{width:min(340px,100%)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:min(92vw,620px);z-index:30}
+#toast.aan{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(10,11,14,.6);display:none;place-items:center;z-index:20;padding:16px}
+.modal.aan{display:grid}
+.modal .doos{background:var(--bg);border-radius:14px;padding:20px;max-width:460px;display:grid;gap:14px}
+.licht{position:fixed;inset:0;background:#0c0d10;display:none;grid-template-rows:minmax(0,1fr) auto;z-index:25}
+.licht.aan{display:grid}
+.licht img{max-width:100%;max-height:100%;object-fit:contain;margin:auto;display:block}
+.licht .onder{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;color:#e6e8ec;padding:10px}
+.licht button{background:#24262c;color:#fff;border-color:#3a3d45}
+.export{display:grid;gap:8px;max-width:760px}
+.export .r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--panel);border-radius:10px}
+@media(max-width:900px){.kolommen{grid-template-columns:minmax(0,1fr)}.controle{grid-template-columns:minmax(0,1fr);height:auto}.boom{max-height:280px}.raster{height:60vh;flex:none}}
+@media(max-width:600px){nav.stappen button span{display:none}nav.stappen button{min-height:48px}header .acties{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.balk i,#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="lens" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="8" width="30" height="21" rx="4" fill="var(--ink)"/><rect x="11" y="4" width="12" height="6" rx="2" fill="var(--ink)"/><circle cx="17" cy="18.5" r="7.5" fill="var(--bg)"/><circle cx="17" cy="18.5" r="4.5" fill="var(--red)"/><circle cx="27" cy="12.5" r="1.6" fill="var(--bg)"/></svg>
+  <div><h1>Schoolfoto Sorteerder</h1><div class="mini" id="projectnaam">Alles blijft op deze computer: foto's worden nergens heen gestuurd.</div></div>
+  <div class="acties">
+    <button id="bNieuw">Nieuw project</button>
+    <label class="knop">Project openen<input type="file" id="iProject" accept=".json,application/json"></label>
+    <button id="bBewaar">Project bewaren</button>
+  </div>
+</header>
+<div class="banner" id="banner"></div>
+<nav class="stappen" role="tablist">
+  <button role="tab" data-stap="1"><b>1. Leerlingen</b><span id="s1">en naamkaartjes</span></button>
+  <button role="tab" data-stap="2"><b>2. Foto's inlezen</b><span id="s2">map van de fotodag</span></button>
+  <button role="tab" data-stap="3"><b>3. Controleren</b><span id="s3">per kind nakijken</span></button>
+  <button role="tab" data-stap="4"><b>4. Exporteren</b><span id="s4">zip per klas</span></button>
+</nav>
+<main>
+<section class="paneel" id="p1">
+  <div class="kolommen">
+    <div>
+      <h2>Leerlingenlijst</h2>
+      <p>Excel (.xlsx) of CSV met een kopregel, bijvoorbeeld Voornaam, Tussenvoegsel, Achternaam en Klas. "Naam" en "Groep" werken ook. Een kolom Leerlingnummer is handig maar niet nodig.</p>
+      <div class="rij">
+        <label class="knop hoofd">Leerlingenlijst kiezen<input type="file" id="iLijst" accept=".xlsx,.xlsm,.csv,.txt"></label>
+        <input id="iSchool" placeholder="Naam van de school" aria-label="Naam van de school" style="flex:1;min-width:180px">
+      </div>
+      <div class="chips" id="klassen"></div>
+    </div>
+    <div class="kaartvb">
+      <h2>Naamkaartjes</h2>
+      <p>Print, knip los en fotografeer op de fotodag eerst het kaartje en daarna het kind. Elke klas begint op een nieuwe pagina, met een KLASFOTO-kaartje voor de groepsfoto.</p>
+      <div class="rij"><button class="hoofd" id="bKaartjes">Naamkaartjes maken (PDF)</button><span class="mini" id="kaartInfo"></span></div>
+    </div>
+  </div>
+  <div class="tabel" style="margin-top:16px"><table><thead><tr><th>Klas</th><th>Naam</th><th>Nummer</th><th style="text-align:right">Foto's</th></tr></thead><tbody id="tLeerlingen"></tbody></table></div>
+</section>
+
+<section class="paneel" id="p2">
+  <div class="kolommen">
+    <div>
+      <h2>Foto's van de fotodag</h2>
+      <p>Kies de map van je geheugenkaart of de kopie ervan; submappen tellen mee. Na elk gefotografeerd kaartje komen de foto's bij dat kind, tot het volgende kaartje. De volgorde komt uit de opnametijd van de camera.</p>
+      <div class="drop" id="drop">
+        <b>Sleep de map hierheen</b>
+        <div class="rij" style="margin:0">
+          <label class="knop hoofd">Map kiezen<input type="file" id="iMap" webkitdirectory multiple></label>
+          <label class="knop">Losse foto's kiezen<input type="file" id="iFotos" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png"></label>
+        </div>
+        <span class="mini">Een tweede map (andere camera, inhaaldag) kun je er later bij zetten. Al ingelezen foto's worden overgeslagen.</span>
+      </div>
+    </div>
+    <div class="kaartvb">
+      <h2 id="scanKop">Nog niets ingelezen</h2>
+      <div class="balk" style="margin:12px 0"><i id="scanBalk"></i></div>
+      <p id="scanTekst" class="mini">Tip: zet vooraf de klok van je camera goed, en bij twee camera's allebei op dezelfde tijd.</p>
+      <div class="rij"><button id="bStop" disabled>Stoppen</button><button id="bNaar3" class="hoofd" disabled>Naar controleren</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="paneel" id="p3">
+  <div class="controle">
+    <div class="zij">
+      <input id="iZoek" placeholder="Zoek een naam" aria-label="Zoek een naam">
+      <div class="boom" id="boom"></div>
+    </div>
+    <div class="blad">
+      <h3 id="bladKop"></h3>
+      <div class="raster" id="raster" tabindex="0"><div id="rasterIn"></div></div>
+      <div class="acties2">
+        <input id="iDoel" list="doelen" placeholder="Toewijzen aan… (typ een naam)" aria-label="Toewijzen aan">
+        <datalist id="doelen"></datalist>
+        <button class="hoofd" id="bToewijzen">Toewijzen</button>
+        <button id="bVanaf" title="Kaartje gemist? Kies de eerste foto van het juiste kind">Vanaf deze foto</button>
+        <span class="mini" id="selInfo"></span>
+      </div>
+      <div class="acties2">
+        <button id="bFav">★ Favoriet</button>
+        <button id="bWeg">Mislukt</button>
+        <button id="bLos">Losmaken</button>
+        <button id="bAuto">Terug naar automatisch</button>
+        <span class="mini">Klik = kiezen · Ctrl/Shift-klik = meer · Ctrl+A = alles · dubbelklik = groot</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="paneel" id="p4">
+  <h2>Exporteren</h2>
+  <p>Je krijgt een zip met per klas een map, per kind een map, en nette bestandsnamen zoals <b>Groep_5/Jansen_Jan_1000/Groep_5_Jansen_Jan_01.jpg</b>. Kaartjes en mislukte foto's gaan niet mee. De foto's worden niet opnieuw gecomprimeerd.</p>
+  <div class="cijfers" id="expCijfers"></div>
+  <div class="export" id="expLijst"></div>
+</section>
+</main>
+
+<div class="modal" id="modal"><div class="doos"><p id="modalTekst"></p><div class="rij" style="margin:0;justify-content:flex-end"><button id="modalNee">Annuleren</button><button class="hoofd" id="modalJa">Doorgaan</button></div></div></div>
+<div class="licht" id="licht"><img id="lichtImg" alt=""><div class="onder"><button id="lVorige">←</button><span id="lichtInfo"></span><button id="lVolgende">→</button><button id="lSluit">Sluiten</button></div></div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+{
+const JSQR_URL = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+const GEEN = "", KAARTJE = "__kaartje__", WEG = "__weg__", OPSLAG = "schoolfoto-project-v1";
+const FOTO_EXT = /\.(jpe?g|png)$/i;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+/* ------------------------------------------------------------------ toestand */
+let P = leeg();
+const FILES = new Map();     // key -> File
+const THUMBS = new Map();    // key -> object-URL van miniatuur
+let gekozenKnoop = "@alles", selectie = new Set(), anker = null, getoond = [];
+function leeg() { return {versie: 1, schoolnaam: "", leerlingen: [], fotos: [], voorbeeld: false}; }
+
+/* ------------------------------------------------------------------ hulpjes */
+const norm = s => String(s ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+const KOLOMMEN = {
+  voornaam: ["voornaam", "roepnaam", "firstname", "voornamen"],
+  tussenvoegsel: ["tussenvoegsel", "tussenvoegsels", "tv", "voorvoegsel"],
+  achternaam: ["achternaam", "familienaam", "lastname", "geslachtsnaam"],
+  naam: ["naam", "leerling", "volledigenaam", "name", "leerlingnaam"],
+  klas: ["klas", "groep", "klasgroep", "class", "jaargroep", "stamgroep"],
+  id: ["leerlingnummer", "leerlingnr", "nummer", "id", "llnr", "studentnummer"]};
+const volledig = l => [l.voornaam, l.tussenvoegsel, l.achternaam].filter(Boolean).join(" ");
+const sorteernaam = l => `${l.achternaam} ${l.voornaam}`.toLowerCase();
+const klasSleutel = k => String(k).split(/(\d+)/).map(t => /^\d+$/.test(t) ? t.padStart(6, "0") : t.toLowerCase()).join("");
+const TRANS = {"ł": "l", "Ł": "L", "ı": "i", "İ": "I", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ß": "ss", "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe", "þ": "th", "ð": "d", "'": "", "’": "", "`": ""};
+const VERBODEN = new Set(["CON", "PRN", "AUX", "NUL", ...[...Array(10).keys()].flatMap(i => ["COM" + i, "LPT" + i])]);
+function veilig(s) {
+  s = [...String(s)].map(c => TRANS[c] ?? c).join("").normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^\x00-\x7f]/g, "");
+  s = s.replace(/[^A-Za-z0-9-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, 60).replace(/^[_-]+|[_-]+$/g, "");
+  if (VERBODEN.has(s.toUpperCase())) s = "_" + s;
+  return s || "onbekend";
+}
+function toast(t, ms = 4200) { const e = $("#toast"); e.textContent = t; e.classList.add("aan"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("aan"), ms); }
+function vraag(tekst) {
+  return new Promise(ok => {
+    $("#modalTekst").textContent = tekst; $("#modal").classList.add("aan");
+    const klaar = v => { $("#modal").classList.remove("aan"); $("#modalJa").onclick = $("#modalNee").onclick = null; ok(v); };
+    $("#modalJa").onclick = () => klaar(true); $("#modalNee").onclick = () => klaar(false); $("#modalJa").focus();
+  });
+}
+const mb = n => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(n / 1e6)) + " MB";
+const lokaleTijd = ms => { const d = new Date(ms), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`; };
+
+/* ------------------------------------------------------------------ leerlingenlijst */
+function csvRijen(tekst) {
+  const eerste = tekst.split(/\r?\n/)[0] || "";
+  const sep = [";", ",", "\t"].sort((a, b) => eerste.split(b).length - eerste.split(a).length)[0];
+  const rijen = []; let rij = [], veld = "", q = false;
+  for (let i = 0; i < tekst.length; i++) {
+    const c = tekst[i];
+    if (q) { if (c === '"') { if (tekst[i + 1] === '"') { veld += '"'; i++; } else q = false; } else veld += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { rij.push(veld); veld = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && tekst[i + 1] === "\n") i++; rij.push(veld); rijen.push(rij); rij = []; veld = ""; }
+    else veld += c;
+  }
+  if (veld || rij.length) { rij.push(veld); rijen.push(rij); }
+  return rijen;
+}
+async function leesBladen(file) {
+  const buf = await file.arrayBuffer();
+  if (/\.(csv|txt)$/i.test(file.name)) {
+    let tekst;
+    try { tekst = new TextDecoder("utf-8", {fatal: true}).decode(buf); } catch { tekst = new TextDecoder("windows-1252").decode(buf); }
+    return [csvRijen(tekst.replace(/^﻿/, ""))];
+  }
+  if (!/\.(xlsx|xlsm)$/i.test(file.name)) throw new Error("Gebruik een Excel-bestand (.xlsx) of een CSV-bestand. Een oud .xls-bestand kun je in Excel opslaan als .xlsx.");
+  if (!window.XLSX) throw new Error("Het onderdeel om Excel te lezen is niet geladen. Controleer de internetverbinding en laad de pagina opnieuw.");
+  const wb = XLSX.read(buf, {type: "array"});
+  return wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: null}));
+}
+function zoekKop(rijen) {
+  for (let i = 0; i < Math.min(30, rijen.length); i++) {
+    const g = {};
+    (rijen[i] || []).forEach((c, j) => { const n = norm(c); for (const [k, namen] of Object.entries(KOLOMMEN)) if (namen.includes(n) && !(k in g)) g[k] = j; });
+    if (("naam" in g || ("voornaam" in g && "achternaam" in g)) && "klas" in g) return [i, g];
+  }
+  return [null, {}];
+}
+function splitsNaam(naam) {
+  naam = naam.split(/\s+/).filter(Boolean).join(" ");
+  if (naam.includes(",")) {
+    let [a, v] = naam.split(/,(.*)/s).map(s => s.trim()); let vd = v.split(" ").filter(Boolean), tv = "";
+    while (vd.length > 1 && vd.at(-1) === vd.at(-1).toLowerCase() && /\p{L}/u.test(vd.at(-1))) tv = (vd.pop() + " " + tv).trim();
+    return [vd.join(" "), tv, a];
+  }
+  const d = naam.split(" "), v = d.shift(), tv = [];
+  while (d.length > 1 && d[0] === d[0].toLowerCase()) tv.push(d.shift());
+  return [v, tv.join(" "), d.join(" ")];
+}
+async function codeUitNaam(v, tv, a, k) {
+  const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode([v, tv, a, k].map(norm).join("|")));
+  return "N" + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 7).toUpperCase();
+}
+async function leesLeerlingen(file) {
+  let rijen = null, kop = null, kol = {};
+  for (const blad of await leesBladen(file)) { [kop, kol] = zoekKop(blad); if (kop !== null) { rijen = blad; break; } }
+  if (kop === null) throw new Error("Ik kan de kolommen niet vinden. Zorg voor een rij met kopjes zoals Voornaam, Achternaam en Klas (of Naam en Groep).");
+  const cel = (r, k) => { const j = kol[k]; if (j === undefined || r[j] == null) return ""; let v = r[j]; if (typeof v === "number" && Number.isInteger(v)) v = String(v); return String(v).split(/\s+/).filter(Boolean).join(" "); };
+  const ruw = [];
+  for (const r of rijen.slice(kop + 1)) {
+    if (!r || r.every(c => c == null || String(c).trim() === "")) continue;
+    let v = cel(r, "voornaam"), tv = cel(r, "tussenvoegsel"), a = cel(r, "achternaam");
+    if (!v && !a) { const n = cel(r, "naam"); if (!n) continue; [v, tv, a] = splitsNaam(n); }
+    ruw.push({nr: cel(r, "id").replace(/[^A-Za-z0-9_-]/g, ""), v, tv, a, k: cel(r, "klas") || "Onbekend"});
+  }
+  if (!ruw.length) throw new Error("De lijst bevat geen leerlingen onder de kopregel.");
+  const tel = {}; ruw.forEach(r => { if (r.nr) tel[r.nr] = (tel[r.nr] || 0) + 1; });
+  const bezet = new Set(Object.keys(tel).filter(n => tel[n] === 1)), uit = [];
+  for (const r of ruw) {
+    let id = r.nr;
+    if (!id || tel[id] > 1) { const b = await codeUitNaam(r.v, r.tv, r.a, r.k); id = b; let n = 2; while (bezet.has(id)) id = `${b}-${n++}`; bezet.add(id); }
+    uit.push({id, voornaam: r.v, tussenvoegsel: r.tv, achternaam: r.a, klas: r.k});
+  }
+  return uit;
+}
+
+/* ------------------------------------------------------------------ project-logica (gelijk aan het Windows-programma) */
+const LL = () => new Map(P.leerlingen.map(l => [l.id, l]));
+const klassen = () => [...new Set(P.leerlingen.map(l => l.klas))].sort((a, b) => klasSleutel(a) < klasSleutel(b) ? -1 : 1);
+const gesorteerd = () => [...P.leerlingen].sort((a, b) => (klasSleutel(a.klas) + "\u0000" + sorteernaam(a)) < (klasSleutel(b.klas) + "\u0000" + sorteernaam(b)) ? -1 : 1);
+const opTijd = () => P.fotos.sort((a, b) => a.tijd < b.tijd ? -1 : a.tijd > b.tijd ? 1 : a.naam < b.naam ? -1 : a.naam > b.naam ? 1 : 0);
+function wijsAutomatisch() {
+  opTijd();
+  const ll = LL(), kl = new Set(klassen().map(k => "KLAS:" + k));
+  const geldig = id => id === GEEN || id === WEG || id === KAARTJE || ll.has(id) || kl.has(id);
+  let huidig = GEEN;
+  for (const f of P.fotos) {
+    if (f.handmatig && !geldig(f.toegewezen)) f.handmatig = false;
+    if (f.qr) {
+      const [, soort, w] = f.qr.split(/\|(.*?)\|(.*)/s);
+      if (soort === "L") huidig = ll.has(w) ? w : GEEN; else if (soort === "K") huidig = kl.has("KLAS:" + w) ? "KLAS:" + w : GEEN;
+      if (!f.handmatig) f.toegewezen = KAARTJE; continue;
+    }
+    if (!f.handmatig) f.toegewezen = huidig;
+  }
+}
+function telling() { const t = {}; for (const f of P.fotos) t[f.toegewezen] = (t[f.toegewezen] || 0) + 1; return t; }
+const fotosVan = d => P.fotos.filter(f => f.toegewezen === d);
+function zonderFotos(t = telling()) { return gesorteerd().filter(l => !t[l.id]); }
+function onbekendeKaartjes() {
+  const ll = LL(), kl = new Set(klassen());
+  return P.fotos.filter(f => { if (!f.qr) return false; const [, s, w] = f.qr.split(/\|(.*?)\|(.*)/s); return (s === "L" && !ll.has(w)) || (s === "K" && !kl.has(w)); });
+}
+function verdachten() {
+  const uit = {}, t = telling(), ll = LL(), volg = [];
+  for (const f of [...P.fotos].sort((a, b) => a.tijd < b.tijd ? -1 : a.tijd > b.tijd ? 1 : a.naam < b.naam ? -1 : 1))
+    if (f.qr && f.qr.startsWith("SF1|L|")) { const id = f.qr.slice(6); if (ll.has(id)) volg.push(id); }
+  const na = {}; for (let i = 0; i + 1 < volg.length; i++) (na[volg[i]] ??= new Set()).add(volg[i + 1]);
+  const lijst = gesorteerd();
+  lijst.forEach((l, i) => {
+    if (t[l.id]) return;
+    const vorige = lijst.slice(0, i).reverse().find(x => t[x.id]), volgende = lijst.slice(i + 1).find(x => t[x.id]);
+    const wie = `${volledig(l)} (${l.id})`;
+    if (vorige && volgende && na[vorige.id]?.has(volgende.id)) uit[vorige.id] = `bevat misschien de foto's van ${wie}`;
+    else if (vorige && !volgende && vorige.id === volg.at(-1)) uit[vorige.id] = `bevat misschien de foto's van ${wie}`;
+  });
+  const aant = P.leerlingen.map(l => t[l.id]).filter(Boolean).sort((a, b) => a - b);
+  if (aant.length >= 5) {
+    const med = aant[Math.floor(aant.length / 2)], grens = Math.max(6, Math.round(1.7 * med));
+    for (const l of lijst) if ((t[l.id] || 0) >= grens && !uit[l.id]) uit[l.id] = `heeft veel foto's (${t[l.id]}, meestal ${med})`;
+  }
+  return uit;
+}
+function wijsToe(fotos, doel) { for (const f of fotos) { f.toegewezen = doel; f.handmatig = true; } }
+function wijsToeVanaf(start, doel) {
+  opTijd(); const i = P.fotos.indexOf(start), oud = start.toegewezen; let n = 0;
+  for (let j = i; j < P.fotos.length; j++) { const f = P.fotos[j]; if (j > i && (f.qr || f.toegewezen !== oud)) break; f.toegewezen = doel; f.handmatig = true; n++; }
+  return n;
+}
+function doelNaam(d) {
+  if (d === GEEN) return "nog niet toegewezen"; if (d === WEG) return "mislukt"; if (d === KAARTJE) return "naamkaartje";
+  if (d.startsWith("KLAS:")) return "Groepsfoto " + d.slice(5);
+  const l = LL().get(d); return l ? `${l.klas} – ${volledig(l)}` : `onbekend (${d})`;
+}
+
+/* ------------------------------------------------------------------ opslaan */
+let bewaarTimer;
+function bewaar() {
+  clearTimeout(bewaarTimer);
+  bewaarTimer = setTimeout(() => { if (P.voorbeeld) return; try { localStorage.setItem(OPSLAG, JSON.stringify(P)); } catch {} }, 300);
+}
+async function downloaden(naam, data) {
+  let dl = null;
+  try { dl = await window.claude?.use?.("downloads"); } catch {}
+  if (!dl) { toast("Downloaden kan in deze weergave niet. Open de pagina op claude.ai in je browser."); return false; }
+  try { await dl.save({filename: naam, data}); return true; }
+  catch (e) { if (e?.code !== "declined") toast("Opslaan lukte niet: " + (e?.message || e?.code || e)); return false; }
+}
+
+/* ------------------------------------------------------------------ foto's lezen (in workers) */
+function crcTabel() { const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; } return T; }
+function crc32(T, u) { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function exifTijd(u) {
+  try {
+    if (u[0] !== 0xFF || u[1] !== 0xD8) return null;
+    let p = 2;
+    while (p + 10 < u.length) {
+      if (u[p] !== 0xFF) return null;
+      const m = u[p + 1], len = (u[p + 2] << 8) | u[p + 3];
+      if (m === 0xE1 && u[p + 4] === 0x45 && u[p + 5] === 0x78 && u[p + 6] === 0x69 && u[p + 7] === 0x66) {
+        const b = p + 10, le = u[b] === 0x49;
+        const r16 = o => le ? u[b + o] | (u[b + o + 1] << 8) : (u[b + o] << 8) | u[b + o + 1];
+        const r32 = o => le ? (u[b + o] | (u[b + o + 1] << 8) | (u[b + o + 2] << 16)) + u[b + o + 3] * 16777216 : u[b + o] * 16777216 + ((u[b + o + 1] << 16) | (u[b + o + 2] << 8) | u[b + o + 3]);
+        const ifd = o => { const n = r16(o), t = {}; for (let i = 0; i < n; i++) { const e = o + 2 + i * 12; t[r16(e)] = {cnt: r32(e + 4), val: e + 8}; } return t; };
+        const str = t => { if (!t) return null; const off = t.cnt > 4 ? r32(t.val) : t.val; let s = ""; for (let i = 0; i < t.cnt; i++) { const c = u[b + off + i]; if (!c) break; s += String.fromCharCode(c); } return s; };
+        const i0 = ifd(r32(4)); let dt = null, sub = null;
+        if (i0[0x8769]) { const ex = ifd(r32(i0[0x8769].val)); dt = str(ex[0x9003]); sub = str(ex[0x9291]); }
+        if (!dt) dt = str(i0[0x0132]);
+        const mm = dt && dt.match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+        return mm ? `${mm[1]}-${mm[2]}-${mm[3]}T${mm[4]}:${mm[5]}:${mm[6]}.${((sub || "0").trim() + "000").slice(0, 3)}` : null;
+      }
+      if (m === 0xDA) return null;
+      p += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+async function verwerkFoto(file, opties, qrLezer, T) {
+  const uit = {};
+  let bytes = null;
+  try { bytes = new Uint8Array(await file.arrayBuffer()); } catch (e) { uit.fout = "onleesbaar"; return uit; }
+  if (opties.crc) uit.crc = crc32(T, bytes);
+  uit.exif = exifTijd(bytes.subarray(0, 262144));
+  let bmp = null;
+  try { bmp = await createImageBitmap(new Blob([bytes], {type: file.type || "image/jpeg"})); } catch (e) { uit.fout = "geen foto"; return uit; }
+  const W = bmp.width, H = bmp.height;
+  if (opties.thumb) {
+    const s = 220 / Math.max(W, H), c = new OffscreenCanvas(Math.round(W * s), Math.round(H * s));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    uit.thumb = await c.convertToBlob({type: "image/jpeg", quality: 0.75});
+  }
+  if (opties.qr && qrLezer) {
+    for (const lang of [1400, 2400]) {
+      const s = Math.min(1, lang / Math.max(W, H)), w = Math.round(W * s), h = Math.round(H * s);
+      const c = new OffscreenCanvas(w, h), x = c.getContext("2d", {willReadFrequently: true});
+      x.drawImage(bmp, 0, 0, w, h);
+      const r = qrLezer(x.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: "dontInvert"});
+      if (r && r.data && r.data.startsWith("SF1|")) { uit.qr = r.data; break; }
+      if (s === 1) break;
+    }
+  }
+  bmp.close();
+  return uit;
+}
+function maakWorkerBron() {
+  return [crcTabel, crc32, exifTijd, verwerkFoto].map(f => f.toString()).join("\n") + `
+    let lezer = null; try { importScripts(${JSON.stringify(JSQR_URL)}); lezer = self.jsQR; } catch (e) {}
+    const T = crcTabel();
+    onmessage = async e => { const {id, file, opties} = e.data; let r; try { r = await verwerkFoto(file, opties, lezer, T); } catch (err) { r = {fout: String(err)}; } postMessage({id, r, lezer: !!lezer}); };`;
+}
+let pool = null;
+function maakPool() {
+  if (pool) return pool;
+  const n = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1)), workers = [];
+  try {
+    const url = URL.createObjectURL(new Blob([maakWorkerBron()], {type: "text/javascript"}));
+    for (let i = 0; i < n; i++) workers.push(new Worker(url));
+  } catch (e) { workers.length = 0; }
+  const T = crcTabel(), wacht = new Map(); let teller = 0, rr = 0, zonderLezer = false;
+  workers.forEach(w => w.onmessage = e => {
+    const {id, r, lezer} = e.data, taak = wacht.get(id); wacht.delete(id); if (!taak) return;
+    if (!lezer && taak.opties.qr) { zonderLezer = true; verwerkFoto(taak.file, taak.opties, window.jsQR, T).then(taak.ok); }   // QR-lezer kon niet in de worker laden
+    else taak.ok(r);
+  });
+  pool = {
+    grootte: workers.length || 1,
+    get beperkt() { return zonderLezer; },
+    doe(file, opties) {
+      if (!workers.length || (opties.qr && zonderLezer)) return verwerkFoto(file, opties, window.jsQR, T);
+      return new Promise(ok => { const id = ++teller; wacht.set(id, {ok, file, opties}); workers[rr++ % workers.length].postMessage({id, file, opties}); });
+    }
+  };
+  return pool;
+}
+
+/* ------------------------------------------------------------------ inlezen */
+let stopNu = false, bezig = false;
+async function lijstUitDrop(items) {
+  const uit = [];
+  const loop = async (entry, pad) => {
+    if (entry.isFile) { const f = await new Promise((ok, nee) => entry.file(ok, nee)); uit.push({file: f, rel: pad + f.name}); }
+    else if (entry.isDirectory) {
+      const r = entry.createReader(); let stuk;
+      do { stuk = await new Promise((ok, nee) => r.readEntries(ok, nee)); for (const e of stuk) await loop(e, pad + entry.name + "/"); } while (stuk.length);
+    }
+  };
+  for (const it of items) { const e = it.webkitGetAsEntry?.(); if (e) await loop(e, ""); }
+  return uit;
+}
+async function scan(paren) {
+  if (bezig) return;
+  paren = paren.filter(p => FOTO_EXT.test(p.file.name) && !p.file.name.startsWith("._") && p.file.size > 0);
+  if (!paren.length) { toast("Geen foto's (jpg of png) gevonden in deze keuze."); return; }
+  // Bekende foto's koppelen (ook na opnieuw openen van een project): op sleutel, anders op bestandsnaam
+  const opSleutel = new Map(P.fotos.map(f => [f.key, f])), opNaam = new Map(), gezien = new Set();
+  // Projecten uit het Windows-programma hebben geen sleutel: die koppelen we op bestandsnaam
+  P.fotos.filter(f => f.key.startsWith("oud|")).forEach(f => opNaam.set(f.naam, opNaam.has(f.naam) ? null : f));
+  const nieuw = [], terug = [];
+  for (const {file, rel} of paren) {
+    const key = `${rel}|${file.size}|${file.lastModified}`;
+    if (gezien.has(key)) continue; gezien.add(key);
+    const opN = opNaam.get(file.name), bekend = opSleutel.get(key) || (opN && !FILES.has(opN.key) ? opN : null);
+    if (bekend) { FILES.set(bekend.key, file); if (!bekend.size) bekend.size = file.size; if (!THUMBS.has(bekend.key)) terug.push(bekend); }
+    else nieuw.push({file, rel, key});
+  }
+  bezig = true; stopNu = false; $("#bStop").disabled = false; $("#bNaar3").disabled = true;
+  const pl = maakPool(), totaal = nieuw.length + terug.length, start = performance.now(); let klaar = 0;
+  const voortgang = () => {
+    $("#scanBalk").style.width = (totaal ? klaar / totaal * 100 : 100) + "%";
+    const sec = (performance.now() - start) / 1000, rest = klaar ? sec / klaar * (totaal - klaar) : 0;
+    $("#scanKop").textContent = `${klaar} van ${totaal} foto's gelezen`;
+    $("#scanTekst").textContent = klaar < totaal ? `Nog ongeveer ${rest < 60 ? Math.ceil(rest) + " seconden" : Math.ceil(rest / 60) + " minuten"}. Je kunt intussen niet controleren.` : "";
+  };
+  voortgang();
+  const resultaten = [];
+  let i = 0;
+  const werk = async () => {
+    while (i < nieuw.length + terug.length && !stopNu) {
+      const n = i++;
+      if (n < nieuw.length) {
+        const {file, rel, key} = nieuw[n];
+        const r = await pl.doe(file, {crc: true, thumb: true, qr: true});
+        FILES.set(key, file);
+        if (r.thumb) THUMBS.set(key, URL.createObjectURL(r.thumb));
+        resultaten.push({key, naam: file.name, pad: rel, tijd: r.exif || lokaleTijd(file.lastModified), qr: r.qr || null,
+          toegewezen: GEEN, handmatig: false, favoriet: false, size: file.size, crc: r.crc, fout: r.fout || null});
+      } else {
+        const f = terug[n - nieuw.length], r = await pl.doe(FILES.get(f.key), {crc: f.crc == null, thumb: true, qr: false});
+        if (r.thumb) THUMBS.set(f.key, URL.createObjectURL(r.thumb)); if (r.crc != null) f.crc = r.crc;
+      }
+      klaar++; if (klaar % 4 === 0 || klaar === totaal) voortgang();
+    }
+  };
+  await Promise.all(Array.from({length: pl.grootte}, werk));
+  P.fotos.push(...resultaten);
+  wijsAutomatisch(); bewaar();
+  bezig = false; $("#bStop").disabled = true; $("#bNaar3").disabled = false;
+  const kaart = resultaten.filter(f => f.qr).length, t = telling();
+  $("#scanKop").textContent = (stopNu ? "Gestopt: " : "Klaar: ") + `${resultaten.length} nieuwe foto's, ${kaart} kaartjes gevonden`;
+  $("#scanTekst").textContent = `${t[GEEN] || 0} losse foto's en ${zonderFotos(t).length} kinderen zonder foto. ` +
+    (pl.beperkt ? "Let op: de QR-lezer kon niet in de achtergrond starten, het lezen ging daardoor langzamer." : "");
+  $("#scanBalk").style.width = "100%";
+  alles();
+}
+
+/* ------------------------------------------------------------------ naamkaartjes-PDF */
+function tekenQR(ctx, tekst, x, y, maat) {
+  const q = qrcode(0, "M"); q.addData(tekst, "Byte"); q.make();
+  const n = q.getModuleCount(), rand = 2, m = maat / (n + 2 * rand);
+  ctx.fillStyle = "#fff"; ctx.fillRect(x, y, maat, maat); ctx.fillStyle = "#000";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(Math.floor(x + (c + rand) * m), Math.floor(y + (r + rand) * m), Math.ceil(m), Math.ceil(m));
+}
+function pastTekst(ctx, t, gewicht, grootte, breed) {
+  do { ctx.font = `${gewicht} ${grootte}px Arial, Helvetica, sans-serif`; grootte -= 1; } while (ctx.measureText(t).width > breed && grootte > 12);
+  while (ctx.measureText(t).width > breed && t.length > 4) t = t.slice(0, -2) + "…";
+  return t;
+}
+async function maakKaartjes() {
+  if (!P.leerlingen.length) { toast("Lees eerst een leerlingenlijst in."); return; }
+  if (!window.jspdf || !window.qrcode) { toast("De onderdelen voor de PDF zijn niet geladen. Laad de pagina opnieuw."); return; }
+  $("#kaartInfo").textContent = "Bezig…";
+  const kaarten = [], PP = 8;
+  for (const k of klassen()) {
+    if (kaarten.length % PP) while (kaarten.length % PP) kaarten.push(null);
+    kaarten.push({klas: k});
+    gesorteerd().filter(l => l.klas === k).forEach(l => kaarten.push({klas: k, l}));
+  }
+  const mm = 200 / 25.4, Wp = Math.round(210 * mm), Hp = Math.round(297 * mm), marge = 10 * mm, kw = (Wp - 2 * marge) / 2, kh = (Hp - 2 * marge) / 4;
+  const doc = new jspdf.jsPDF({unit: "mm", format: "a4"}), cv = document.createElement("canvas"); cv.width = Wp; cv.height = Hp;
+  const x = cv.getContext("2d");
+  for (let p = 0; p * PP < kaarten.length; p++) {
+    if (p) doc.addPage();
+    x.fillStyle = "#fff"; x.fillRect(0, 0, Wp, Hp);
+    kaarten.slice(p * PP, p * PP + PP).forEach((k, i) => {
+      if (!k) return;
+      const cx = marge + (i % 2) * kw, cy = marge + Math.floor(i / 2) * kh;
+      x.setLineDash([6, 9]); x.strokeStyle = "#999"; x.lineWidth = 2; x.strokeRect(cx, cy, kw, kh); x.setLineDash([]);
+      const q = Math.min(kh - 22 * mm, kw * 0.6);
+      tekenQR(x, k.l ? `SF1|L|${k.l.id}` : `SF1|K|${k.klas}`, Math.round(cx + (kw - q) / 2), Math.round(cy + 4 * mm), Math.round(q));
+      x.fillStyle = "#000"; x.textAlign = "center";
+      const regel1 = k.l ? volledig(k.l) : `KLASFOTO ${k.klas}`;
+      const regel2 = k.l ? [k.klas, k.l.id, P.schoolnaam].filter(Boolean).join("   ·   ") : "Fotografeer dit kaartje voor de groepsfoto";
+      x.fillText(pastTekst(x, regel1, "bold", 16 / 72 * 25.4 * mm, kw - 8 * mm), cx + kw / 2, cy + kh - 12 * mm);
+      x.fillText(pastTekst(x, regel2, "normal", (k.l ? 11 : 9) / 72 * 25.4 * mm, kw - 8 * mm), cx + kw / 2, cy + kh - 6 * mm);
+    });
+    doc.addImage(cv.toDataURL("image/png"), "PNG", 0, 0, 210, 297, undefined, "FAST");
+    $("#kaartInfo").textContent = `Pagina ${p + 1}…`; await new Promise(r => setTimeout(r));
+  }
+  const ok = await downloaden("naamkaartjes.pdf", doc.output("blob"));
+  $("#kaartInfo").textContent = ok ? `${P.leerlingen.length} kaartjes gemaakt` : "";
+}
+
+/* ------------------------------------------------------------------ zip (zonder hercompressie, ook boven 4 GB) */
+function dosTijd(ms) { const d = new Date(ms); return [(d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()]; }
+function maakZip(items) {   // items: {naam, data: Blob|File, size, crc, ms}
+  const delen = [], centraal = [], enc = new TextEncoder(), MAX = 0xFFFFFFFF; let off = 0;
+  for (const it of items) {
+    const nb = enc.encode(it.naam), [tm, dt] = dosTijd(it.ms), z64 = it.size >= MAX, ox = off >= MAX;
+    const lh = new DataView(new ArrayBuffer(30 + nb.length + (z64 ? 20 : 0)));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, z64 ? 45 : 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, it.crc, true);
+    lh.setUint32(18, z64 ? MAX : it.size, true); lh.setUint32(22, z64 ? MAX : it.size, true); lh.setUint16(26, nb.length, true); lh.setUint16(28, z64 ? 20 : 0, true);
+    new Uint8Array(lh.buffer).set(nb, 30);
+    if (z64) { lh.setUint16(30 + nb.length, 1, true); lh.setUint16(32 + nb.length, 16, true); lh.setBigUint64(34 + nb.length, BigInt(it.size), true); lh.setBigUint64(42 + nb.length, BigInt(it.size), true); }
+    delen.push(lh.buffer, it.data);
+    const ext = (z64 ? 16 : 0) + (ox ? 8 : 0), ch = new DataView(new ArrayBuffer(46 + nb.length + (ext ? 4 + ext : 0)));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 45, true); ch.setUint16(6, z64 || ox ? 45 : 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, it.crc, true);
+    ch.setUint32(20, z64 ? MAX : it.size, true); ch.setUint32(24, z64 ? MAX : it.size, true); ch.setUint16(28, nb.length, true); ch.setUint16(30, ext ? 4 + ext : 0, true);
+    ch.setUint32(42, ox ? MAX : off, true); new Uint8Array(ch.buffer).set(nb, 46);
+    if (ext) { let p = 46 + nb.length; ch.setUint16(p, 1, true); ch.setUint16(p + 2, ext, true); p += 4; if (z64) { ch.setBigUint64(p, BigInt(it.size), true); ch.setBigUint64(p + 8, BigInt(it.size), true); p += 16; } if (ox) ch.setBigUint64(p, BigInt(off), true); }
+    centraal.push(ch.buffer);
+    off += lh.byteLength + it.size;
+  }
+  const cdOff = off, cdSize = centraal.reduce((s, b) => s + b.byteLength, 0), n = items.length, eind = [];
+  if (cdOff >= MAX || n >= 0xFFFF || cdSize >= MAX) {
+    const z = new DataView(new ArrayBuffer(56 + 20));
+    z.setUint32(0, 0x06064b50, true); z.setBigUint64(4, 44n, true); z.setUint16(12, 45, true); z.setUint16(14, 45, true);
+    z.setBigUint64(24, BigInt(n), true); z.setBigUint64(32, BigInt(n), true); z.setBigUint64(40, BigInt(cdSize), true); z.setBigUint64(48, BigInt(cdOff), true);
+    z.setUint32(56, 0x07064b50, true); z.setBigUint64(64, BigInt(cdOff + cdSize), true); z.setUint32(72, 1, true);
+    eind.push(z.buffer);
+  }
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, Math.min(n, 0xFFFF), true); e.setUint16(10, Math.min(n, 0xFFFF), true);
+  e.setUint32(12, Math.min(cdSize, MAX), true); e.setUint32(16, Math.min(cdOff, MAX), true);
+  return new Blob([...delen, ...centraal, ...eind, e.buffer], {type: "application/zip"});
+}
+function csvTekst(rijen) { return "﻿" + rijen.map(r => r.map(c => /[;"\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(";")).join("\r\n") + "\r\n"; }
+function exportPlan(alleenKlas) {
+  const plan = [];
+  for (const l of gesorteerd()) {
+    if (alleenKlas && l.klas !== alleenKlas) continue;
+    const fs = fotosVan(l.id); if (!fs.length) continue;
+    const k = veilig(l.klas), nm = veilig([l.achternaam, l.tussenvoegsel, l.voornaam].filter(Boolean).join("_"));
+    fs.forEach((f, i) => plan.push({f, l, klas: l.klas, naam: `${k}/${nm}_${veilig(l.id)}/${k}_${nm}_${String(i + 1).padStart(2, "0")}${f.naam.match(/\.[^.]+$/)[0].toLowerCase()}`}));
+  }
+  for (const k of klassen()) {
+    if (alleenKlas && k !== alleenKlas) continue;
+    fotosVan("KLAS:" + k).forEach((f, i) => plan.push({f, l: null, klas: k, naam: `${veilig(k)}/_Groepsfoto/${veilig(k)}_groepsfoto_${String(i + 1).padStart(2, "0")}${f.naam.match(/\.[^.]+$/)[0].toLowerCase()}`}));
+  }
+  return plan;
+}
+async function exporteer(alleenKlas) {
+  const plan = exportPlan(alleenKlas), mist = plan.filter(p => !FILES.has(p.f.key));
+  if (!plan.length) { toast("Er zijn nog geen foto's om te exporteren."); return; }
+  if (mist.length) { toast(`${mist.length} foto's zijn niet geladen. Kies bij stap 2 de fotomap opnieuw.`); return; }
+  const rijen = [["Leerlingnummer", "Naam", "Klas", "Bestand", "Pad", "Favoriet", "Origineel"]];
+  plan.forEach(p => rijen.push([p.l ? p.l.id : "", p.l ? volledig(p.l) : "Groepsfoto", p.klas, p.naam.split("/").pop(), p.naam, p.f.favoriet ? "ja" : "", p.f.naam]));
+  const zonder = [["Leerlingnummer", "Naam", "Klas"], ...zonderFotos().filter(l => !alleenKlas || l.klas === alleenKlas).map(l => [l.id, volledig(l), l.klas])];
+  const tekstItem = (naam, t) => { const b = new TextEncoder().encode(t); return {naam, data: new Blob([b]), size: b.length, crc: crc32(crcT, b), ms: Date.now()}; };
+  const items = plan.map(p => ({naam: p.naam, data: FILES.get(p.f.key), size: FILES.get(p.f.key).size, crc: p.f.crc, ms: FILES.get(p.f.key).lastModified}));
+  items.push(tekstItem("overzicht_fotos.csv", csvTekst(rijen)), tekstItem("leerlingen_zonder_foto.csv", csvTekst(zonder)));
+  const zip = maakZip(items), naam = `schoolfoto_${veilig(P.schoolnaam || "export")}${alleenKlas ? "_" + veilig(alleenKlas) : ""}.zip`;
+  if (await downloaden(naam, zip)) toast(`${plan.length} foto's in ${naam} (${mb(zip.size)})`);
+}
+const crcT = crcTabel();
+
+/* ------------------------------------------------------------------ weergave */
+function zetStap(n) {
+  document.querySelectorAll("nav.stappen button").forEach(b => b.setAttribute("aria-selected", b.dataset.stap == n));
+  document.querySelectorAll(".paneel").forEach(p => p.classList.toggle("aan", p.id === "p" + n));
+  if (n == 3) { vulBoom(); toonKnoop(); } if (n == 4) vulExport();
+  try { localStorage.setItem("schoolfoto-stap", n); } catch {}
+}
+function alles() {
+  const t = telling(), los = t[GEEN] || 0, zonder = zonderFotos(t).length;
+  $("#s1").textContent = P.leerlingen.length ? `${P.leerlingen.length} leerlingen, ${klassen().length} klassen` : "en naamkaartjes";
+  $("#s2").textContent = P.fotos.length ? `${P.fotos.length} foto's` : "map van de fotodag";
+  $("#s3").textContent = P.fotos.length ? `${los} los · ${zonder} zonder foto` : "per kind nakijken";
+  $("#projectnaam").textContent = (P.schoolnaam ? P.schoolnaam + " · " : "") + "Alles blijft op deze computer: foto's worden nergens heen gestuurd.";
+  $("#iSchool").value = P.schoolnaam;
+  const zichtbaar = P.fotos.filter(f => FILES.has(f.key)).length, b = $("#banner");
+  if (P.voorbeeld) { b.innerHTML = "<b>Voorbeeldproject</b> met nagemaakte foto's: klik gerust rond. <button id='bEcht' class='hoofd'>Eigen project beginnen</button>"; b.classList.add("aan"); $("#bEcht").onclick = nieuwProject; }
+  else if (P.fotos.length && zichtbaar < P.fotos.length) { b.innerHTML = `Project hersteld, maar de foto's zelf zijn niet geladen (${zichtbaar} van ${P.fotos.length}). <button id='bHerlaad' class='hoofd'>Fotomap opnieuw kiezen</button>`; b.classList.add("aan"); $("#bHerlaad").onclick = () => { zetStap(2); $("#iMap").click(); }; }
+  else b.classList.remove("aan");
+  vulLeerlingen(t);
+  if ($("#p3").classList.contains("aan")) { vulBoom(); toonKnoop(); }
+  if ($("#p4").classList.contains("aan")) vulExport();
+}
+function vulLeerlingen(t) {
+  const per = {}; P.leerlingen.forEach(l => per[l.klas] = (per[l.klas] || 0) + 1);
+  $("#klassen").innerHTML = klassen().map(k => `<span class="chip">${esc(k)} · ${per[k]}</span>`).join("");
+  $("#tLeerlingen").innerHTML = gesorteerd().map(l => { const n = t[l.id] || 0, leeg = P.fotos.length && !n;
+    return `<tr class="${leeg ? "leeg" : ""}"><td>${esc(l.klas)}</td><td>${esc(volledig(l))}</td><td>${esc(l.id)}</td><td class="n">${P.fotos.length ? n : ""}</td></tr>`; }).join("") ||
+    `<tr><td colspan="4" class="mini">Nog geen leerlingen. Kies hierboven een Excel- of CSV-bestand.</td></tr>`;
+}
+function knop(id, tekst, n, klasse = "", reden = "") {
+  return `<button data-k="${esc(id)}" class="${klasse}${gekozenKnoop === id ? " kies" : ""}"><span class="t">${esc(tekst)}</span>${n === "" ? "" : `<span>${n}</span>`}</button>${reden ? `<span class="reden">${esc(reden)}</span>` : ""}`;
+}
+let openKlassen = new Set();
+function vulBoom() {
+  const t = telling(), zoek = $("#iZoek").value.trim().toLowerCase(), los = t[GEEN] || 0, zonder = zonderFotos(t), verd = verdachten(), onb = onbekendeKaartjes();
+  let h = knop("@los", `${los ? "⚠" : "✓"} Losse foto's`, los, los ? "warn" : "okk");
+  h += `<details ${openKlassen.has("@zonder") ? "open" : ""} data-o="@zonder"><summary class="${zonder.length ? "warn" : ""}" style="color:var(--${zonder.length ? "red" : "ok"})"><span>${zonder.length ? "⚠" : "✓"} Kinderen zonder foto</span><span>${zonder.length}</span></summary><div>${zonder.map(l => knop("z:" + l.id, `${l.klas} – ${volledig(l)}`, "")).join("")}</div></details>`;
+  const v = gesorteerd().filter(l => verd[l.id]);
+  if (v.length) h += `<details open data-o="@verdacht"><summary style="color:var(--warn)"><span>Even controleren</span><span>${v.length}</span></summary><div>${v.map(l => knop("v:" + l.id, volledig(l), t[l.id] || 0, "let", verd[l.id])).join("")}</div></details>`;
+  if (onb.length) h += knop("@onbekend", "⚠ Kaartjes van onbekende kinderen", onb.length, "warn");
+  for (const k of klassen()) {
+    let ll = gesorteerd().filter(l => l.klas === k);
+    if (zoek) { ll = ll.filter(l => volledig(l).toLowerCase().includes(zoek)); if (!ll.length) continue; }
+    const n = ll.reduce((s, l) => s + (t[l.id] || 0), 0);
+    h += `<details ${zoek || openKlassen.has(k) ? "open" : ""} data-o="${esc(k)}"><summary><span>${esc(k)}</span><span>${n}</span></summary><div>${knop("KLAS:" + k, "Groepsfoto", t["KLAS:" + k] || 0)}${ll.map(l => knop(l.id, volledig(l), t[l.id] || 0, t[l.id] ? "" : "warn")).join("")}</div></details>`;
+  }
+  h += knop("@kaartjes", "Naamkaartjes", t[KAARTJE] || 0) + knop("@weg", "Mislukt", t[WEG] || 0) + knop("@alles", "Alle foto's op volgorde", P.fotos.length);
+  const boom = $("#boom"), st = boom.scrollTop; boom.innerHTML = h; boom.scrollTop = st;
+  $("#doelen").innerHTML = [...klassen().map(k => `<option value="${esc(k)} – Groepsfoto">`), ...gesorteerd().map(l => `<option value="${esc(`${l.klas} – ${volledig(l)} (${l.id})`)}">`)].join("");
+}
+function doelUitTekst(t) {
+  t = t.trim(); const m = t.match(/\(([^()]+)\)$/);
+  if (m && LL().has(m[1])) return m[1];
+  const g = t.match(/^(.*) – Groepsfoto$/); if (g && klassen().includes(g[1])) return "KLAS:" + g[1];
+  const hits = P.leerlingen.filter(l => volledig(l).toLowerCase() === t.toLowerCase()); return hits.length === 1 ? hits[0].id : null;
+}
+function doelTekst(id) { if (id.startsWith("KLAS:")) return `${id.slice(5)} – Groepsfoto`; const l = LL().get(id); return l ? `${l.klas} – ${volledig(l)} (${l.id})` : ""; }
+function fotosVoorKnoop(k) {
+  if (k === "@los") return [fotosVan(GEEN), "Losse foto's: niet bij een kind (bijvoorbeeld vóór het eerste kaartje)"];
+  if (k === "@kaartjes") return [fotosVan(KAARTJE), "Foto's van naamkaartjes (gaan niet mee in de export)"];
+  if (k === "@weg") return [fotosVan(WEG), "Mislukte foto's (gaan niet mee in de export)"];
+  if (k === "@alles") return [opTijd().slice(), "Alle foto's op volgorde van opname"];
+  if (k === "@onbekend") return [onbekendeKaartjes(), "Kaartjes van kinderen die niet in de lijst staan; de foto's erna staan bij Losse foto's"];
+  const id = /^[zv]:/.test(k) ? k.slice(2) : k;
+  return [fotosVan(id), doelNaam(id)];
+}
+function toonKnoop(behoudSelectie) {
+  const [fs, titel] = fotosVoorKnoop(gekozenKnoop);
+  getoond = fs; if (!behoudSelectie) { selectie.clear(); anker = null; $("#raster").scrollTop = 0; }
+  $("#bladKop").textContent = `${titel} · ${fs.length} foto's`;
+  const id = /^[zv]:/.test(gekozenKnoop) ? gekozenKnoop.slice(2) : gekozenKnoop;
+  if (!id.startsWith("@") && !behoudSelectie) $("#iDoel").value = doelTekst(id);
+  tekenRaster(); selInfo();
+}
+const CB = 182, CH = 174;
+function tekenRaster() {
+  const r = $("#raster"), binnen = $("#rasterIn"), W = r.clientWidth, kol = Math.max(1, Math.floor((W - 8) / CB)), rijen = Math.ceil(getoond.length / kol);
+  binnen.style.height = rijen * CH + 12 + "px";
+  if (!getoond.length) { binnen.innerHTML = `<div class="leeg">${P.fotos.length ? "Geen foto's hier. Kies links een kind, klas of lijst." : "Nog geen foto's. Lees bij stap 2 de map van de fotodag in."}</div>`; return; }
+  const van = Math.max(0, Math.floor(r.scrollTop / CH) - 1) * kol, tot = Math.min(getoond.length, (Math.ceil((r.scrollTop + r.clientHeight) / CH) + 1) * kol);
+  const ll = LL(), metWie = gekozenKnoop === "@alles", h = [];
+  for (let i = van; i < tot; i++) {
+    const f = getoond[i], u = THUMBS.get(f.key), x = 6 + (i % kol) * CB, y = 6 + Math.floor(i / kol) * CH;
+    let wie = "";
+    if (metWie) wie = f.toegewezen === GEEN ? "— los —" : f.toegewezen === KAARTJE ? "kaartje" : f.toegewezen === WEG ? "mislukt" : f.toegewezen.startsWith("KLAS:") ? "Groepsfoto " + f.toegewezen.slice(5) : volledig(ll.get(f.toegewezen) || {voornaam: "?"});
+    h.push(`<div class="cel${selectie.has(i) ? " sel" : ""}${f.favoriet ? " fav" : ""}${f.toegewezen === WEG ? " weg" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><div class="f">${u ? `<img src="${u}" alt="">` : `<span class="mini">${FILES.has(f.key) ? "…" : "niet geladen"}</span>`}${f.qr ? '<span class="qr">QR</span>' : ""}</div>${wie ? `<span class="wie">${esc(wie)}</span>` : ""}<span class="nm">${f.favoriet ? "★ " : ""}${esc(f.naam)}${f.handmatig ? " ✋" : ""}</span></div>`);
+  }
+  binnen.innerHTML = h.join("");
+}
+function selInfo() { $("#selInfo").textContent = selectie.size ? `${selectie.size} gekozen` : ""; }
+function toonSelectie() { document.querySelectorAll("#rasterIn .cel").forEach(c => c.classList.toggle("sel", selectie.has(+c.dataset.i))); selInfo(); }
+const gekozen = () => [...selectie].sort((a, b) => a - b).map(i => getoond[i]);
+function naWijziging(tekst) { bewaar(); alles(); vulBoom(); toonKnoop(true); if (tekst) toast(tekst); }
+function vulExport() {
+  const t = telling(), los = t[GEEN] || 0, zonder = zonderFotos(t), verd = Object.keys(verdachten()).length, plan = exportPlan();
+  const grootte = plan.reduce((s, p) => s + (p.f.size || 0), 0), geladen = plan.every(p => FILES.has(p.f.key));
+  $("#expCijfers").innerHTML = [["Foto's in export", plan.length], ["Losse foto's", los], ["Kinderen zonder foto", zonder.length], ["Even controleren", verd]].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join("");
+  const regels = [`<div class="r"><span><b>Alles in één zip</b> · ${plan.length} foto's · ${mb(grootte)}</span><button class="hoofd" data-exp="">Downloaden</button></div>`];
+  for (const k of klassen()) { const p = exportPlan(k); if (p.length) regels.push(`<div class="r"><span>${esc(k)} · ${p.length} foto's · ${mb(p.reduce((s, x) => s + (x.f.size || 0), 0))}</span><button data-exp="${esc(k)}">Zip van deze klas</button></div>`); }
+  if (los || zonder.length || verd) regels.unshift(`<p class="mini">Eerst nakijken? ${los} losse foto's, ${zonder.length} kinderen zonder foto en ${verd} kinderen bij "Even controleren". Je kunt later altijd opnieuw exporteren.</p>`);
+  if (!geladen) regels.unshift(`<p style="color:var(--red)">De foto's zelf zijn niet geladen. Kies bij stap 2 de fotomap opnieuw.</p>`);
+  $("#expLijst").innerHTML = regels.join("");
+}
+
+/* ------------------------------------------------------------------ voorbeeldproject */
+async function voorbeeld() {
+  P = leeg(); P.voorbeeld = true; P.schoolnaam = "Voorbeeldschool";
+  const nm = [["Jan", "", "Jansen"], ["Emma", "de", "Vries"], ["Noah", "", "Bakker"], ["Sophie", "van", "Dijk"], ["Şükrü", "", "Yılmaz"], ["Zoë", "", "O'Brien"], ["Daan", "", "Visser"],
+    ["Mila", "", "Smit"], ["Łucja", "", "Wójcik"], ["Sem", "", "Mulder"], ["Yara", "el", "Amrani"], ["Finn", "de", "Boer"], ["Tess", "", "Meijer"], ["Luuk", "", "Bos"]];
+  P.leerlingen = nm.map((n, i) => ({id: String(1001 + i), voornaam: n[0], tussenvoegsel: n[1], achternaam: n[2], klas: i < 7 ? "Groep 3" : "Groep 4"}));
+  alles(); zetStap(2); $("#scanKop").textContent = "Voorbeeldfoto's maken…";
+  const cv = document.createElement("canvas"); cv.width = 1600; cv.height = 1067; const x = cv.getContext("2d");
+  const paren = []; let t = Date.UTC(2026, 8, 14, 8, 30), nr = 1;
+  const kleur = i => `hsl(${(i * 47) % 360} 55% 55%)`;
+  const maak = async (soort, a, b) => {
+    const g = x.createLinearGradient(0, 0, 0, 1067); g.addColorStop(0, "#cfd6de"); g.addColorStop(1, "#8f9aa6"); x.fillStyle = g; x.fillRect(0, 0, 1600, 1067);
+    if (soort === "kaart") {
+      x.save(); x.translate(800, 520); x.rotate((nr % 7 - 3) * 0.03); x.fillStyle = "#fff"; x.fillRect(-260, -300, 520, 560);
+      tekenQR(x, a, -170, -270, 340); x.fillStyle = "#111"; x.textAlign = "center"; x.font = "bold 34px Arial"; x.fillText(b, 0, 130); x.restore();
+    } else if (soort === "kind") {
+      x.fillStyle = kleur(a); x.beginPath(); x.ellipse(800, 1000, 330, 300, 0, Math.PI, 0); x.fill();
+      x.fillStyle = "#e9c4a4"; x.beginPath(); x.arc(800 + (b - 1) * 18, 470, 150, 0, Math.PI * 2); x.fill();
+      x.fillStyle = `hsl(${(a * 83) % 60 + 10} 45% ${20 + (a * 13) % 40}%)`; x.beginPath(); x.arc(800 + (b - 1) * 18, 420, 155, Math.PI, 0); x.fill();
+    } else { x.fillStyle = "#6b7684"; x.font = "60px Arial"; x.textAlign = "center"; x.fillText("testfoto", 800, 540); }
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.8));
+    const naam = `IMG_${String(nr++).padStart(4, "0")}.jpg`;
+    paren.push({file: new File([blob], naam, {type: "image/jpeg", lastModified: t}), rel: "Fotodag/" + naam}); t += 6000;
+  };
+  await maak("test"); await maak("test");
+  for (const k of klassen()) {
+    await maak("kaart", "SF1|K|" + k, "KLASFOTO " + k); for (let j = 0; j < 2; j++) await maak("kind", 99, j);
+    for (const l of gesorteerd().filter(l => l.klas === k)) {
+      if (l.id === "1006") continue;                       // afwezig
+      if (l.id !== "1010") await maak("kaart", "SF1|L|" + l.id, volledig(l));   // kaartje van 1010 vergeten
+      for (let j = 0; j < 3; j++) await maak("kind", +l.id, j);
+    }
+    t += 300000;
+  }
+  await scan(paren);
+  gekozenKnoop = "@alles"; zetStap(3);
+}
+async function nieuwProject() {
+  if (P.fotos.length && !P.voorbeeld && !await vraag("Een nieuw project beginnen? Bewaar eerst het huidige project als je het later nog nodig hebt.")) return;
+  P = leeg(); FILES.clear(); THUMBS.forEach(u => URL.revokeObjectURL(u)); THUMBS.clear(); gekozenKnoop = "@alles";
+  try { localStorage.removeItem(OPSLAG); } catch {}
+  alles(); zetStap(1);
+}
+
+/* ------------------------------------------------------------------ gebeurtenissen */
+document.querySelectorAll("nav.stappen button").forEach(b => b.onclick = () => { if (bezig && b.dataset.stap === "3") { toast("Even wachten tot het inlezen klaar is."); return; } zetStap(b.dataset.stap); });
+$("#iLijst").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const nieuw = await leesLeerlingen(f);
+    if (P.leerlingen.length && !P.voorbeeld && !await vraag(`De huidige lijst vervangen door ${nieuw.length} leerlingen uit ${f.name}? Foto's blijven gekoppeld aan kinderen met hetzelfde nummer.`)) return;
+    if (P.voorbeeld) { P = leeg(); FILES.clear(); THUMBS.clear(); }
+    P.leerlingen = nieuw; wijsAutomatisch(); bewaar(); alles();
+    toast(`${nieuw.length} leerlingen in ${klassen().length} klassen ingelezen.`);
+  } catch (err) { toast(err.message || String(err), 8000); }
+};
+$("#iSchool").onchange = e => { P.schoolnaam = e.target.value.trim(); bewaar(); alles(); };
+$("#bKaartjes").onclick = maakKaartjes;
+const kiesFotos = e => { const paren = [...e.target.files].map(f => ({file: f, rel: f.webkitRelativePath || f.name})); e.target.value = ""; if (P.voorbeeld) { P = leeg(); FILES.clear(); THUMBS.clear(); alles(); toast("Voorbeeld gesloten. Lees ook je leerlingenlijst in bij stap 1."); } scan(paren); };
+$("#iMap").onchange = kiesFotos; $("#iFotos").onchange = kiesFotos;
+const drop = $("#drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = async e => { e.preventDefault(); drop.classList.remove("over"); const paren = await lijstUitDrop([...e.dataTransfer.items]); if (P.voorbeeld) { P = leeg(); FILES.clear(); THUMBS.clear(); } scan(paren); };
+$("#bStop").onclick = () => { stopNu = true; };
+$("#bNaar3").onclick = () => zetStap(3);
+$("#boom").onclick = e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  gekozenKnoop = b.dataset.k; document.querySelectorAll("#boom button.kies").forEach(x => x.classList.remove("kies")); b.classList.add("kies"); toonKnoop();
+};
+$("#boom").addEventListener("toggle", e => { const o = e.target.dataset?.o; if (o) e.target.open ? openKlassen.add(o) : openKlassen.delete(o); }, true);
+$("#iZoek").oninput = vulBoom;
+$("#raster").onscroll = () => requestAnimationFrame(tekenRaster);
+const ro = new ResizeObserver(() => tekenRaster()); ro.observe($("#raster"));
+$("#raster").onclick = e => {
+  const c = e.target.closest(".cel"); if (!c) { selectie.clear(); toonSelectie(); return; }
+  const i = +c.dataset.i;
+  if (e.shiftKey && anker !== null) { const [a, b] = [anker, i].sort((p, q) => p - q); for (let j = a; j <= b; j++) selectie.add(j); }
+  else if (e.ctrlKey || e.metaKey) { selectie.has(i) ? selectie.delete(i) : selectie.add(i); anker = i; }
+  else { selectie = new Set([i]); anker = i; }
+  toonSelectie();
+};
+$("#raster").ondblclick = e => { const c = e.target.closest(".cel"); if (c) licht(+c.dataset.i); };
+$("#raster").onkeydown = e => { if ((e.ctrlKey || e.metaKey) && e.key === "a") { e.preventDefault(); selectie = new Set(getoond.map((_, i) => i)); toonSelectie(); } };
+const nodigSelectie = () => { if (!selectie.size) { toast("Kies eerst één of meer foto's."); return false; } return true; };
+$("#bToewijzen").onclick = () => {
+  if (!nodigSelectie()) return; const d = doelUitTekst($("#iDoel").value);
+  if (!d) { toast("Kies bij 'Toewijzen aan' een kind uit de lijst (typ een deel van de naam)."); return; }
+  const n = selectie.size; wijsToe(gekozen(), d); naWijziging(`${n} foto's naar ${doelNaam(d)}`);
+};
+$("#iDoel").onkeydown = e => { if (e.key === "Enter") $("#bToewijzen").click(); };
+$("#bVanaf").onclick = () => {
+  const d = doelUitTekst($("#iDoel").value);
+  if (selectie.size !== 1 || !d) { toast("Kaartje gemist? Kies precies één foto (de eerste van het juiste kind) en kies dat kind bij 'Toewijzen aan'. Die foto en de foto's erna tot het volgende kaartje gaan dan naar dat kind.", 9000); return; }
+  const n = wijsToeVanaf(gekozen()[0], d); naWijziging(`${n} foto's naar ${doelNaam(d)}`);
+};
+$("#bFav").onclick = () => { if (!nodigSelectie()) return; const fs = gekozen(), aan = !fs.every(f => f.favoriet); fs.forEach(f => f.favoriet = aan); bewaar(); tekenRaster(); };
+$("#bWeg").onclick = () => { if (!nodigSelectie()) return; wijsToe(gekozen(), WEG); naWijziging(); };
+$("#bLos").onclick = () => { if (!nodigSelectie()) return; wijsToe(gekozen(), GEEN); naWijziging(); };
+$("#bAuto").onclick = () => { if (!nodigSelectie()) return; gekozen().forEach(f => f.handmatig = false); wijsAutomatisch(); naWijziging("Weer automatisch ingedeeld"); };
+let lichtI = 0, lichtUrl = null;
+function licht(i) {
+  lichtI = Math.max(0, Math.min(getoond.length - 1, i)); const f = getoond[lichtI], file = FILES.get(f.key);
+  if (lichtUrl) URL.revokeObjectURL(lichtUrl); lichtUrl = file ? URL.createObjectURL(file) : null;
+  $("#lichtImg").src = lichtUrl || THUMBS.get(f.key) || ""; $("#lichtInfo").textContent = `${lichtI + 1}/${getoond.length} · ${f.naam} · ${doelNaam(f.toegewezen)}`;
+  $("#licht").classList.add("aan");
+}
+const sluitLicht = () => { $("#licht").classList.remove("aan"); if (lichtUrl) URL.revokeObjectURL(lichtUrl); lichtUrl = null; };
+$("#lVorige").onclick = () => licht(lichtI - 1); $("#lVolgende").onclick = () => licht(lichtI + 1); $("#lSluit").onclick = sluitLicht;
+document.addEventListener("keydown", e => { if (!$("#licht").classList.contains("aan")) return; if (e.key === "ArrowLeft") licht(lichtI - 1); else if (e.key === "ArrowRight") licht(lichtI + 1); else if (e.key === "Escape") sluitLicht(); });
+$("#expLijst").onclick = e => { const b = e.target.closest("button[data-exp]"); if (b) exporteer(b.dataset.exp || null); };
+$("#bNieuw").onclick = nieuwProject;
+$("#bBewaar").onclick = async () => {
+  if (!P.leerlingen.length) { toast("Er is nog niets om te bewaren."); return; }
+  const kopie = {...P, fotos: P.fotos.map(({fout, ...f}) => f)};
+  if (await downloaden(`schoolfoto_project_${veilig(P.schoolnaam || "project")}.json`, JSON.stringify(kopie))) toast("Project bewaard. Bevat namen van leerlingen: bewaar het veilig.");
+};
+$("#iProject").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    const ll = Array.isArray(d.leerlingen) ? d.leerlingen : [];
+    P = leeg(); P.schoolnaam = d.schoolnaam || "";
+    P.leerlingen = ll.map(l => ({id: String(l.id), voornaam: l.voornaam || "", tussenvoegsel: l.tussenvoegsel || "", achternaam: l.achternaam || "", klas: l.klas || "Onbekend"}));
+    P.fotos = (d.fotos || []).map(x => { const naam = x.naam || String(x.pad || "").split(/[\\/]/).pop(); return {key: x.key || `oud|${x.pad}`, naam, pad: x.pad || naam, tijd: String(x.tijd || ""), qr: x.qr || null,
+      toegewezen: x.toegewezen ?? GEEN, handmatig: !!x.handmatig, favoriet: !!x.favoriet, size: x.size || 0, crc: x.crc ?? null}; });
+    FILES.clear(); THUMBS.clear(); wijsAutomatisch(); bewaar(); alles(); zetStap(P.fotos.length ? 2 : 1);
+    toast(`Project geopend: ${P.leerlingen.length} leerlingen, ${P.fotos.length} foto's. Kies nu de fotomap om de foto's te tonen.`, 8000);
+  } catch (err) { toast("Dit is geen geldig projectbestand."); }
+};
+
+/* ------------------------------------------------------------------ start */
+let opgeslagen = null;
+try { opgeslagen = JSON.parse(localStorage.getItem(OPSLAG) || "null"); } catch {}
+if (opgeslagen && opgeslagen.leerlingen?.length) { P = Object.assign(leeg(), opgeslagen); alles(); let s = 1; try { s = +localStorage.getItem("schoolfoto-stap") || 1; } catch {} zetStap(s === 3 && !P.fotos.length ? 1 : s); }
+else { alles(); zetStap(2); voorbeeld().catch(e => { toast("Voorbeeld laden lukte niet: " + e.message); zetStap(1); }); }
+}
+</script>
+</body>
+</html>
