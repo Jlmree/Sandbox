@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<section class="kaart smal">
+  <h1>Testbetaling</h1>
+  <p class="fout">Alleen voor testen: er is geen echte betaalprovider ingesteld.</p>
+  <p>Bestelling {{ b.nummer }}: {{ euro(b.totaal_cent) }}</p>
+  <form method="post"><input type="hidden" name="status" value="paid"><button type="submit">Betaling gelukt</button></form>
+  <form method="post"><input type="hidden" name="status" value="canceled"><button type="submit" class="tweede">Betaling afbreken</button></form>
+</section>
+{% endblock %}

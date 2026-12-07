@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<section class="kaart">
+<h1>Privacy</h1>
+<p>{{ cfg.naam }} gaat zorgvuldig om met de foto's van je kind. In het kort:</p>
+<ul>
+  <li><strong>Wat staat hier:</strong> per kind alleen de voornaam, de klas en verkleinde voorbeeldfoto's met een watermerk. Van jou alleen je e-mailadres en je bestellingen. Geen achternamen, geboortedata of adressen.</li>
+  <li><strong>Wie kan de foto's zien:</strong> alleen wie de code van het kaartje heeft én het e-mailadres kan bevestigen. Per kind kunnen maximaal twee e-mailadressen worden gekoppeld; bij een tweede krijgt de eerste een melding. Een klasfoto zien alleen ouders van kinderen uit die klas.</li>
+  <li><strong>Betalen</strong> gaat via Mollie. Je bankgegevens komen niet bij ons.</li>
+  <li><strong>Hoe lang:</strong> de foto's, codes en accounts worden automatisch gewist na de bewaartermijn van de fotodag. Digitale downloads zijn 30 dagen beschikbaar. Van betaalde bestellingen bewaren we alleen bedrag, datum en product, zoals de wet voor de boekhouding vraagt.</li>
+  <li><strong>Waar:</strong> de gegevens staan op een server in de Europese Unie en zijn versleuteld opgeslagen.</li>
+  <li><strong>Je rechten:</strong> je kunt je account zelf verwijderen via Account. Voor inzage of andere vragen{% if cfg.contact_email %}: <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>{% else %} kun je contact opnemen met de fotograaf{% endif %}. Je kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens.</li>
+</ul>
+<p>We gebruiken alleen één cookie om je ingelogd te houden. Geen advertentie- of volgcookies.</p>
+</section>
+{% endblock %}

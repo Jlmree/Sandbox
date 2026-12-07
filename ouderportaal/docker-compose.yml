@@ -1,0 +1,30 @@
+# Ouderportaal met automatisch https-certificaat (Caddy + Let's Encrypt).
+# Gebruik: kopieer .env.voorbeeld naar .env, vul alles in, en start met: docker compose up -d
+services:
+  portaal:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORTAAL_ACHTER_PROXY: "1"
+    volumes:
+      - portaal-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMEIN: ${DOMEIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [portaal]
+
+volumes:
+  portaal-data:
+  caddy-data:

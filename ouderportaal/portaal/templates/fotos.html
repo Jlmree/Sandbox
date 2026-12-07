@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% macro fotokaart(f, producten) %}
+<figure class="foto">
+  <img src="/foto/{{ f.id }}" alt="Foto" loading="lazy">
+  <form method="post" action="/mandje/toevoegen" class="bestel">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <input type="hidden" name="foto_id" value="{{ f.id }}">
+    <select name="product" aria-label="Product">
+      {% for p in producten %}<option value="{{ p.code }}">{{ p.naam }} – {{ euro(p.prijs_cent) }}</option>{% endfor %}
+    </select>
+    <input type="number" name="aantal" value="1" min="1" max="20" aria-label="Aantal">
+    <button type="submit">In mandje</button>
+  </form>
+</figure>
+{% endmacro %}
+{% block inhoud %}
+{% for kind, fotos, producten in kinderen %}
+<section class="kind">
+  <h1>{{ kind.voornaam }} <span class="sub">{{ kind.klas }} · {{ kind.school or kind.fotodag_naam }}</span></h1>
+  <p class="uitleg">Bestel vóór {{ kind.sluitdatum }}, dan worden de afdrukken via school uitgedeeld.
+     De foto's hieronder zijn voorbeelden met een watermerk; wat je bestelt is zonder watermerk.</p>
+  {% if fotos.portret %}<h2>Portretten</h2>
+  <div class="raster">{% for f in fotos.portret %}{{ fotokaart(f, producten) }}{% endfor %}</div>{% endif %}
+  {% if fotos.gezin %}<h2>Gezinsfoto</h2>
+  <div class="raster">{% for f in fotos.gezin %}{{ fotokaart(f, producten) }}{% endfor %}</div>{% endif %}
+  {% if fotos.klas %}<h2>Klasfoto</h2>
+  <div class="raster">{% for f in fotos.klas %}{{ fotokaart(f, producten) }}{% endfor %}</div>{% endif %}
+  {% if not (fotos.portret or fotos.gezin or fotos.klas) %}<p>De foto's staan er nog niet. Je krijgt geen apart bericht; kijk over een paar dagen nog eens.</p>{% endif %}
+</section>
+{% endfor %}
+<section class="kaart smal">
+  <h2>Broertje of zusje toevoegen</h2>
+  <p>Zit er nog een kind van je op deze of een andere school? Vul de code van het kaartje in.
+     Dan bestel je voor alle kinderen in één keer{% if kinderen %} en betaal je één keer{% endif %}.</p>
+  <form method="post" action="/kind-toevoegen" class="rij">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <input name="code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required maxlength="20" aria-label="Code van het kaartje">
+    <button type="submit" class="tweede">Toevoegen</button>
+  </form>
+</section>
+{% endblock %}

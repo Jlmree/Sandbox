@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<section class="kaart smal">
+  <h1>Schoolfoto's bekijken en bestellen</h1>
+  <p>Vul de code van het inlogkaartje in en je e-mailadres. Je krijgt dan een mail met een inloglink.</p>
+  {% if fout %}<p class="fout" role="alert">{{ fout }}</p>{% endif %}
+  <form method="post" action="/inloggen">
+    <label for="code">Code van het kaartje</label>
+    <input id="code" name="code" value="{{ code }}" placeholder="XXXX-XXXX-XXXX" autocomplete="off"
+           autocapitalize="characters" spellcheck="false" required maxlength="20">
+    <label for="email">Je e-mailadres</label>
+    <input id="email" name="email" type="email" value="{{ email or '' }}" autocomplete="email" required maxlength="254">
+    <button type="submit">Stuur mij een inloglink</button>
+  </form>
+</section>
+<section class="kaart smal">
+  <h2>Al eerder ingelogd?</h2>
+  <p>Vul alleen je e-mailadres in.</p>
+  {% if fout2 %}<p class="fout" role="alert">{{ fout2 }}</p>{% endif %}
+  <form method="post" action="/inloggen/email">
+    <label for="email2">Je e-mailadres</label>
+    <input id="email2" name="email" type="email" value="{{ email2 or '' }}" autocomplete="email" required maxlength="254">
+    <button type="submit" class="tweede">Stuur mij een inloglink</button>
+  </form>
+</section>
+{% endblock %}
