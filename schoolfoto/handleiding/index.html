@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handleiding Schoolfoto Sorteerder</title>
+<meta name="claude:search" content="Nederlandstalige handleiding voor de Schoolfoto Sorteerder, een programma dat schoolfoto's per kind sorteert met QR-naamkaartjes. Stap voor stap: installeren, leerlingenlijst en kaartjes, de fotodag, foto's inlezen, controleren, exporteren, problemen oplossen en privacy. Vormgegeven als een fotografengids met een contactafdruk, schermafbeeldingen, tips en een afvinklijst voor de fotodag.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday and friendly: a clear guide for a first-time school photographer
+   IDEA a photographer's printed field guide, built around the contact sheet the program sorts
+   PICTURE a dark contact strip: class card, group photo, then name card + portraits per child, bracketed by name
+   COLOUR white ground, ink #14181f, program blue #3d6fb6 leading, contact-sheet black #1f2226, orange #d9822b for "let op", green #1f7a4a for tips
+   TYPE Figtree 800 for titles, Figtree 400/600 for text
+   LAYOUT title + intro across the top, contact strip full width beneath, four-step row; sections as text beside screenshot; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#14181f,#e9edf2);--zacht:light-dark(#4c5563,#a9b2bf);--vlak:light-dark(#eef3fa,#1b2129);--lijn:light-dark(#d5dde8,#2c3440);--blauw:light-dark(#3d6fb6,#7fa8e6);--blauwvlak:#3d6fb6;--donker:#1f2226;--oranje:light-dark(#b8661a,#f0a35a);--oranjevlak:light-dark(#fff3e6,#2a2117);--groen:light-dark(#1f7a4a,#6fd19c);--groenvlak:light-dark(#eaf6ef,#16241d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--blauw);text-underline-offset:3px}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:14px}
+h3{font-size:19px;letter-spacing:-.01em;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.kop{background:var(--blauwvlak);color:#fff;padding-bottom:0}
+.kop .intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+.kop p{font-size:18px;color:#e6eefa;margin:14px 0 0}
+.kop .regel{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:16px 18px;font-size:16px}
+.kop .regel b{display:block;font-size:22px;color:#fff;margin-bottom:4px}
+.strook{margin-top:clamp(22px,3vw,36px);background:var(--donker);border-radius:16px 16px 0 0;padding:18px 18px 14px;overflow-x:auto}
+.rol{display:flex;gap:14px;width:max-content;margin:0 auto}
+.groep{display:flex;flex-direction:column;gap:8px}
+.frames{display:flex;gap:5px}
+.fr{width:clamp(50px,5.5vw,76px);aspect-ratio:4/5;border-radius:4px;overflow:hidden;display:block}
+.fr svg{width:100%;height:100%;display:block}
+.naam{font-size:13.5px;font-weight:600;color:#fff;border-top:3px solid var(--k);padding-top:5px;white-space:nowrap}
+.naam span{color:#aab3bf;font-weight:400}
+.strookuitleg{color:#aab3bf;font-size:13.5px;text-align:center;margin:12px 0 0;max-width:none}
+nav.inhoud{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--lijn)}
+nav.inhoud .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto;max-width:1240px;margin:0 auto}
+nav.inhoud a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:14.5px;padding:8px 12px;border-radius:999px;min-height:40px;display:flex;align-items:center}
+nav.inhoud a:hover,nav.inhoud a:focus-visible{background:var(--vlak);color:var(--blauw)}
+@media(max-width:900px){nav.inhoud{position:static}}
+.stappen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:6px}
+.stap{background:var(--vlak);border-radius:14px;padding:18px;display:flex;gap:14px;align-items:flex-start;text-decoration:none;color:var(--ink)}
+.stap:hover{outline:2px solid var(--blauw)}
+.stap svg{flex:none;width:40px;height:40px}
+.stap b{display:block;font-size:17px}
+.stap span{font-size:14.5px;color:var(--zacht)}
+.sectie{border-top:1px solid var(--lijn)}
+.twee{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.twee>.beeld{position:sticky;top:84px}
+@media(max-width:900px){.twee>.beeld{position:static}}
+.venster{border-radius:12px;overflow:hidden;border:1px solid var(--lijn);box-shadow:0 10px 30px -18px rgba(20,24,31,.5);background:#f0f0f0}
+.venster .titel{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#fff;color:#14181f;font-size:13px;font-weight:600;border-bottom:1px solid #d9d9d9}
+.venster .titel i{width:10px;height:10px;border-radius:50%;background:#3d6fb6;display:inline-block}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--zacht);margin-top:8px}
+.beeld figure+figure{margin-top:22px}
+ol.nr{list-style:none;padding:0;margin:0 0 14px;counter-reset:n}
+ol.nr li{counter-increment:n;position:relative;padding:2px 0 10px 44px}
+ol.nr li::before{content:counter(n);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--blauwvlak);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
+ul{padding-left:1.2em;margin:0 0 14px}
+ul li{margin-bottom:6px}
+.knop{font-weight:700;white-space:nowrap;background:var(--vlak);border:1px solid var(--lijn);border-radius:6px;padding:1px 7px;font-size:.93em}
+code{font-family:Consolas,ui-monospace,monospace;font-size:.92em;background:var(--vlak);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.blok{border-radius:12px;padding:14px 16px 14px 52px;margin:16px 0;position:relative;max-width:68ch}
+.blok svg{position:absolute;left:16px;top:15px;width:24px;height:24px}
+.blok p:last-child{margin:0}
+.tip{background:var(--groenvlak);color:var(--ink)}
+.tip svg{color:var(--groen)}
+.letop{background:var(--oranjevlak)}
+.letop svg{color:var(--oranje)}
+.blok b.k{display:block}
+.tabel{overflow-x:auto;margin:6px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--lijn);vertical-align:top}
+th{font-weight:700;border-bottom:2px solid var(--ink)}
+.gouden{background:var(--donker);color:#fff;border-radius:16px;padding:22px 24px;display:flex;gap:18px;align-items:center;margin:4px 0 18px}
+.gouden strong{font-size:clamp(22px,2.6vw,28px);line-height:1.15;display:block}
+.gouden span{color:#c4ccd6}
+.gouden svg{flex:none;width:64px;height:64px}
+.vink{list-style:none;padding:0;margin:0 0 16px}
+.vink label{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:44px}
+.vink label:hover{background:var(--vlak)}
+.vink input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#3d6fb6}
+.vink input:checked+span{color:var(--zacht);text-decoration:line-through}
+.map{background:var(--donker);color:#e9edf2;border-radius:12px;padding:16px 18px;font:14.5px/1.75 Consolas,ui-monospace,monospace;overflow-x:auto;white-space:pre;margin:0 0 16px}
+.map .d{color:#8fb7f0}.map .g{color:#8a94a1}
+.problemen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.probleem{background:var(--vlak);border-radius:14px;padding:18px 20px}
+.probleem h3{margin:0 0 8px;font-size:17.5px}
+.probleem p{margin:0;font-size:15.5px}
+.slot{background:var(--blauwvlak);color:#fff}
+.slot a{color:#fff}
+.slot .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:center}
+.slot p{margin:0;color:#e6eefa}
+.links{display:flex;flex-wrap:wrap;gap:10px}
+.links a{background:#fff;color:#1f3f6e;text-decoration:none;font-weight:700;border-radius:999px;padding:10px 18px;min-height:44px;display:inline-flex;align-items:center}
+.links a:hover{background:#e6eefa}
+a:focus-visible,input:focus-visible{outline:3px solid #f0a35a;outline-offset:2px}
+@media(max-width:900px){.stappen{grid-template-columns:repeat(2,minmax(0,1fr))}.kop .intro{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.twee,.problemen{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stappen{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--lijn)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--zacht)}.gouden{flex-direction:column;align-items:flex-start}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-tip" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-let" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 1 21h22L12 2zm-1 7h2v6h-2zm0 8h2v2h-2z"/></symbol>
+</svg>
+
+<header class="band kop">
+  <div class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Handleiding Schoolfoto Sorteerder</h1>
+        <p>Van leerlingenlijst tot een map per kind. Voor het Windows-programma en de webversie, die precies hetzelfde doen en elkaars naamkaartjes begrijpen.</p>
+      </div>
+      <div class="regel"><b>Eerst het kaartje, dan het kind.</b>Alles wat je na een naamkaartje fotografeert, hoort bij dat kind tot het volgende kaartje. Het programma doet de rest.</div>
+    </div>
+    <div class="strook" aria-label="Voorbeeld: een klaskaartje met groepsfoto, daarna per kind een naamkaartje gevolgd door portretten">
+      <div class="rol" id="rol"></div>
+      <p class="strookuitleg">Zo ziet je camerakaart eruit, en zo sorteert het programma hem.</p>
+    </div>
+  </div>
+</header>
+
+<nav class="inhoud" aria-label="Inhoud"><div class="scroll">
+  <a href="#installeren">Installeren</a><a href="#voorbereiding">Voorbereiding</a><a href="#fotodag">Fotodag</a><a href="#inlezen">Inlezen</a><a href="#controleren">Controleren</a><a href="#exporteren">Exporteren</a><a href="#problemen">Problemen</a><a href="#privacy">Privacy</a>
+</div></nav>
+
+<section class="band" id="kort">
+  <div class="wrap">
+    <h2>Vier tabbladen, van links naar rechts</h2>
+    <div class="stappen">
+      <a class="stap" href="#voorbereiding"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="5" fill="#3d6fb6"/><rect x="9" y="12" width="6" height="6" fill="#fff"/><rect x="18" y="13" width="13" height="3" rx="1.5" fill="#fff"/><rect x="9" y="22" width="6" height="6" fill="#fff"/><rect x="18" y="23" width="13" height="3" rx="1.5" fill="#fff"/></svg><div><b>1. Leerlingen &amp; kaartjes</b><span>Lijst inlezen, naamkaartjes printen.</span></div></a>
+      <a class="stap" href="#inlezen"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 11a3 3 0 0 1 3-3h9l4 4h13a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#3d6fb6"/><path d="M14 23h12m-5-5 5 5-5 5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>2. Foto's inladen</b><span>De map van de fotodag inlezen.</span></div></a>
+      <a class="stap" href="#controleren"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="17" cy="17" r="11" fill="#3d6fb6"/><circle cx="17" cy="17" r="6" fill="#fff"/><path d="M25 25l9 9" stroke="#3d6fb6" stroke-width="5" stroke-linecap="round"/></svg><div><b>3. Controleren</b><span>Per kind nakijken en herstellen.</span></div></a>
+      <a class="stap" href="#exporteren"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="16" width="32" height="20" rx="4" fill="#3d6fb6"/><path d="M20 4v18m-7-7 7 7 7-7" stroke="#3d6fb6" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="10" y="26" width="20" height="3" rx="1.5" fill="#fff"/></svg><div><b>4. Exporteren</b><span>Mappen per klas en kind.</span></div></a>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="installeren">
+  <div class="wrap">
+    <h2>Installeren en openen</h2>
+    <div class="tabel"><table class="stack">
+      <thead><tr><th>Versie</th><th>Wanneer gebruiken</th><th>Openen</th></tr></thead>
+      <tbody>
+        <tr><td><b>Windows-programma</b></td><td>Je vaste werkplek; kan grote aantallen het best aan</td><td>Installeren, daarna via het startmenu</td></tr>
+        <tr><td><b>Webversie</b></td><td>Snel ergens anders werken, niets installeren</td><td><a href="https://claude.ai/artifact/MCqMQMjC7A6g7xfnHYkG9k">Schoolfoto Sorteerder</a> in Chrome of Edge</td></tr>
+      </tbody>
+    </table></div>
+    <div class="twee">
+      <div>
+        <h3>Windows-programma installeren (aanbevolen)</h3>
+        <ol class="nr">
+          <li>Download <a href="https://github.com/Jlmree/Sandbox/actions/runs/47888944991/artifacts/16089614588">Schoolfoto-Setup</a> (log in op GitHub). Je krijgt een zip met daarin <b>Schoolfoto-Setup.exe</b>; pak die uit.</li>
+          <li>Dubbelklik op <b>Schoolfoto-Setup.exe</b>. Zie je "Windows heeft uw pc beschermd"? Klik op <span class="knop">Meer informatie</span> en dan <span class="knop">Toch uitvoeren</span>. Dat komt omdat het programma niet ondertekend is.</li>
+          <li>Volg de stappen en klik op <span class="knop">Installeren</span>. Vink <i>Snelkoppeling op het bureaublad maken</i> aan als je die wilt. Je hebt geen beheerdersrechten nodig.</li>
+          <li>Start het programma voortaan via het startmenu: <b>Schoolfoto Sorteerder</b>.</li>
+        </ol>
+        <div class="blok tip"><svg aria-hidden="true"><use href="#i-tip"/></svg><p><b class="k">Nieuwe versie of verwijderen</b>Een nieuwe versie installeer je gewoon over de oude heen. Verwijderen gaat via <i>Instellingen &gt; Apps &gt; Geïnstalleerde apps</i>. Je projecten en foto's blijven in beide gevallen staan. Een download op GitHub blijft 30 dagen bewaard.</p></div>
+        <h3>Zonder installeren</h3>
+        <p>Liever niets installeren? Download <a href="https://github.com/Jlmree/Sandbox/actions/runs/47888944991/artifacts/16090962527">Schoolfoto-Windows</a>, pak de zip uit naar een vaste plek en dubbelklik op <b>Schoolfoto.exe</b>. Laat de andere bestanden in die map staan.</p>
+        <h3>Zelf starten met Python (alternatief)</h3>
+        <ol class="nr">
+          <li>Installeer Python van <a href="https://www.python.org/downloads/windows/">python.org</a> en vink in het eerste scherm "Add python.exe to PATH" aan.</li>
+          <li>Pak Schoolfoto_v2.zip uit en dubbelklik op START.bat. De eerste keer duurt dat 1 tot 3 minuten.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Webversie</h3>
+        <ol class="nr">
+          <li>Open <a href="https://claude.ai/artifact/MCqMQMjC7A6g7xfnHYkG9k">Schoolfoto Sorteerder</a> in Chrome of Edge.</li>
+          <li>Je ziet eerst een voorbeeldproject met nagemaakte foto's. Klik op <span class="knop">Eigen project beginnen</span> om met je eigen school te starten.</li>
+          <li>Bij elke download (kaartjes, zip, projectbestand) vraagt de pagina eerst om bevestiging.</li>
+        </ol>
+        <h3>Een project per school</h3>
+        <p>In het Windows-programma maak je per school of fotodag een project met <span class="knop">Nieuw project…</span>: kies een lege map, bijvoorbeeld "OBS De Regenboog 2026". Daarin bewaart het programma alles automatisch.</p>
+        <p>In de webversie wordt het project in de browser bewaard; met <span class="knop">Project bewaren…</span> sla je het ook op als bestand.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="voorbereiding">
+  <div class="wrap twee">
+    <div>
+      <h2>Voorbereiding: lijst en naamkaartjes</h2>
+      <p>Doe dit een paar dagen voor de fotodag, zodat je de kaartjes kunt printen en knippen.</p>
+      <h3>De leerlingenlijst</h3>
+      <p>Vraag de school om een Excel-bestand (.xlsx) of CSV-bestand. Het programma zoekt zelf de rij met kopjes, ook als die niet bovenaan staat of op een ander werkblad.</p>
+      <div class="tabel"><table class="stack">
+        <thead><tr><th>Kolom</th><th>Verplicht</th><th>Ook herkend als</th></tr></thead>
+        <tbody>
+          <tr><td>Voornaam</td><td>ja*</td><td>Roepnaam</td></tr>
+          <tr><td>Tussenvoegsel</td><td>nee</td><td>Voorvoegsel</td></tr>
+          <tr><td>Achternaam</td><td>ja*</td><td>Familienaam</td></tr>
+          <tr><td>Klas</td><td>ja</td><td>Groep, Stamgroep, Jaargroep</td></tr>
+          <tr><td>Leerlingnummer</td><td>nee, wel handig</td><td>Nummer, ID</td></tr>
+        </tbody>
+      </table></div>
+      <p style="font-size:15px;color:var(--zacht)">*Alleen een kolom "Naam" mag ook, bijvoorbeeld "Jansen, Piet" of "Anouk van der Berg". Overige kolommen (zoals geboortedatum) worden genegeerd. Een oud .xls-bestand sla je in Excel eerst op als .xlsx.</p>
+      <ol class="nr">
+        <li>Ga naar het tabblad <b>1. Leerlingen &amp; kaartjes</b>.</li>
+        <li>Vul de naam van de school in.</li>
+        <li>Klik op <span class="knop">Leerlingenlijst inlezen (Excel/CSV)…</span> en kies het bestand.</li>
+        <li>Controleer de tabel: klopt het aantal leerlingen en staan de klassen goed?</li>
+      </ol>
+      <div class="blok tip"><svg aria-hidden="true"><use href="#i-tip"/></svg><p>Krijg je later een nieuwe lijst (een kind erbij of eraf)? Lees die gewoon opnieuw in. Foto's blijven bij dezelfde kinderen, ook zonder leerlingnummers. Al geprinte kaartjes blijven geldig.</p></div>
+      <h3>Naamkaartjes printen</h3>
+      <ol class="nr">
+        <li>Klik op <span class="knop">Naamkaartjes maken (PDF)…</span>.</li>
+        <li>Print de PDF op gewoon A4, op 100% (niet "passend maken" als dat kleiner wordt).</li>
+        <li>Knip langs de stippellijnen. Je krijgt 8 kaartjes per vel.</li>
+      </ol>
+      <p>Elke klas begint op een nieuwe pagina, met eerst een <b>KLASFOTO</b>-kaartje voor de groepsfoto. Zo geef je de kaartjes per klas aan de leerkracht, op volgorde van achternaam. Turkse en Poolse letters (ş, ı, ł) worden goed afgedrukt.</p>
+    </div>
+    <div class="beeld">
+      <figure><div class="venster"><div class="titel"><i></i>Schoolfoto Sorteerder · webversie</div><img src="img/stap1.webp" width="1366" height="860" alt="Tabblad 1 met de ingelezen leerlingenlijst per klas"></div><figcaption>Tabblad 1: de ingelezen leerlingenlijst.</figcaption></figure>
+      <figure><div class="venster" style="background:#fff"><img src="img/kaartjes.webp" width="1160" height="440" alt="Twee naamkaartjes: een KLASFOTO-kaartje voor Groep 5 en een kaartje voor Noah Bakker, elk met een QR-code"></div><figcaption>Uit de PDF: eerst het klaskaartje, dan een kaartje per kind (voorbeeldnamen).</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="fotodag">
+  <div class="wrap twee">
+    <div>
+      <h2>Op de fotodag</h2>
+      <div class="gouden"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="18" width="52" height="36" rx="7" fill="#3d6fb6"/><rect x="22" y="10" width="20" height="10" rx="3" fill="#3d6fb6"/><circle cx="32" cy="36" r="12" fill="#1f2226"/><circle cx="32" cy="36" r="7" fill="#7fa8e6"/><circle cx="49" cy="26" r="2.5" fill="#fff"/></svg><div><strong>Eerst het kaartje, dan het kind.</strong><span>Alles wat je na een kaartje fotografeert, hoort bij dat kind tot het volgende kaartje.</span></div></div>
+      <h3>Voor je begint</h3>
+      <ul class="vink" id="vink">
+        <li><label><input type="checkbox" id="v1"><span>Zet de klok van je camera goed. De volgorde wordt bepaald door de opnametijd.</span></label></li>
+        <li><label><input type="checkbox" id="v2"><span>Werk je met twee camera's? Zet de klokken op precies dezelfde tijd.</span></label></li>
+        <li><label><input type="checkbox" id="v3"><span>Fotografeer in JPG, of in RAW+JPG. Alleen RAW wordt nog niet gesorteerd.</span></label></li>
+        <li><label><input type="checkbox" id="v4"><span>Leg de kaartjes per klas klaar, op volgorde van de lijst.</span></label></li>
+      </ul>
+      <h3>Per kind</h3>
+      <ol class="nr">
+        <li>Laat het kind (of jezelf) het kaartje vasthouden en maak er een foto van.</li>
+        <li>Fotografeer het kind zo vaak als je wilt.</li>
+        <li>Volgende kind: weer eerst het kaartje.</li>
+      </ol>
+      <h3>Groepsfoto</h3>
+      <p>Fotografeer eerst het KLASFOTO-kaartje van die klas, dan de groep. Die foto's komen in een eigen map <i>_Groepsfoto</i>.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Zo is het kaartje altijd leesbaar</h3>
+      <ul>
+        <li>Het kaartje hoeft niet groot in beeld: in de tests werd het nog gelezen bij 3% van de foto. Wat groter is wel veiliger.</li>
+        <li>Zorg dat het scherp is. Een bewogen of onscherp kaartje is de enige echte oorzaak van fouten.</li>
+        <li>Scheef, ondersteboven of wat donker is geen probleem.</li>
+        <li>Geen vingers over de QR-code en geen fel licht dat erop weerkaatst.</li>
+      </ul>
+      <div class="blok tip"><svg aria-hidden="true"><use href="#i-tip"/></svg><p>Twijfel je? Maak meteen een tweede foto van het kaartje; dat kan geen kwaad.</p></div>
+      <div class="blok letop"><svg aria-hidden="true"><use href="#i-let"/></svg><p><b class="k">Kaartje vergeten of kind afwezig?</b>Vergeet je een kaartje, dan komen de foto's van dat kind eerst bij het vorige kind. Het programma meldt dat bij het controleren en je herstelt het met twee klikken. Afwezige kinderen fotografeer je later op een inhaalmoment: gewoon weer kaartje, dan kind.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="inlezen">
+  <div class="wrap">
+    <h2>Foto's inlezen</h2>
+    <p>Kopieer na de fotodag de foto's van de geheugenkaart naar je computer, bijvoorbeeld naar <code>D:\Schoolfoto 2026\Foto's</code>. Laat de bestanden zoals de camera ze maakt: het programma kijkt naar de opnametijd in de foto zelf (EXIF), niet naar de bestandsnaam.</p>
+    <div class="twee">
+      <div>
+        <h3>Windows-programma</h3>
+        <ol class="nr">
+          <li>Open je project en ga naar tab <b>2. Foto's inladen</b>.</li>
+          <li>Klik op <span class="knop">Map met foto's kiezen en inlezen…</span> en kies de map. Submappen worden ook meegenomen.</li>
+          <li>Het programma zoekt in elke foto naar een QR-code. Reken op ongeveer 5 minuten voor 2.800 foto's. Met <span class="knop">Stoppen</span> kun je tussentijds afbreken.</li>
+          <li>Twee camera's of een tweede kaart? Lees die map daarna ook in. Foto's die al ingelezen zijn worden overgeslagen.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Webversie</h3>
+        <ol class="nr">
+          <li>Ga naar stap <b>2. Foto's inladen</b>.</li>
+          <li>Klik op <span class="knop">Map met foto's kiezen en inlezen…</span>, kies <span class="knop">Losse foto's kiezen…</span>, of sleep de foto's naar het venster.</li>
+          <li>Laat het tabblad open tot het klaar is; reken op ongeveer 10 minuten voor 2.800 foto's.</li>
+          <li>Project later opnieuw geopend? Kies met <span class="knop">Fotomap opnieuw kiezen</span> dezelfde map nog eens: de browser mag de foto's zelf niet onthouden. Je indeling blijft wel bewaard.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="blok tip"><svg aria-hidden="true"><use href="#i-tip"/></svg><p>Je originele foto's worden nooit aangepast, verplaatst of verwijderd; bij het exporteren worden kopieën gemaakt. JPG en PNG worden ingelezen (het Windows-programma leest ook TIFF). Fotografeer je in RAW+JPG, dan worden de JPG's gebruikt.</p></div>
+  </div>
+</section>
+
+<section class="band sectie" id="controleren">
+  <div class="wrap twee">
+    <div>
+      <h2>Controleren en corrigeren</h2>
+      <p>Ga naar <b>3. Controleren</b>. Links staat een lijst, rechts zie je de foto's van wat je links aanklikt. Dit werkt in beide versies hetzelfde.</p>
+      <h3>De lijst links</h3>
+      <ul>
+        <li><b>Losse foto's</b>: foto's die bij geen enkel kind horen, meestal proeffoto's van vóór het eerste kaartje. Een ✓ betekent: niets te doen.</li>
+        <li><b>Kinderen zonder foto</b>: waren ze ziek, dan klopt dat. Anders is hun kaartje misschien gemist.</li>
+        <li><b>Even controleren</b>: kinderen waar mogelijk iets mis is, zoals opvallend veel foto's of een kind dat in de lijst overgeslagen lijkt. Begin hier altijd.</li>
+        <li><b>Per klas</b>: de groepsfoto en elk kind met het aantal foto's. Met het zoekvak vind je snel een naam.</li>
+        <li>Onderaan: <b>Naamkaartjes</b>, <b>Mislukt / weg</b> en <b>Alle foto's op volgorde</b>.</li>
+      </ul>
+      <h3>Bekijken en selecteren</h3>
+      <ul>
+        <li>Klik om te selecteren; Ctrl-klik of Shift-klik voor meer, Ctrl+A voor alles.</li>
+        <li>Dubbelklik om een foto groot te zien. Pijltjestoetsen bladeren, Esc sluit.</li>
+        <li>Een foto met <b>QR</b> is een kaartje, een foto met ✋ heb je zelf aangepast.</li>
+      </ul>
+      <h3>Corrigeren</h3>
+      <ul>
+        <li><span class="knop">Toewijzen</span>: selecteer foto's, typ bij <i>Toewijzen aan</i> een deel van de naam, kies het kind of de groepsfoto en klik (of druk op Enter).</li>
+        <li><span class="knop">Vanaf deze foto toewijzen</span>: voor een gemist kaartje. Zoek in <i>Alle foto's op volgorde</i> de eerste foto van het kind, selecteer die, kies het kind en klik. Die foto en alle volgende tot het eerstvolgende kaartje gaan naar dat kind.</li>
+        <li><span class="knop">★ Favoriet aan/uit</span>: markeer de beste foto; dat staat later in het overzicht, handig bij bestellingen.</li>
+        <li><span class="knop">Mislukt (niet exporteren)</span>: ogen dicht, bewogen. De foto blijft bewaard maar gaat niet mee.</li>
+        <li><span class="knop">Losmaken</span>: haalt de foto weg bij een kind; hij komt bij de losse foto's.</li>
+        <li><span class="knop">Terug naar automatisch</span>: maakt je eigen aanpassing ongedaan en volgt weer de kaartjes.</li>
+      </ul>
+      <div class="blok tip"><svg aria-hidden="true"><use href="#i-tip"/></svg><p>Alles wordt meteen opgeslagen. Kijk per klas even snel door de miniaturen: een ander kind tussen de foto's valt direct op.</p></div>
+    </div>
+    <div class="beeld">
+      <figure><div class="venster"><div class="titel"><i></i>Schoolfoto Sorteerder · Windows</div><img src="img/controleren.webp" width="1280" height="820" alt="Tabblad Controleren met links de lijst met Even controleren en rechts de foto's van een kind"></div><figcaption>Begin bij "Even controleren": hier meldt het programma een mogelijk gemist kaartje.</figcaption></figure>
+      <figure><div class="venster"><div class="titel"><i></i>Alle foto's op volgorde</div><img src="img/allefotos.webp" width="1280" height="820" alt="Alle foto's op volgorde, met kaartjes gemarkeerd met QR"></div><figcaption>Hier vind je de eerste foto van een kind om "Vanaf deze foto toewijzen" te gebruiken.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="exporteren">
+  <div class="wrap twee">
+    <div>
+      <h2>Exporteren</h2>
+      <p>Klopt alles? Ga naar <b>4. Exporteren</b>.</p>
+      <ul>
+        <li><b>Windows-programma</b>: klik op <span class="knop">Exportmap kiezen en exporteren…</span> en kies een lege map, bijvoorbeeld <code>D:\Schoolfoto 2026\Export</code>.</li>
+        <li><b>Webversie</b>: klik op <span class="knop">Alles exporteren (zip)…</span> of <span class="knop">Alleen deze klas (zip)…</span>. Pak de zip in Windows uit met rechtsklik, <i>Alles uitpakken</i>.</li>
+      </ul>
+      <p>Zijn er nog losse foto's of kinderen zonder foto, dan krijg je eerst een waarschuwing. Je kunt toch doorgaan.</p>
+      <h3>Opnieuw exporteren</h3>
+      <p>Nog iets aangepast? Exporteer opnieuw naar dezelfde map. Het Windows-programma ruimt zelf de oude kopieën op die het eerder maakte, zodat er geen foto dubbel of bij het verkeerde kind blijft staan. Bestanden die je zelf in die map zette blijven staan. In de webversie maak je gewoon een nieuwe zip.</p>
+      <p>De mappen per kind gebruik je direct voor nabewerking (bijvoorbeeld in Lightroom), voor afdrukken of om per kind digitaal aan te bieden.</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Wat je krijgt</h3>
+<div class="map"><span class="d">Export/</span>
+├─ <span class="d">Groep_5/</span>
+│  ├─ <span class="d">_Groepsfoto/</span>
+│  │  └─ Groep_5_groepsfoto_01.jpg
+│  ├─ <span class="d">Bakker_Noah_1002/</span>
+│  │  ├─ Groep_5_Noah_Bakker_01.jpg
+│  │  └─ Groep_5_Noah_Bakker_02.jpg
+│  └─ <span class="d">Jansen_Jan_1000/</span> <span class="g">…</span>
+├─ overzicht_fotos.csv
+└─ leerlingen_zonder_foto.csv</div>
+      <ul>
+        <li><b>overzicht_fotos.csv</b>: elke foto met klas, kind, nieuwe en originele bestandsnaam en of het een favoriet is. Opent in Excel.</li>
+        <li><b>leerlingen_zonder_foto.csv</b>: wie er nog niet op staat, handig voor een inhaalmoment.</li>
+      </ul>
+      <p>Kaartjes en mislukte foto's gaan niet mee. Je originele foto's blijven onaangeroerd.</p>
+      <figure><div class="venster"><img src="img/export.webp" width="1280" height="340" alt="Tabblad Exporteren met de melding Klaar: 176 foto's"></div><figcaption>Na het exporteren zie je hoeveel foto's er gekopieerd zijn.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="problemen">
+  <div class="wrap">
+    <h2>Veelvoorkomende problemen</h2>
+    <div class="problemen">
+      <div class="probleem"><h3>"Windows heeft uw pc beschermd"</h3><p>Het installatieprogramma is niet door een bekende uitgever ondertekend. Klik op <i>Meer informatie</i> en dan op <i>Toch uitvoeren</i>.</p></div>
+      <div class="probleem"><h3>De leerlingenlijst wordt niet goed ingelezen</h3><p>Zorg voor een rij met kolomkoppen zoals Voornaam, Achternaam en Klas (of één kolom Naam plus Klas). Samengevoegde cellen in de kopregel kunnen problemen geven. Probeer bij twijfel <i>voorbeeld_leerlingenlijst.xlsx</i>.</p></div>
+      <div class="probleem"><h3>Een kaartje is niet herkend</h3><p>De foto's van dat kind staan dan bij het vorige kind, dat meestal onder <i>Even controleren</i> verschijnt. Gebruik <i>Vanaf deze foto toewijzen</i>. Volgende keer: scherp kaartje, geen vingers op de QR-code, geen weerkaatsing van de flitser.</p></div>
+      <div class="probleem"><h3>Een kind heeft foto's van twee kinderen</h3><p>Waarschijnlijk is het kaartje van het tweede kind gemist. Gebruik <i>Vanaf deze foto toewijzen</i> bij de eerste foto van het tweede kind.</p></div>
+      <div class="probleem"><h3>De volgorde klopt niet</h3><p>De klok van een van de camera's liep anders. Zet beide camera's vóór de fotodag op dezelfde tijd. Is het al gebeurd, lees dan per camera apart in en controleer de grenzen met <i>Alle foto's op volgorde</i>.</p></div>
+      <div class="probleem"><h3>"Kaartjes van kinderen die niet in de lijst staan"</h3><p>Er is een kaartje uit een andere of oudere lijst gefotografeerd. Lees de juiste leerlingenlijst in, of wijs de foto's handmatig toe.</p></div>
+      <div class="probleem"><h3>"Originele bestanden niet gevonden" (Windows)</h3><p>De fotomap is verplaatst of hernoemd, of de externe schijf is niet aangesloten. Zet de map terug of sluit de schijf weer aan.</p></div>
+      <div class="probleem"><h3>Webversie: "De foto's zelf zijn niet geladen"</h3><p>De browser onthoudt alleen je indeling, niet de foto's. Kies bij stap 2 de fotomap opnieuw.</p></div>
+      <div class="probleem"><h3>Webversie wordt traag of loopt vast</h3><p>Gebruik Chrome of Edge op een computer, sluit andere tabbladen en lees bij heel veel foto's per klas of per kaart in. Het Windows-programma kan grote aantallen beter aan.</p></div>
+      <div class="probleem"><h3>Handleiding printen of als Word</h3><p>Deze pagina kan niet zelf printen. Gebruik de <a href="https://claude.ai/artifact/2NqwFgtBr78C3f5XbiFopA">tekstversie van de handleiding</a>: die kun je downloaden als PDF of Word.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="privacy">
+  <div class="wrap twee">
+    <div>
+      <h2>Privacy (AVG) en bewaren</h2>
+      <p>Schoolfoto's en leerlingenlijsten zijn persoonsgegevens van kinderen. Daarom blijft alles op je eigen computer.</p>
+      <ul>
+        <li><b>Windows-programma</b>: werkt volledig offline. Er gaat niets naar internet.</li>
+        <li><b>Webversie</b>: foto's en lijst worden alleen in je browser verwerkt en niet geüpload; de browser haalt alleen de programmacode op. Je indeling wordt in de browser van die computer bewaard, dus gebruik geen gedeelde of openbare computer.</li>
+        <li>Het projectbestand (<i>schoolfoto_project.json</i>) bevat namen en klassen. Behandel het net zo zorgvuldig als de foto's.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Praktische afspraken</h3>
+      <ul>
+        <li>Leg met de school vast wat je met foto's en lijst mag doen en hoe lang je ze bewaart (een verwerkersovereenkomst). Vraag alleen naam, klas en eventueel leerlingnummer.</li>
+        <li>Houd rekening met kinderen zonder toestemming voor foto's: zet ze niet in de lijst, of haal hun foto's na de fotodag weg.</li>
+        <li>Bewaar alles op een computer met wachtwoord, en versleutel een externe schijf of USB-stick (bijvoorbeeld met BitLocker To Go).</li>
+        <li>Deel foto's met ouders alleen per kind, nooit een map met de hele klas, en niet via een openbare link.</li>
+        <li>Verwijder na de afgesproken termijn foto's, export, projectbestand en leerlingenlijst. In de webversie wis je de indeling via de sitegegevens van de browser.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer class="band slot">
+  <div class="wrap">
+    <p>Klaar om te beginnen? Open het programma van je keuze.</p>
+    <div class="links">
+      <a href="https://github.com/Jlmree/Sandbox/actions/runs/47888944991/artifacts/16089614588">Windows-installatie downloaden</a>
+      <a href="https://claude.ai/artifact/MCqMQMjC7A6g7xfnHYkG9k">Webversie openen</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+{
+  const qr = (seed) => {
+    let s = seed, r = () => (s = s * 16807 % 2147483647) / 2147483647, out = "";
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+      const hoek = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
+      if (!hoek && r() > .5) out += `<rect x="${17 + x * 5}" y="${12 + y * 5}" width="5" height="5"/>`;
+    }
+    const f = (x, y) => `<rect x="${x}" y="${y}" width="15" height="15"/><rect x="${x + 2.5}" y="${y + 2.5}" width="10" height="10" fill="#fff"/><rect x="${x + 5}" y="${y + 5}" width="5" height="5"/>`;
+    return f(17, 12) + f(47, 12) + f(17, 42) + out;
+  };
+  const kaart = (naam, seed, klas) => `<svg viewBox="0 0 80 100"><rect width="80" height="100" fill="#fff"/><g fill="#14181f">${qr(seed)}</g><text x="40" y="78" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="800" font-size="${klas ? 8 : 9}" fill="#14181f">${naam}</text><text x="40" y="89" text-anchor="middle" font-family="Figtree,sans-serif" font-size="6.5" fill="#5a6472">${klas ? "groepsfoto" : "Groep 5"}</text></svg>`;
+  const portret = (bg, huid, haar, shirt, v) => `<svg viewBox="0 0 80 100"><defs><linearGradient id="g${v}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="#1f2226" stop-opacity=".55"/></linearGradient></defs><rect width="80" height="100" fill="${bg}"/><rect width="80" height="100" fill="url(#g${v})"/><path d="M12 100c2-20 14-28 28-28s26 8 28 28z" fill="${shirt}"/><rect x="34" y="58" width="12" height="16" rx="5" fill="${huid}"/><ellipse cx="${40 + v % 3 - 1}" cy="44" rx="14" ry="17" fill="${huid}"/><path d="M${25 + v % 3} 44c-1-16 9-23 16-23s16 6 15 23c-3-9-9-12-16-12s-12 4-15 12z" fill="${haar}"/></svg>`;
+  const groepfoto = `<svg viewBox="0 0 80 100"><rect width="80" height="100" fill="#5e7fa8"/><rect y="70" width="80" height="30" fill="#3f5c80"/>${[10, 26, 42, 58, 70].map((x, i) => `<circle cx="${x}" cy="${52 + (i % 2) * 6}" r="7" fill="${["#e8b896", "#c68a64", "#f1c9a8", "#8d5b3e", "#e3ad86"][i]}"/><path d="M${x - 9} 100c0-18 4-28 9-28s9 10 9 28z" fill="${["#d9822b", "#2f6f5e", "#b23a48", "#3d6fb6", "#6b4c9a"][i]}"/>`).join("")}</svg>`;
+  const groepen = [
+    { naam: "Groep 5", sub: "groepsfoto", k: "#aab3bf", fr: [kaart("KLASFOTO", 11, true), groepfoto] },
+    { naam: "Noah", sub: "3 foto's", k: "#7fa8e6", fr: [kaart("Noah", 23), ...[0, 1, 2].map(v => portret("#7fa8e6", "#e8b896", "#5a3a22", "#d9822b", v))] },
+    { naam: "Emma", sub: "4 foto's", k: "#f0a35a", fr: [kaart("Emma", 37), ...[3, 4, 5, 6].map(v => portret("#e9b35f", "#c68a64", "#2a1a12", "#2f6f5e", v))] },
+    { naam: "Sem", sub: "2 foto's", k: "#6fd19c", fr: [kaart("Sem", 53), ...[7, 8].map(v => portret("#7cc4a0", "#f1c9a8", "#c8a35a", "#3d6fb6", v))] }
+  ];
+  document.getElementById("rol").innerHTML = groepen.map(g => `<div class="groep" style="--k:${g.k}"><div class="frames">${g.fr.map(f => `<span class="fr">${f}</span>`).join("")}</div><div class="naam">${g.naam} <span>${g.sub}</span></div></div>`).join("");
+
+  const sleutel = "schoolfoto-handleiding-vink";
+  let bewaard = {};
+  try { bewaard = JSON.parse(localStorage.getItem(sleutel) || "{}"); } catch (e) {}
+  document.querySelectorAll("#vink input").forEach(i => {
+    i.checked = !!bewaard[i.id];
+    i.addEventListener("change", () => { bewaard[i.id] = i.checked; try { localStorage.setItem(sleutel, JSON.stringify(bewaard)); } catch (e) {} });
+  });
+}
+</script>
+</body>
+</html>
