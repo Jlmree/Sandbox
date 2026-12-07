@@ -4,204 +4,192 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schoolfoto Sorteerder</title>
-<meta name="claude:search" content="Werkplaats voor schoolfotografen die foto's per kind sorteert, volledig in de browser. Je leest een leerlingenlijst uit Excel in, print naamkaartjes met QR-code, laadt de map met foto's van de fotodag en het programma zet elke foto bij het juiste kind. Daarna controleer je alles in een donker contactvel en download je een zip met mappen per klas en kind.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap">
+<meta name="claude:search" content="Programma voor schoolfotografen dat foto's per kind sorteert, volledig in de browser, in de stijl van een Windows-programma met tabbladen. Je leest een leerlingenlijst uit Excel in, print naamkaartjes met QR-code, laadt de map met foto's van de fotodag en het programma zet elke foto bij het juiste kind. Daarna controleer je alles in een donker fotoraster met een boomlijst en download je een zip met mappen per klas en kind.">
 <style>
-/* VOICE work tool for a photographer, calm and exact
-   IDEA a photo lab's contact sheet on a light table: dark sheet of frames, white index cards beside it
-   PICTURE the contact sheet itself, every frame labelled with the child it belongs to
-   COLOUR white paper, ink #15171c, charcoal sheet #1c1e23, safelight red #d93a25 accent, green ok, amber check
-   TYPE Archivo 800 for titles and numbers, Inter for text
-   LAYOUT four steps across the top; step 3 = index list left, contact sheet right; phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#15171c,#eceef2);--mut:light-dark(#5d6270,#a3a8b4);--line:light-dark(#e3e4e8,#2b2e35);--panel:light-dark(#f4f5f7,#1a1c21);--sheet:#1c1e23;--sheet2:#26292f;--red:light-dark(#d93a25,#ff6a52);--ok:light-dark(#1f7a45,#5fd08f);--warn:light-dark(#a85a00,#f0a540);--sel:#3d7bdc}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE same as the Windows program: plain, functional desktop tool
+   IDEA a Windows desktop window: button row, notebook tabs, tree list, dark photo raster, status bar
+   PICTURE the dark contact sheet of photos in tab 3, exactly like the program
+   COLOUR window grey #f0f0f0, white fields, raster #2b2b2b, selection blue #3d6fb6, red #b00000, green #1d6b1d, orange #b36b00
+   TYPE Segoe UI everywhere, as in Windows
+   LAYOUT top buttons, four tabs, panel content, status bar; phone: tree above raster */
+:root{color-scheme:light;--win:#f0f0f0;--veld:#ffffff;--rand:#adadad;--rand2:#d9d9d9;--ink:#000000;--grijs:#555555;--licht:#777777;--raster:#2b2b2b;--leeg:#444444;--sel:#3d6fb6;--boomsel:#cce8ff;--rood:#b00000;--groen:#1d6b1d;--oranje:#b36b00;--knop:#e1e1e1;--hover:#e5f1fb;--blauw:#0078d7}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
-h1{font-size:clamp(22px,3vw,30px);font-weight:800}
-h2{font-size:22px;font-weight:800;margin-bottom:6px}
-p{margin:0 0 10px;max-width:72ch}
-button,.knop{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-button:hover,.knop:hover{border-color:var(--mut)}
-button:focus-visible,.knop:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
-button.hoofd,.knop.hoofd{background:var(--red);border-color:var(--red);color:#fff}
-button:disabled{opacity:.45;cursor:default}
+body{margin:0;background:var(--win);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,-apple-system,Tahoma,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+p{margin:0 0 8px;max-width:1100px}
+button,.knop{font:13px "Segoe UI",system-ui,Tahoma,sans-serif;min-height:30px;padding:3px 12px;border:1px solid var(--rand);border-radius:2px;background:var(--knop);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;position:relative}
+button:hover,.knop:hover{background:var(--hover);border-color:var(--blauw)}
+button:active{background:#cce4f7;border-color:#005499}
+button:focus-visible,.knop:focus-within,input:focus-visible{outline:1px dotted #000;outline-offset:-4px}
+button:disabled{color:#8a8a8a;background:#cccccc;border-color:#bfbfbf;cursor:default}
 .knop input{position:absolute;width:1px;height:1px;opacity:0}
-input[type=text],input[list],input:not([type]){font:16px Inter,system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:40px}
-header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px max(2vw,16px);border-bottom:1px solid var(--line)}
-header .acties{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
-.lens{width:34px;height:34px;flex:none}
-nav.stappen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
-nav.stappen button{border:0;border-radius:0;min-height:58px;justify-content:flex-start;padding:8px max(1.4vw,10px);background:transparent;border-bottom:3px solid transparent;flex-direction:column;align-items:flex-start;gap:0;white-space:normal;text-align:left}
-nav.stappen button b{font:800 15px Archivo,Inter,sans-serif}
-nav.stappen button span{font-weight:500;font-size:13px;color:var(--mut)}
-nav.stappen button[aria-selected=true]{border-bottom-color:var(--red)}
-.banner{display:none;gap:10px;align-items:center;flex-wrap:wrap;padding:10px max(2vw,16px);background:color-mix(in srgb,var(--warn) 12%,var(--bg));border-bottom:1px solid var(--line);font-size:14px}
+input[type=text],input[list],input:not([type]){font:13px "Segoe UI",system-ui,Tahoma,sans-serif;padding:3px 5px;border:1px solid #7a7a7a;border-radius:0;background:var(--veld);color:var(--ink);min-height:26px}
+input:hover{border-color:#171717}
+.top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px}
+.top b{margin-left:12px;font-size:13px}
+.banner{display:none;gap:10px;align-items:center;flex-wrap:wrap;margin:0 8px 6px;padding:6px 10px;background:#fff8c4;border:1px solid #e2d27a;font-size:13px}
 .banner.aan{display:flex}
-main{padding:18px max(2vw,16px) 28px}
-.paneel{display:none}.paneel.aan{display:block}
-.rij{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
-.kolommen{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
-.kaartvb{background:var(--panel);border-radius:12px;padding:16px}
-.mini{font-size:13px;color:var(--mut)}
-.tabel{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
-th{background:var(--panel);font-weight:600;position:sticky;top:0}
-td.n{text-align:right;font-variant-numeric:tabular-nums}
-tr.leeg td{color:var(--red)}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{padding:3px 10px;border-radius:99px;background:var(--panel);font-size:13px;white-space:nowrap}
-.drop{border:2px dashed var(--line);border-radius:14px;padding:28px;display:grid;gap:12px;justify-items:start;background:var(--panel)}
-.drop.over{border-color:var(--red)}
-.balk{height:12px;border-radius:99px;background:var(--line);overflow:hidden}
-.balk i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
-.groot{font:800 clamp(28px,4vw,44px) Archivo,Inter,sans-serif;letter-spacing:-.02em}
-.cijfers{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin:14px 0}
-.cijfers div{background:var(--panel);border-radius:10px;padding:10px 14px}
-.cijfers b{display:block;font:800 26px Archivo,Inter,sans-serif}
-.controle{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;height:calc(100vh - 200px);min-height:520px}
-.zij{display:flex;flex-direction:column;gap:8px;min-height:0}
-.boom{overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px;flex:1}
-.boom button{width:100%;border:0;min-height:32px;padding:4px 8px;justify-content:space-between;font-weight:500;background:transparent;border-radius:6px}
+nav.stappen{display:flex;flex-wrap:wrap;gap:0;margin:0 8px;position:relative;top:1px;z-index:1}
+nav.stappen button{border:1px solid var(--rand2);border-bottom:0;border-radius:0;background:#f0f0f0;min-height:28px;padding:3px 18px;margin-right:-1px;margin-top:2px}
+nav.stappen button:hover{background:var(--hover)}
+nav.stappen button[aria-selected=true]{background:var(--veld);margin-top:0;min-height:30px;border-color:var(--rand2);position:relative;z-index:2}
+nav.stappen button span{display:none}
+main{flex:1;margin:0 8px 8px;background:var(--veld);border:1px solid var(--rand2);padding:10px;min-height:0;display:flex;flex-direction:column}
+.paneel{display:none;flex:1;min-height:0;flex-direction:column}.paneel.aan{display:flex}
+.rij{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}
+.uitleg{color:var(--grijs);margin:4px 0 10px;max-width:1100px}
+.tabel{overflow:auto;flex:1;min-height:240px;border:1px solid #828790;background:var(--veld)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:2px 6px;white-space:nowrap}
+th{background:var(--veld);font-weight:400;border-right:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5;position:sticky;top:0;text-align:center;padding:4px 6px}
+tbody tr:hover{background:#e5f3ff}
+tr.leeg td{color:var(--rood)}
+#klassen{display:none}
+.balk{height:18px;border:1px solid #bcbcbc;background:#e6e6e6;overflow:hidden}
+.balk i{display:block;height:100%;width:0;background:#06b025;transition:width .2s}
+.drop{border:1px dashed transparent;padding:2px}
+.drop.over{border-color:var(--blauw);background:#e5f3ff}
+.controle{display:grid;grid-template-columns:300px minmax(0,1fr);gap:6px;flex:1;min-height:460px}
+.zij{display:flex;flex-direction:column;gap:2px;min-height:0}
+.zij .mini{color:var(--licht);margin-bottom:4px}
+.boom{overflow:auto;border:1px solid #828790;background:var(--veld);flex:1;padding:1px 0}
+.boom button{width:100%;border:1px solid transparent;border-radius:0;min-height:20px;padding:0 4px 0 22px;justify-content:flex-start;background:transparent;gap:4px;font-size:13px}
+.boom button:hover{background:#e5f3ff;border-color:transparent}
 .boom button .t{overflow:hidden;text-overflow:ellipsis}
-.boom button.kies{background:var(--sel);color:#fff}
-.boom button.warn{color:var(--red)}.boom button.okk{color:var(--ok)}.boom button.let{color:var(--warn)}
-.boom details>summary{list-style:none;cursor:pointer;padding:6px 8px;font-weight:600;border-radius:6px;display:flex;justify-content:space-between}
+.boom button.kies{background:var(--boomsel);border-color:#99d1ff}
+.boom button.warn{color:var(--rood)}.boom button.okk{color:var(--groen)}.boom button.let{color:var(--oranje)}
+.boom details>summary{list-style:none;cursor:pointer;padding:0 4px;min-height:20px;display:flex;gap:4px;align-items:center}
 .boom details>summary::-webkit-details-marker{display:none}
-.boom details>summary>span:first-child::before{content:"▸ ";display:inline-block;width:1.1em}.boom details[open]>summary>span:first-child::before{content:"▾ "}
-.boom details>div{padding-left:14px}
-.boom .reden{display:block;font-size:12px;color:var(--mut);padding:0 8px 4px;white-space:normal}
-.blad{display:flex;flex-direction:column;min-height:0;gap:8px}
-.blad h3{font-size:17px;font-weight:700}
-.raster{position:relative;flex:1;overflow:auto;background:var(--sheet);border-radius:10px;min-height:260px;user-select:none}
-.raster .leeg{color:#b9bcc4;padding:22px}
-.cel{position:absolute;width:176px;height:168px;padding:6px;border-radius:6px;cursor:pointer;color:#d9dbe0;font-size:12px}
+.boom details>summary:hover{background:#e5f3ff}
+.boom details>summary>span:first-child::before{content:"▷";display:inline-block;width:18px;font-size:10px;color:#444}
+.boom details[open]>summary>span:first-child::before{content:"◢";font-size:8px}
+.boom details>div{padding-left:18px}
+.boom .reden{display:block;font-size:12px;color:var(--grijs);padding:0 4px 2px 22px;white-space:normal}
+.blad{display:flex;flex-direction:column;min-height:0;gap:4px}
+.blad h3{font:600 15px "Segoe UI",system-ui,sans-serif;margin:0 0 2px}
+.raster{position:relative;flex:1;overflow:auto;background:var(--raster);min-height:260px;user-select:none}
+.raster .leeg{color:#bbbbbb;padding:20px;font-size:15px}
+.cel{position:absolute;width:186px;height:204px;padding:3px;cursor:pointer;color:#dddddd;font-size:11px;text-align:center}
 .cel.sel{background:var(--sel)}
-.cel .f{height:118px;display:grid;place-items:center;background:var(--sheet2);border-radius:3px;overflow:hidden;position:relative}
-.cel img{max-width:100%;max-height:118px;display:block}
-.cel .qr{position:absolute;left:4px;top:4px;background:#1f7a45;color:#fff;font:700 10px Inter,sans-serif;padding:2px 5px;border-radius:3px}
-.cel .wie{display:block;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
-.cel .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a9adb7}
-.cel.fav .nm{color:#ffd75e}.cel.weg .f{opacity:.35}
-.acties2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.acties2 input{width:min(340px,100%)}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:min(92vw,620px);z-index:30}
+.cel .f{width:170px;height:170px;margin:5px 5px 0;display:grid;place-items:center;position:relative}
+.cel .f.geen{background:var(--leeg)}
+.cel img{max-width:170px;max-height:170px;display:block}
+.cel .qr{position:absolute;left:2px;top:2px;background:var(--groen);color:#fff;font:700 10px "Segoe UI",sans-serif;padding:1px 5px}
+.cel .wie{position:absolute;left:0;right:0;bottom:2px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000}
+.cel .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.cel.fav .nm{color:#ffd75e}.cel.weg .nm{color:#ff9d9d}
+.acties2{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.acties2 input{width:min(330px,100%)}
+.hint{color:var(--licht);font-size:12px}
+#selInfo{color:var(--sel);margin-left:8px}
+.export{display:grid;gap:4px;max-width:760px;margin-top:6px}
+.export .r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid #e5e5e5}
+.cijfers{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0;color:var(--grijs)}
+.cijfers b{color:var(--ink)}
+pre.pad{font:13px Consolas,"Courier New",monospace;margin:6px 0 10px 16px;white-space:pre-wrap}
+.status{border-top:1px solid #d7d7d7;padding:2px 10px;background:var(--win);color:#000;font-size:12px;min-height:22px;box-shadow:inset 0 1px 0 #fff}
+#toast{position:fixed;right:14px;bottom:30px;background:#ffffe1;color:#000;border:1px solid #767676;padding:8px 12px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:min(92vw,520px);z-index:30;box-shadow:2px 2px 4px rgba(0,0,0,.25)}
 #toast.aan{opacity:1}
-.modal{position:fixed;inset:0;background:rgba(10,11,14,.6);display:none;place-items:center;z-index:20;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.25);display:none;place-items:center;z-index:20;padding:16px}
 .modal.aan{display:grid}
-.modal .doos{background:var(--bg);border-radius:14px;padding:20px;max-width:460px;display:grid;gap:14px}
-.licht{position:fixed;inset:0;background:#0c0d10;display:none;grid-template-rows:minmax(0,1fr) auto;z-index:25}
+.modal .doos{background:var(--veld);border:1px solid #888;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:440px;display:grid}
+.modal .titel{padding:6px 10px;border-bottom:1px solid #e5e5e5}
+.modal p{padding:16px 14px 8px;margin:0}
+.modal .rij{background:var(--win);padding:10px;margin:0;justify-content:flex-end;border-top:1px solid #dfdfdf}
+.licht{position:fixed;inset:0;background:#000;display:none;grid-template-rows:minmax(0,1fr) auto;z-index:25}
 .licht.aan{display:grid}
 .licht img{max-width:100%;max-height:100%;object-fit:contain;margin:auto;display:block}
-.licht .onder{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;color:#e6e8ec;padding:10px}
-.licht button{background:#24262c;color:#fff;border-color:#3a3d45}
-.export{display:grid;gap:8px;max-width:760px}
-.export .r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--panel);border-radius:10px}
-@media(max-width:900px){.kolommen{grid-template-columns:minmax(0,1fr)}.controle{grid-template-columns:minmax(0,1fr);height:auto}.boom{max-height:280px}.raster{height:60vh;flex:none}}
-@media(max-width:600px){nav.stappen button span{display:none}nav.stappen button{min-height:48px}header .acties{margin-left:0}}
+.licht .onder{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;color:#fff;padding:6px;font-size:15px}
+@media(max-width:800px){.controle{grid-template-columns:minmax(0,1fr)}.boom{max-height:260px}.raster{height:60vh;flex:none}main{padding:8px}}
 @media(prefers-reduced-motion:reduce){.balk i,#toast{transition:none}}
 </style>
 </head>
 <body>
-<header>
-  <svg class="lens" viewBox="0 0 34 34" aria-hidden="true"><rect x="2" y="8" width="30" height="21" rx="4" fill="var(--ink)"/><rect x="11" y="4" width="12" height="6" rx="2" fill="var(--ink)"/><circle cx="17" cy="18.5" r="7.5" fill="var(--bg)"/><circle cx="17" cy="18.5" r="4.5" fill="var(--red)"/><circle cx="27" cy="12.5" r="1.6" fill="var(--bg)"/></svg>
-  <div><h1>Schoolfoto Sorteerder</h1><div class="mini" id="projectnaam">Alles blijft op deze computer: foto's worden nergens heen gestuurd.</div></div>
-  <div class="acties">
-    <button id="bNieuw">Nieuw project</button>
-    <label class="knop">Project openen<input type="file" id="iProject" accept=".json,application/json"></label>
-    <button id="bBewaar">Project bewaren</button>
-  </div>
-</header>
+<div class="top">
+  <button id="bNieuw">Nieuw project…</button>
+  <label class="knop">Project openen…<input type="file" id="iProject" accept=".json,application/json"></label>
+  <button id="bBewaar">Project bewaren…</button>
+  <b id="projectnaam"></b>
+</div>
 <div class="banner" id="banner"></div>
 <nav class="stappen" role="tablist">
-  <button role="tab" data-stap="1"><b>1. Leerlingen</b><span id="s1">en naamkaartjes</span></button>
-  <button role="tab" data-stap="2"><b>2. Foto's inlezen</b><span id="s2">map van de fotodag</span></button>
-  <button role="tab" data-stap="3"><b>3. Controleren</b><span id="s3">per kind nakijken</span></button>
-  <button role="tab" data-stap="4"><b>4. Exporteren</b><span id="s4">zip per klas</span></button>
+  <button role="tab" data-stap="1">1. Leerlingen &amp; kaartjes<span id="s1"></span></button>
+  <button role="tab" data-stap="2">2. Foto's inladen<span id="s2"></span></button>
+  <button role="tab" data-stap="3">3. Controleren<span id="s3"></span></button>
+  <button role="tab" data-stap="4">4. Exporteren<span id="s4"></span></button>
 </nav>
 <main>
 <section class="paneel" id="p1">
-  <div class="kolommen">
-    <div>
-      <h2>Leerlingenlijst</h2>
-      <p>Excel (.xlsx) of CSV met een kopregel, bijvoorbeeld Voornaam, Tussenvoegsel, Achternaam en Klas. "Naam" en "Groep" werken ook. Een kolom Leerlingnummer is handig maar niet nodig.</p>
-      <div class="rij">
-        <label class="knop hoofd">Leerlingenlijst kiezen<input type="file" id="iLijst" accept=".xlsx,.xlsm,.csv,.txt"></label>
-        <input id="iSchool" placeholder="Naam van de school" aria-label="Naam van de school" style="flex:1;min-width:180px">
-      </div>
-      <div class="chips" id="klassen"></div>
-    </div>
-    <div class="kaartvb">
-      <h2>Naamkaartjes</h2>
-      <p>Print, knip los en fotografeer op de fotodag eerst het kaartje en daarna het kind. Elke klas begint op een nieuwe pagina, met een KLASFOTO-kaartje voor de groepsfoto.</p>
-      <div class="rij"><button class="hoofd" id="bKaartjes">Naamkaartjes maken (PDF)</button><span class="mini" id="kaartInfo"></span></div>
-    </div>
+  <div class="rij">
+    <span>Naam school:</span>
+    <input id="iSchool" aria-label="Naam school" style="width:300px">
+    <label class="knop" style="margin-left:10px">Leerlingenlijst inlezen (Excel/CSV)…<input type="file" id="iLijst" accept=".xlsx,.xlsm,.csv,.txt"></label>
+    <button id="bKaartjes">Naamkaartjes maken (PDF)…</button>
+    <span class="hint" id="kaartInfo"></span>
   </div>
-  <div class="tabel" style="margin-top:16px"><table><thead><tr><th>Klas</th><th>Naam</th><th>Nummer</th><th style="text-align:right">Foto's</th></tr></thead><tbody id="tLeerlingen"></tbody></table></div>
+  <p class="uitleg">De lijst moet een koprij hebben met bijvoorbeeld 'Voornaam', 'Tussenvoegsel', 'Achternaam' en 'Klas' (of 'Naam' en 'Groep'). Een kolom 'Leerlingnummer' is handig maar niet nodig. Print de kaartjes, knip ze los en fotografeer op de fotodag eerst het kaartje en daarna het kind. Per klas is er ook een KLASFOTO-kaartje voor de groepsfoto.</p>
+  <div id="klassen"></div>
+  <div class="tabel"><table><thead><tr><th>Klas</th><th>Naam</th><th>Leerlingnummer</th><th>Foto's</th></tr></thead><tbody id="tLeerlingen"></tbody></table></div>
 </section>
 
 <section class="paneel" id="p2">
-  <div class="kolommen">
-    <div>
-      <h2>Foto's van de fotodag</h2>
-      <p>Kies de map van je geheugenkaart of de kopie ervan; submappen tellen mee. Na elk gefotografeerd kaartje komen de foto's bij dat kind, tot het volgende kaartje. De volgorde komt uit de opnametijd van de camera.</p>
-      <div class="drop" id="drop">
-        <b>Sleep de map hierheen</b>
-        <div class="rij" style="margin:0">
-          <label class="knop hoofd">Map kiezen<input type="file" id="iMap" webkitdirectory multiple></label>
-          <label class="knop">Losse foto's kiezen<input type="file" id="iFotos" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png"></label>
-        </div>
-        <span class="mini">Een tweede map (andere camera, inhaaldag) kun je er later bij zetten. Al ingelezen foto's worden overgeslagen.</span>
-      </div>
-    </div>
-    <div class="kaartvb">
-      <h2 id="scanKop">Nog niets ingelezen</h2>
-      <div class="balk" style="margin:12px 0"><i id="scanBalk"></i></div>
-      <p id="scanTekst" class="mini">Tip: zet vooraf de klok van je camera goed, en bij twee camera's allebei op dezelfde tijd.</p>
-      <div class="rij"><button id="bStop" disabled>Stoppen</button><button id="bNaar3" class="hoofd" disabled>Naar controleren</button></div>
+  <div class="drop" id="drop">
+    <p style="font-size:14px">Kies de map met foto's van de fotodag (bijvoorbeeld de map van je geheugenkaart). Submappen worden ook gelezen. Het programma zoekt in elke foto naar een naamkaartje met QR-code en zet de foto's die daarna komen bij dat kind, tot het volgende kaartje.</p>
+    <p style="font-size:14px">Je originele foto's worden nooit verplaatst of veranderd, en ze blijven op deze computer. Je kunt later nog een map toevoegen (bijvoorbeeld van een tweede camera of een tweede dag): al ingelezen foto's worden overgeslagen. Je kunt een map ook hierheen slepen.</p>
+    <p style="font-size:14px">Tip: zet de klok van je camera goed. De volgorde wordt bepaald door de opnametijd.</p>
+    <div class="rij" style="margin:14px 0">
+      <label class="knop">Map met foto's kiezen en inlezen…<input type="file" id="iMap" webkitdirectory multiple></label>
+      <label class="knop">Losse foto's kiezen…<input type="file" id="iFotos" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png"></label>
+      <button id="bStop" disabled>Stoppen</button>
+      <button id="bNaar3" disabled>Naar 3. Controleren</button>
     </div>
   </div>
+  <div class="balk"><i id="scanBalk"></i></div>
+  <p id="scanKop" style="font-size:14px;margin-top:8px"></p>
+  <p id="scanTekst" style="font-size:14px"></p>
 </section>
 
 <section class="paneel" id="p3">
   <div class="controle">
     <div class="zij">
-      <input id="iZoek" placeholder="Zoek een naam" aria-label="Zoek een naam">
+      <input id="iZoek" aria-label="Zoek een naam">
+      <span class="mini">Zoek een naam ↑</span>
       <div class="boom" id="boom"></div>
     </div>
     <div class="blad">
       <h3 id="bladKop"></h3>
       <div class="raster" id="raster" tabindex="0"><div id="rasterIn"></div></div>
-      <div class="acties2">
-        <input id="iDoel" list="doelen" placeholder="Toewijzen aan… (typ een naam)" aria-label="Toewijzen aan">
+      <div class="acties2" style="margin-top:4px">
+        <span>Toewijzen aan:</span>
+        <input id="iDoel" list="doelen" aria-label="Toewijzen aan">
         <datalist id="doelen"></datalist>
-        <button class="hoofd" id="bToewijzen">Toewijzen</button>
-        <button id="bVanaf" title="Kaartje gemist? Kies de eerste foto van het juiste kind">Vanaf deze foto</button>
-        <span class="mini" id="selInfo"></span>
+        <button id="bToewijzen">Toewijzen</button>
+        <button id="bVanaf">Vanaf deze foto toewijzen</button>
+        <span id="selInfo"></span>
       </div>
       <div class="acties2">
-        <button id="bFav">★ Favoriet</button>
-        <button id="bWeg">Mislukt</button>
+        <button id="bFav">★ Favoriet aan/uit</button>
+        <button id="bWeg">Mislukt (niet exporteren)</button>
         <button id="bLos">Losmaken</button>
         <button id="bAuto">Terug naar automatisch</button>
-        <span class="mini">Klik = kiezen · Ctrl/Shift-klik = meer · Ctrl+A = alles · dubbelklik = groot</span>
       </div>
+      <span class="hint">Klik = selecteren · Ctrl/Shift-klik = meerdere · Ctrl+A = alles · Dubbelklik = groot bekijken · ✋ = handmatig · QR = kaartje · Kaartje gemist? Kies de eerste foto van het kind en 'Vanaf deze foto toewijzen'.</span>
     </div>
   </div>
 </section>
 
 <section class="paneel" id="p4">
-  <h2>Exporteren</h2>
-  <p>Je krijgt een zip met per klas een map, per kind een map, en nette bestandsnamen zoals <b>Groep_5/Jansen_Jan_1000/Groep_5_Jansen_Jan_01.jpg</b>. Kaartjes en mislukte foto's gaan niet mee. De foto's worden niet opnieuw gecomprimeerd.</p>
+  <p style="font-size:14px">Maakt een zip met alle foto's, gesorteerd per klas en kind:</p>
+  <pre class="pad">Groep_5 / Jansen_Jan_1000 / Groep_5_Jansen_Jan_01.jpg
+Groep_5 / _Groepsfoto / Groep_5_groepsfoto_01.jpg</pre>
+  <p style="font-size:14px">Ook komen er twee overzichten bij (te openen in Excel): overzicht_fotos.csv en leerlingen_zonder_foto.csv. Kaartjes en mislukte foto's worden niet meegenomen. Je originele foto's blijven staan waar ze staan.</p>
   <div class="cijfers" id="expCijfers"></div>
   <div class="export" id="expLijst"></div>
 </section>
 </main>
+<div class="status" id="status"></div>
 
-<div class="modal" id="modal"><div class="doos"><p id="modalTekst"></p><div class="rij" style="margin:0;justify-content:flex-end"><button id="modalNee">Annuleren</button><button class="hoofd" id="modalJa">Doorgaan</button></div></div></div>
+<div class="modal" id="modal"><div class="doos"><div class="titel">Schoolfoto Sorteerder</div><p id="modalTekst"></p><div class="rij"><button id="modalJa">Ja</button><button id="modalNee">Nee</button></div></div></div>
 <div class="licht" id="licht"><img id="lichtImg" alt=""><div class="onder"><button id="lVorige">←</button><span id="lichtInfo"></span><button id="lVolgende">→</button><button id="lSluit">Sluiten</button></div></div>
 <div id="toast" role="status"></div>
 
@@ -682,11 +670,12 @@ function alles() {
   $("#s1").textContent = P.leerlingen.length ? `${P.leerlingen.length} leerlingen, ${klassen().length} klassen` : "en naamkaartjes";
   $("#s2").textContent = P.fotos.length ? `${P.fotos.length} foto's` : "map van de fotodag";
   $("#s3").textContent = P.fotos.length ? `${los} los · ${zonder} zonder foto` : "per kind nakijken";
-  $("#projectnaam").textContent = (P.schoolnaam ? P.schoolnaam + " · " : "") + "Alles blijft op deze computer: foto's worden nergens heen gestuurd.";
+  $("#projectnaam").textContent = P.leerlingen.length || P.fotos.length ? `Project: ${P.schoolnaam || "zonder naam"}${P.voorbeeld ? " (voorbeeld)" : ""}` : "Maak eerst een nieuw project of open er een. Alles blijft op deze computer.";
+  $("#status").textContent = P.leerlingen.length || P.fotos.length ? `${P.leerlingen.length} leerlingen · ${P.fotos.length} foto's · ${zonder} kinderen zonder foto · ${los} losse foto's` : "";
   $("#iSchool").value = P.schoolnaam;
   const zichtbaar = P.fotos.filter(f => FILES.has(f.key)).length, b = $("#banner");
-  if (P.voorbeeld) { b.innerHTML = "<b>Voorbeeldproject</b> met nagemaakte foto's: klik gerust rond. <button id='bEcht' class='hoofd'>Eigen project beginnen</button>"; b.classList.add("aan"); $("#bEcht").onclick = nieuwProject; }
-  else if (P.fotos.length && zichtbaar < P.fotos.length) { b.innerHTML = `Project hersteld, maar de foto's zelf zijn niet geladen (${zichtbaar} van ${P.fotos.length}). <button id='bHerlaad' class='hoofd'>Fotomap opnieuw kiezen</button>`; b.classList.add("aan"); $("#bHerlaad").onclick = () => { zetStap(2); $("#iMap").click(); }; }
+  if (P.voorbeeld) { b.innerHTML = "<b>Voorbeeldproject</b> met nagemaakte foto's: klik gerust rond. <button id='bEcht'>Eigen project beginnen</button>"; b.classList.add("aan"); $("#bEcht").onclick = nieuwProject; }
+  else if (P.fotos.length && zichtbaar < P.fotos.length) { b.innerHTML = `Project hersteld, maar de foto's zelf zijn niet geladen (${zichtbaar} van ${P.fotos.length}). <button id='bHerlaad'>Fotomap opnieuw kiezen</button>`; b.classList.add("aan"); $("#bHerlaad").onclick = () => { zetStap(2); $("#iMap").click(); }; }
   else b.classList.remove("aan");
   vulLeerlingen(t);
   if ($("#p3").classList.contains("aan")) { vulBoom(); toonKnoop(); }
@@ -700,23 +689,23 @@ function vulLeerlingen(t) {
     `<tr><td colspan="4" class="mini">Nog geen leerlingen. Kies hierboven een Excel- of CSV-bestand.</td></tr>`;
 }
 function knop(id, tekst, n, klasse = "", reden = "") {
-  return `<button data-k="${esc(id)}" class="${klasse}${gekozenKnoop === id ? " kies" : ""}"><span class="t">${esc(tekst)}</span>${n === "" ? "" : `<span>${n}</span>`}</button>${reden ? `<span class="reden">${esc(reden)}</span>` : ""}`;
+  return `<button data-k="${esc(id)}" class="${klasse}${gekozenKnoop === id ? " kies" : ""}"><span class="t">${esc(tekst)}${n === "" ? "" : `  (${n})`}${reden ? ": " + esc(reden) : ""}</span></button>`;
 }
 let openKlassen = new Set();
 function vulBoom() {
   const t = telling(), zoek = $("#iZoek").value.trim().toLowerCase(), los = t[GEEN] || 0, zonder = zonderFotos(t), verd = verdachten(), onb = onbekendeKaartjes();
-  let h = knop("@los", `${los ? "⚠" : "✓"} Losse foto's`, los, los ? "warn" : "okk");
-  h += `<details ${openKlassen.has("@zonder") ? "open" : ""} data-o="@zonder"><summary class="${zonder.length ? "warn" : ""}" style="color:var(--${zonder.length ? "red" : "ok"})"><span>${zonder.length ? "⚠" : "✓"} Kinderen zonder foto</span><span>${zonder.length}</span></summary><div>${zonder.map(l => knop("z:" + l.id, `${l.klas} – ${volledig(l)}`, "")).join("")}</div></details>`;
+  let h = knop("@los", `${los ? "⚠" : "✓"} Losse foto's`, los, los ? "warn okk0" : "okk");
+  h += `<details ${openKlassen.has("@zonder") ? "open" : ""} data-o="@zonder"><summary style="color:var(--${zonder.length ? "rood" : "groen"})"><span>${zonder.length ? "⚠" : "✓"} Kinderen zonder foto (${zonder.length})</span></summary><div>${zonder.map(l => knop("z:" + l.id, `${l.klas} – ${volledig(l)}`, "")).join("")}</div></details>`;
   const v = gesorteerd().filter(l => verd[l.id]);
-  if (v.length) h += `<details open data-o="@verdacht"><summary style="color:var(--warn)"><span>Even controleren</span><span>${v.length}</span></summary><div>${v.map(l => knop("v:" + l.id, volledig(l), t[l.id] || 0, "let", verd[l.id])).join("")}</div></details>`;
-  if (onb.length) h += knop("@onbekend", "⚠ Kaartjes van onbekende kinderen", onb.length, "warn");
+  if (v.length) h += `<details open data-o="@verdacht"><summary style="color:var(--oranje)"><span>🔍 Even controleren (${v.length})</span></summary><div>${v.map(l => knop("v:" + l.id, volledig(l), t[l.id] || 0, "let", verd[l.id])).join("")}</div></details>`;
+  if (onb.length) h += knop("@onbekend", "⚠ Kaartjes van kinderen die niet in de lijst staan", onb.length, "warn");
   for (const k of klassen()) {
     let ll = gesorteerd().filter(l => l.klas === k);
     if (zoek) { ll = ll.filter(l => volledig(l).toLowerCase().includes(zoek)); if (!ll.length) continue; }
     const n = ll.reduce((s, l) => s + (t[l.id] || 0), 0);
-    h += `<details ${zoek || openKlassen.has(k) ? "open" : ""} data-o="${esc(k)}"><summary><span>${esc(k)}</span><span>${n}</span></summary><div>${knop("KLAS:" + k, "Groepsfoto", t["KLAS:" + k] || 0)}${ll.map(l => knop(l.id, volledig(l), t[l.id] || 0, t[l.id] ? "" : "warn")).join("")}</div></details>`;
+    h += `<details ${zoek || openKlassen.has(k) ? "open" : ""} data-o="${esc(k)}"><summary><span>${esc(k)}  (${n})</span></summary><div>${knop("KLAS:" + k, "Groepsfoto", t["KLAS:" + k] || 0)}${ll.map(l => knop(l.id, volledig(l), t[l.id] || 0, t[l.id] ? "" : "warn")).join("")}</div></details>`;
   }
-  h += knop("@kaartjes", "Naamkaartjes", t[KAARTJE] || 0) + knop("@weg", "Mislukt", t[WEG] || 0) + knop("@alles", "Alle foto's op volgorde", P.fotos.length);
+  h += knop("@kaartjes", "Naamkaartjes", t[KAARTJE] || 0) + knop("@weg", "Mislukt / weg", t[WEG] || 0) + knop("@alles", "Alle foto's op volgorde", P.fotos.length);
   const boom = $("#boom"), st = boom.scrollTop; boom.innerHTML = h; boom.scrollTop = st;
   $("#doelen").innerHTML = [...klassen().map(k => `<option value="${esc(k)} – Groepsfoto">`), ...gesorteerd().map(l => `<option value="${esc(`${l.klas} – ${volledig(l)} (${l.id})`)}">`)].join("");
 }
@@ -731,7 +720,7 @@ function fotosVoorKnoop(k) {
   if (k === "@los") return [fotosVan(GEEN), "Losse foto's: niet bij een kind (bijvoorbeeld vóór het eerste kaartje)"];
   if (k === "@kaartjes") return [fotosVan(KAARTJE), "Foto's van naamkaartjes (gaan niet mee in de export)"];
   if (k === "@weg") return [fotosVan(WEG), "Mislukte foto's (gaan niet mee in de export)"];
-  if (k === "@alles") return [opTijd().slice(), "Alle foto's op volgorde van opname"];
+  if (k === "@alles") return [opTijd().slice(), "Alle foto's op volgorde van opname (met het kind erbij)"];
   if (k === "@onbekend") return [onbekendeKaartjes(), "Kaartjes van kinderen die niet in de lijst staan; de foto's erna staan bij Losse foto's"];
   const id = /^[zv]:/.test(k) ? k.slice(2) : k;
   return [fotosVan(id), doelNaam(id)];
@@ -739,12 +728,12 @@ function fotosVoorKnoop(k) {
 function toonKnoop(behoudSelectie) {
   const [fs, titel] = fotosVoorKnoop(gekozenKnoop);
   getoond = fs; if (!behoudSelectie) { selectie.clear(); anker = null; $("#raster").scrollTop = 0; }
-  $("#bladKop").textContent = `${titel} · ${fs.length} foto's`;
+  $("#bladKop").textContent = `${titel}  –  ${fs.length} foto's`;
   const id = /^[zv]:/.test(gekozenKnoop) ? gekozenKnoop.slice(2) : gekozenKnoop;
   if (!id.startsWith("@") && !behoudSelectie) $("#iDoel").value = doelTekst(id);
   tekenRaster(); selInfo();
 }
-const CB = 182, CH = 174;
+const CB = 186, CH = 204;
 function tekenRaster() {
   const r = $("#raster"), binnen = $("#rasterIn"), W = r.clientWidth, kol = Math.max(1, Math.floor((W - 8) / CB)), rijen = Math.ceil(getoond.length / kol);
   binnen.style.height = rijen * CH + 12 + "px";
@@ -755,7 +744,7 @@ function tekenRaster() {
     const f = getoond[i], u = THUMBS.get(f.key), x = 6 + (i % kol) * CB, y = 6 + Math.floor(i / kol) * CH;
     let wie = "";
     if (metWie) wie = f.toegewezen === GEEN ? "— los —" : f.toegewezen === KAARTJE ? "kaartje" : f.toegewezen === WEG ? "mislukt" : f.toegewezen.startsWith("KLAS:") ? "Groepsfoto " + f.toegewezen.slice(5) : volledig(ll.get(f.toegewezen) || {voornaam: "?"});
-    h.push(`<div class="cel${selectie.has(i) ? " sel" : ""}${f.favoriet ? " fav" : ""}${f.toegewezen === WEG ? " weg" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><div class="f">${u ? `<img src="${u}" alt="">` : `<span class="mini">${FILES.has(f.key) ? "…" : "niet geladen"}</span>`}${f.qr ? '<span class="qr">QR</span>' : ""}</div>${wie ? `<span class="wie">${esc(wie)}</span>` : ""}<span class="nm">${f.favoriet ? "★ " : ""}${esc(f.naam)}${f.handmatig ? " ✋" : ""}</span></div>`);
+    h.push(`<div class="cel${selectie.has(i) ? " sel" : ""}${f.favoriet ? " fav" : ""}${f.toegewezen === WEG ? " weg" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><div class="f${u ? "" : " geen"}">${u ? `<span style="position:relative;display:inline-block"><img src="${u}" alt="">${f.qr ? '<span class="qr">QR</span>' : ""}${wie ? `<span class="wie">${esc(wie)}</span>` : ""}</span>` : `<span style="color:#999">${FILES.has(f.key) ? "" : "niet geladen"}</span>`}</div><span class="nm">${f.favoriet ? "★ " : ""}${esc(f.naam)}${f.handmatig ? " ✋" : ""}</span></div>`);
   }
   binnen.innerHTML = h.join("");
 }
@@ -766,11 +755,11 @@ function naWijziging(tekst) { bewaar(); alles(); vulBoom(); toonKnoop(true); if 
 function vulExport() {
   const t = telling(), los = t[GEEN] || 0, zonder = zonderFotos(t), verd = Object.keys(verdachten()).length, plan = exportPlan();
   const grootte = plan.reduce((s, p) => s + (p.f.size || 0), 0), geladen = plan.every(p => FILES.has(p.f.key));
-  $("#expCijfers").innerHTML = [["Foto's in export", plan.length], ["Losse foto's", los], ["Kinderen zonder foto", zonder.length], ["Even controleren", verd]].map(([a, b]) => `<div>${a}<b>${b}</b></div>`).join("");
-  const regels = [`<div class="r"><span><b>Alles in één zip</b> · ${plan.length} foto's · ${mb(grootte)}</span><button class="hoofd" data-exp="">Downloaden</button></div>`];
-  for (const k of klassen()) { const p = exportPlan(k); if (p.length) regels.push(`<div class="r"><span>${esc(k)} · ${p.length} foto's · ${mb(p.reduce((s, x) => s + (x.f.size || 0), 0))}</span><button data-exp="${esc(k)}">Zip van deze klas</button></div>`); }
-  if (los || zonder.length || verd) regels.unshift(`<p class="mini">Eerst nakijken? ${los} losse foto's, ${zonder.length} kinderen zonder foto en ${verd} kinderen bij "Even controleren". Je kunt later altijd opnieuw exporteren.</p>`);
-  if (!geladen) regels.unshift(`<p style="color:var(--red)">De foto's zelf zijn niet geladen. Kies bij stap 2 de fotomap opnieuw.</p>`);
+  $("#expCijfers").innerHTML = [["Foto's in export", plan.length], ["Losse foto's", los], ["Kinderen zonder foto", zonder.length], ["Even controleren", verd]].map(([a, b]) => `<span>${a}: <b>${b}</b></span>`).join("");
+  const regels = [`<div class="r"><span><b>Alle klassen</b> · ${plan.length} foto's · ${mb(grootte)}</span><button data-exp="">Alles exporteren (zip)…</button></div>`];
+  for (const k of klassen()) { const p = exportPlan(k); if (p.length) regels.push(`<div class="r"><span>${esc(k)} · ${p.length} foto's · ${mb(p.reduce((s, x) => s + (x.f.size || 0), 0))}</span><button data-exp="${esc(k)}">Alleen deze klas (zip)…</button></div>`); }
+  if (los || zonder.length || verd) regels.unshift(`<p style="color:var(--rood)">Let op: ${los} losse foto's, ${zonder.length} kinderen zonder foto en ${verd} kinderen bij "Even controleren". Je kunt later altijd opnieuw exporteren.</p>`);
+  if (!geladen) regels.unshift(`<p style="color:var(--rood)">De foto's zelf zijn niet geladen. Kies bij stap 2 de fotomap opnieuw.</p>`);
   $("#expLijst").innerHTML = regels.join("");
 }
 
@@ -878,7 +867,7 @@ let lichtI = 0, lichtUrl = null;
 function licht(i) {
   lichtI = Math.max(0, Math.min(getoond.length - 1, i)); const f = getoond[lichtI], file = FILES.get(f.key);
   if (lichtUrl) URL.revokeObjectURL(lichtUrl); lichtUrl = file ? URL.createObjectURL(file) : null;
-  $("#lichtImg").src = lichtUrl || THUMBS.get(f.key) || ""; $("#lichtInfo").textContent = `${lichtI + 1}/${getoond.length} · ${f.naam} · ${doelNaam(f.toegewezen)}`;
+  $("#lichtImg").src = lichtUrl || THUMBS.get(f.key) || ""; $("#lichtInfo").textContent = `${lichtI + 1}/${getoond.length}   ${f.naam}   →  ${doelNaam(f.toegewezen)}     (← → bladeren, Esc sluiten)`;
   $("#licht").classList.add("aan");
 }
 const sluitLicht = () => { $("#licht").classList.remove("aan"); if (lichtUrl) URL.revokeObjectURL(lichtUrl); lichtUrl = null; };
