@@ -56,3 +56,36 @@ jobs:
           name: Schoolfoto-Windows
           path: schoolfoto/dist/Schoolfoto
           retention-days: 30
+      - name: Installatieprogramma bouwen (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DMyAppVersion=1.0.$env:GITHUB_RUN_NUMBER" installer\schoolfoto.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Installatie en verwijderen testen
+        shell: pwsh
+        run: |
+          $setup = "dist\installer\Schoolfoto-Setup.exe"
+          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CURRENTUSER","/TASKS=bureaublad" -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Schoolfoto Sorteerder"
+          if (-not (Test-Path "$app\Schoolfoto.exe")) { Write-Error "Schoolfoto.exe niet geinstalleerd in $app"; exit 1 }
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Schoolfoto Sorteerder.lnk"
+          if (-not (Test-Path $menu)) { Write-Error "Geen snelkoppeling in het startmenu"; exit 1 }
+          $bureau = [Environment]::GetFolderPath("Desktop") + "\Schoolfoto Sorteerder.lnk"
+          if (-not (Test-Path $bureau)) { Write-Error "Geen snelkoppeling op het bureaublad"; exit 1 }
+          $p = Start-Process "$app\Schoolfoto.exe" -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "Geinstalleerde Schoolfoto.exe stopte direct"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 3
+          Start-Process "$app\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+          Start-Sleep -Seconds 5
+          if (Test-Path "$app\Schoolfoto.exe") { Write-Error "Verwijderen liet Schoolfoto.exe staan"; exit 1 }
+          if (Test-Path $menu) { Write-Error "Verwijderen liet de startmenu-snelkoppeling staan"; exit 1 }
+          Write-Host "Installeren, starten en verwijderen werkt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Schoolfoto-Setup
+          path: schoolfoto/dist/installer/Schoolfoto-Setup.exe
+          retention-days: 30

@@ -5,8 +5,15 @@ Een programma voor op je eigen computer dat schoolfoto's per kind sorteert.
 Alles blijft op je computer: er gaat niets naar internet (goed voor de AVG).
 
 
-KANT-EN-KLARE VERSIE (Schoolfoto.exe)
--------------------------------------
+INSTALLATIEPROGRAMMA (Schoolfoto-Setup.exe), aanbevolen
+-------------------------------------------------------
+Dubbelklik op Schoolfoto-Setup.exe en volg de stappen. Je hebt geen
+beheerdersrechten nodig. Daarna staat Schoolfoto Sorteerder in het startmenu
+(en als je dat aanvinkt ook op het bureaublad). Verwijderen gaat via
+Instellingen > Apps.
+
+KANT-EN-KLARE MAP (Schoolfoto.exe)
+----------------------------------
 Heb je de map met Schoolfoto.exe gekregen? Dan hoef je niets te installeren:
 pak de zip uit en dubbelklik op Schoolfoto.exe.
 
