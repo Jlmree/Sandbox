@@ -1,0 +1,83 @@
+SCHOOLFOTO SORTEERDER - versie 1
+================================
+
+Een programma voor op je eigen computer dat schoolfoto's per kind sorteert.
+Alles blijft op je computer: er gaat niets naar internet (goed voor de AVG).
+
+
+KANT-EN-KLARE VERSIE (Schoolfoto.exe)
+-------------------------------------
+Heb je de map met Schoolfoto.exe gekregen? Dan hoef je niets te installeren:
+pak de zip uit en dubbelklik op Schoolfoto.exe.
+
+
+ZELF INSTALLEREN MET PYTHON (Windows)
+------------------------------
+1. Installeer Python (gratis): https://www.python.org/downloads/windows/
+   Kies de nieuwste "Windows installer (64-bit)".
+   BELANGRIJK: zet in het eerste scherm een vinkje bij "Add python.exe to PATH".
+2. Pak deze zip uit naar een vaste plek, bijvoorbeeld Documenten\Schoolfoto.
+3. Dubbelklik op START.bat.
+   De eerste keer worden er onderdelen gedownload (1 tot 3 minuten).
+   Daarna opent het programma meteen.
+   Krijg je een blauw scherm "Windows heeft uw pc beschermd"?
+   Klik op "Meer informatie" en dan "Toch uitvoeren".
+
+Tip: klik met rechts op START.bat > "Snelkoppeling maken" en zet die op je bureaublad.
+
+
+ZO WERKT HET
+------------
+Maak per school (of per fotodag) een nieuw project: een lege map,
+bijvoorbeeld "OBS De Regenboog 2026".
+
+1. LEERLINGEN & KAARTJES (een paar dagen voor de fotodag)
+   - Lees de leerlingenlijst in (Excel .xlsx of .csv).
+     Kopjes in de eerste rij, bijvoorbeeld: Voornaam, Tussenvoegsel, Achternaam, Klas.
+     "Naam" + "Groep" werkt ook. Een kolom "Leerlingnummer" is handig maar niet nodig.
+     Zie voorbeeld_leerlingenlijst.xlsx.
+   - Klik "Naamkaartjes maken (PDF)". Print, knip los. Elke klas begint op een nieuwe pagina,
+     met eerst een KLASFOTO-kaartje voor de groepsfoto.
+
+2. OP DE FOTODAG
+   - Fotografeer eerst het kaartje van het kind (QR-code goed in beeld en scherp),
+     daarna het kind zelf. Dan het volgende kaartje, enzovoort.
+   - Voor de groepsfoto: eerst het KLASFOTO-kaartje, dan de groep.
+   - Zet vooraf de klok van je camera goed. Gebruik je twee camera's: zet de klokken gelijk.
+   - Fotografeer in JPG (of RAW+JPG). RAW-bestanden worden in deze versie nog niet gesorteerd.
+
+3. FOTO'S INLADEN
+   - Kies de map met foto's (bijvoorbeeld van je geheugenkaart of je kopie daarvan).
+   - Het programma zoekt de kaartjes en zet alle foto's na een kaartje bij dat kind,
+     tot het volgende kaartje. Reken op ongeveer 5 tot 10 minuten per 2000 foto's.
+   - Je originele foto's worden nooit verplaatst of veranderd.
+
+4. CONTROLEREN
+   - Links zie je "Losse foto's" en "Kinderen zonder foto" (rood als er iets mis is),
+     en per klas alle kinderen met het aantal foto's.
+   - Selecteer foto's (Ctrl/Shift-klik voor meer), kies een kind bij "Toewijzen aan"
+     (je kunt typen om te zoeken) en klik "Toewijzen".
+   - "Mislukt" = foto niet exporteren (ogen dicht, bewogen).
+   - "Favoriet" = beste foto van dit kind (komt terug in het overzicht).
+   - Dubbelklik op een foto om hem groot te bekijken; bladeren met de pijltjestoetsen.
+   - Alles wordt automatisch opgeslagen.
+
+5. EXPORTEREN
+   - Kies een lege map. Je krijgt:
+       Groep_5\Jansen_Jan_1000\Groep_5_Jansen_Jan_01.jpg
+       Groep_5\_Groepsfoto\Groep_5_groepsfoto_01.jpg
+       overzicht_fotos.csv           (alle foto's per kind, te openen in Excel)
+       leerlingen_zonder_foto.csv    (wie moet er nog op de inhaaldag?)
+
+
+PRIVACY (AVG)
+-------------
+- De projectmap bevat de leerlingenlijst en kleine miniaturen (map ".miniaturen").
+- Bewaar projecten en foto's op een versleutelde schijf (BitLocker) en
+  verwijder ze als je ze niet meer nodig hebt, volgens je afspraak met de school.
+
+
+LATER (nog niet in deze versie)
+-------------------------------
+Bestellingen van ouders, webshop/inlogcodes per kind, afdrukformaten,
+RAW-bestanden en een versie voor Mac/Linux.

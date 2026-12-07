@@ -1,0 +1,43 @@
+name: Schoolfoto Windows-build
+
+on:
+  push:
+    paths: ["schoolfoto/**", ".github/workflows/schoolfoto-windows.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: schoolfoto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Onderdelen installeren
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+      - name: Test (lijst, kaartjes, QR, sorteren, export)
+        run: python tests/smoke_test.py
+      - name: Programma bouwen
+        run: pyinstaller --noconfirm --windowed --name Schoolfoto schoolfoto.py
+      - name: Extra bestanden erbij
+        shell: pwsh
+        run: |
+          Copy-Item LEESMIJ.txt, voorbeeld_leerlingenlijst.xlsx dist/Schoolfoto/
+      - name: Controleren of de exe start
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/Schoolfoto/Schoolfoto.exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($p.HasExited) { Write-Error "Schoolfoto.exe stopte direct (exitcode $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "Schoolfoto.exe draait"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Schoolfoto-Windows
+          path: schoolfoto/dist/Schoolfoto
+          retention-days: 30
