@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schoolfoto Sorteerder</title>
-<meta name="claude:search" content="Programma voor schoolfotografen dat foto's per kind sorteert, volledig in de browser, in de stijl van een Windows-programma met tabbladen. Je leest een leerlingenlijst uit Excel in, print naamkaartjes met QR-code, laadt de map met foto's van de fotodag en het programma zet elke foto bij het juiste kind. Daarna controleer je alles in een donker fotoraster met een boomlijst en download je een zip met mappen per klas en kind.">
+<meta name="claude:search" content="Programma voor schoolfotografen dat foto's per kind sorteert, volledig in de browser, in de stijl van een Windows-programma met tabbladen. Je leest een leerlingenlijst uit Excel in, print naamkaartjes met QR-code, laadt de map met foto's van de fotodag en het programma zet elke foto bij het juiste kind. Daarna controleer je alles in een donker fotoraster met een boomlijst en download je een zip met mappen per klas en kind. Een vijfde tabblad oefent het ouderportaal: voorbeeldfoto's met watermerk, inlogkaartjes en bestellingen.">
 <style>
 /* VOICE same as the Windows program: plain, functional desktop tool
    IDEA a Windows desktop window: button row, notebook tabs, tree list, dark photo raster, status bar
@@ -101,6 +101,18 @@ pre.pad{font:13px Consolas,"Courier New",monospace;margin:6px 0 10px 16px;white-
 .licht img{max-width:100%;max-height:100%;object-fit:contain;margin:auto;display:block}
 .licht .onder{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;color:#fff;padding:6px;font-size:15px}
 @media(max-width:800px){.controle{grid-template-columns:minmax(0,1fr)}.boom{max-height:260px}.raster{height:60vh;flex:none}main{padding:8px}}
+fieldset.groep{border:1px solid #dcdcdc;margin:10px 0 6px;padding:6px 10px 10px;max-width:1100px}
+fieldset.groep legend{padding:0 4px;color:#000}
+.velden{display:grid;grid-template-columns:repeat(3,max-content max-content);gap:4px 6px;align-items:center}
+.velden input{width:100%}
+@media(max-width:900px){.velden{grid-template-columns:max-content minmax(0,1fr)}}
+textarea.prod{font:13px "Segoe UI",system-ui,sans-serif;width:min(520px,100%);min-height:84px;border:1px solid #7a7a7a;padding:4px}
+.oefen{background:#fff8c4;border:1px solid #e2d27a;padding:6px 10px;margin:8px 0;max-width:1100px}
+.previews{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.previews figure{margin:0;background:var(--raster);padding:4px;color:#ddd;font-size:11px;text-align:center;width:196px}
+.previews img{width:188px;height:188px;object-fit:contain;display:block}
+#codeRij{display:none}#codeRij.aan{display:flex}
+#p5{overflow:auto}
 @media(prefers-reduced-motion:reduce){.balk i,#toast{transition:none}}
 </style>
 </head>
@@ -117,6 +129,7 @@ pre.pad{font:13px Consolas,"Courier New",monospace;margin:6px 0 10px 16px;white-
   <button role="tab" data-stap="2">2. Foto's inladen<span id="s2"></span></button>
   <button role="tab" data-stap="3">3. Controleren<span id="s3"></span></button>
   <button role="tab" data-stap="4">4. Exporteren<span id="s4"></span></button>
+  <button role="tab" data-stap="5">5. Ouderportaal<span id="s5"></span></button>
 </nav>
 <main>
 <section class="paneel" id="p1">
@@ -185,6 +198,34 @@ Groep_5 / _Groepsfoto / Groep_5_groepsfoto_01.jpg</pre>
   <p style="font-size:14px">Ook komen er twee overzichten bij (te openen in Excel): overzicht_fotos.csv en leerlingen_zonder_foto.csv. Kaartjes en mislukte foto's worden niet meegenomen. Je originele foto's blijven staan waar ze staan.</p>
   <div class="cijfers" id="expCijfers"></div>
   <div class="export" id="expLijst"></div>
+</section>
+<section class="paneel" id="p5">
+  <p style="font-size:14px">Zet de foto's in je eigen ouderportaal, zodat ouders ze kunnen bekijken en bestellen. Naar het portaal gaan alleen verkleinde voorbeeldfoto's met watermerk, de voornaam en de klas. Achternamen, leerlingnummers en je originele foto's blijven op deze computer.</p>
+  <div class="oefen"><b>Testversie:</b> de browser mag geen verbinding maken met je eigen portaal. Hier werkt tabblad 5 daarom met een <b>oefenportaal</b> dat alles in je browser nabootst: uploaden, voorbeeldfoto's met watermerk, inlogkaartjes en een paar verzonnen bestellingen. Echt uploaden en bestellingen ophalen doe je met het Windows-programma.</div>
+  <fieldset class="groep"><legend>Verbinding (eenmalig instellen)</legend>
+    <div class="rij" style="margin:0"><span>Adres van het portaal:</span><input id="pUrl" style="width:320px" placeholder="https://fotos.jouwnaam.nl"><span class="hint">Komt op de inlogkaartjes. De API-sleutel vul je alleen in het Windows-programma in.</span></div>
+  </fieldset>
+  <fieldset class="groep"><legend>Deze fotodag</legend>
+    <div class="velden">
+      <span>Naam in het portaal:</span><input id="pNaam">
+      <span>Bestellen vóór (JJJJ-MM-DD):</span><input id="pSluit" style="width:110px">
+      <span>Alles wissen op (JJJJ-MM-DD):</span><input id="pWis" style="width:110px">
+      <span>Gezinskorting %:</span><input id="pKorting" style="width:60px">
+      <span>Watermerk:</span><input id="pWater" style="width:150px">
+    </div>
+    <p style="margin:8px 0 2px">Producten en prijzen (één per regel, 'naam = prijs'; met 'digitaal' in de naam wordt het een download):</p>
+    <textarea id="pProd" class="prod" aria-label="Producten en prijzen"></textarea>
+  </fieldset>
+  <div class="rij" style="margin:8px 0">
+    <button id="pUp">1. Uploaden naar portaal</button>
+    <button id="pKaart">2. Inlogkaartjes voor ouders (PDF)…</button>
+    <button id="pBest">3. Bestellingen ophalen en verwerken…</button>
+    <button id="pCode">Nieuwe code voor een kind…</button>
+  </div>
+  <div class="rij" id="codeRij"><span>Kaartje kwijt of bij de verkeerde ouder? Kies het kind:</span><select id="pKind" style="min-height:26px;max-width:340px"></select><button id="pCodeOk">Nieuwe code maken</button><span class="hint">De oude code werkt daarna niet meer; wie al gekoppeld was, moet opnieuw inloggen.</span></div>
+  <div class="balk"><i id="pBalk"></i></div>
+  <p id="pTekst" style="font-size:14px;margin-top:8px"></p>
+  <div class="previews" id="pPrev"></div>
 </section>
 </main>
 <div class="status" id="status"></div>
@@ -662,7 +703,7 @@ const crcT = crcTabel();
 function zetStap(n) {
   document.querySelectorAll("nav.stappen button").forEach(b => b.setAttribute("aria-selected", b.dataset.stap == n));
   document.querySelectorAll(".paneel").forEach(p => p.classList.toggle("aan", p.id === "p" + n));
-  if (n == 3) { vulBoom(); toonKnoop(); } if (n == 4) vulExport();
+  if (n == 3) { vulBoom(); toonKnoop(); } if (n == 4) vulExport(); if (n == 5) vulPortaal();
   try { localStorage.setItem("schoolfoto-stap", n); } catch {}
 }
 function alles() {
@@ -670,6 +711,7 @@ function alles() {
   $("#s1").textContent = P.leerlingen.length ? `${P.leerlingen.length} leerlingen, ${klassen().length} klassen` : "en naamkaartjes";
   $("#s2").textContent = P.fotos.length ? `${P.fotos.length} foto's` : "map van de fotodag";
   $("#s3").textContent = P.fotos.length ? `${los} los · ${zonder} zonder foto` : "per kind nakijken";
+  $("#s5").textContent = P.portaal?.geupload ? `${P.portaal.geupload} foto's online` : "bekijken en bestellen";
   $("#projectnaam").textContent = P.leerlingen.length || P.fotos.length ? `Project: ${P.schoolnaam || "zonder naam"}${P.voorbeeld ? " (voorbeeld)" : ""}` : "Maak eerst een nieuw project of open er een. Alles blijft op deze computer.";
   $("#status").textContent = P.leerlingen.length || P.fotos.length ? `${P.leerlingen.length} leerlingen · ${P.fotos.length} foto's · ${zonder} kinderen zonder foto · ${los} losse foto's` : "";
   $("#iSchool").value = P.schoolnaam;
@@ -807,6 +849,156 @@ async function nieuwProject() {
   alles(); zetStap(1);
 }
 
+
+/* ------------------------------------------------------------------ ouderportaal (oefenportaal in de browser; het Windows-programma praat met het echte portaal) */
+const ALFABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const STD_PRODUCTEN = [{code: "13x18", naam: "Afdruk 13x18", prijs_cent: 750, digitaal: false}, {code: "20x30", naam: "Afdruk 20x30", prijs_cent: 1250, digitaal: false}, {code: "digitaal", naam: "Digitaal bestand", prijs_cent: 495, digitaal: true}];
+const isoDag = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const plusDagen = n => { const d = new Date(); d.setDate(d.getDate() + n); return isoDag(d); };
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
+function nieuweCode() { let c = ""; while (c.length < 12) { const b = crypto.getRandomValues(new Uint8Array(1))[0]; if (b < 248) c += ALFABET[b % 31]; } return c; }
+const opmaakCode = c => c.match(/.{1,4}/g).join("-");
+function portaal() {
+  if (!P.portaal) P.portaal = {fotodag_id: hex(8), naam: P.schoolnaam ? `Schoolfoto ${P.schoolnaam}` : "Schoolfoto", sluitdatum: plusDagen(21), wisdatum: plusDagen(111), gezinskorting: 10,
+    watermerk: "VOORBEELD", producten: STD_PRODUCTEN.map(p => ({...p})), kinderen: {}, url: "", geupload: 0, verwerkt: []};
+  return P.portaal;
+}
+function zorgCodes() {
+  const pp = portaal(), gebruikt = new Set(Object.values(pp.kinderen).map(k => k.code)); let n = 0;
+  for (const l of P.leerlingen) if (!pp.kinderen[l.id]) { let c = nieuweCode(); while (gebruikt.has(c)) c = nieuweCode(); gebruikt.add(c); pp.kinderen[l.id] = {pid: hex(8), code: c}; n++; }
+  return n;
+}
+function leesProducten(tekst) {
+  const uit = [], codes = new Set();
+  tekst.split(/\r?\n/).forEach((regel, i) => {
+    regel = regel.trim(); if (!regel || regel.startsWith("#")) return;
+    if (!regel.includes("=")) throw new Error(`Regel ${i + 1}: gebruik 'naam = prijs', bijvoorbeeld 'Afdruk 13x18 = 7,50'.`);
+    const j = regel.lastIndexOf("="), naam = regel.slice(0, j).trim(), prijs = regel.slice(j + 1).replace("€", "").replace(",", ".").trim(), euro = Number(prijs);
+    if (!prijs || !isFinite(euro)) throw new Error(`Regel ${i + 1}: '${regel.slice(j + 1).trim()}' is geen prijs.`);
+    if (!naam || euro < 0 || euro > 1000) throw new Error(`Regel ${i + 1}: naam of prijs klopt niet.`);
+    let code = veilig(naam).toLowerCase().slice(0, 40) || `product${i + 1}`; while (codes.has(code)) code += "_"; codes.add(code);
+    uit.push({code, naam: naam.slice(0, 80), prijs_cent: Math.round(euro * 100), digitaal: naam.toLowerCase().includes("digitaal")});
+  });
+  if (!uit.length) throw new Error("Vul minstens één product in.");
+  return uit;
+}
+const productenTekst = ps => ps.map(p => `${p.naam} = ${Math.floor(p.prijs_cent / 100)},${String(p.prijs_cent % 100).padStart(2, "0")}`).join("\n");
+function vulPortaal() {
+  const pp = portaal();
+  $("#pUrl").value = pp.url; $("#pNaam").value = pp.naam; $("#pSluit").value = pp.sluitdatum; $("#pWis").value = pp.wisdatum;
+  $("#pKorting").value = pp.gezinskorting; $("#pWater").value = pp.watermerk; $("#pProd").value = productenTekst(pp.producten);
+  $("#pKind").innerHTML = gesorteerd().map(l => `<option value="${esc(l.id)}">${esc(`${l.klas} – ${volledig(l)}`)}</option>`).join("");
+}
+function leesInstellingen() {
+  const pp = portaal(), datum = s => /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(new Date(s + "T12:00"));
+  const sluit = $("#pSluit").value.trim(), wis = $("#pWis").value.trim(), korting = Number($("#pKorting").value.trim() || 0);
+  if (!datum(sluit) || !datum(wis)) throw new Error("Vul de datums in als JJJJ-MM-DD, bijvoorbeeld 2026-12-31.");
+  if (wis <= sluit) throw new Error("De wisdatum moet na de sluitdatum liggen.");
+  if (!Number.isInteger(korting) || korting < 0 || korting > 50) throw new Error("Gezinskorting moet een heel getal van 0 tot 50 zijn.");
+  const url = $("#pUrl").value.trim().replace(/\/+$/, "");
+  if (url && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(url)) throw new Error("Het portaaladres moet met https:// beginnen, bijvoorbeeld https://fotos.jouwnaam.nl");
+  pp.producten = leesProducten($("#pProd").value);
+  Object.assign(pp, {url, naam: $("#pNaam").value.trim() || "Schoolfoto", sluitdatum: sluit, wisdatum: wis, gezinskorting: korting, watermerk: $("#pWater").value.trim().slice(0, 40)});
+  bewaar(); return pp;
+}
+function kinderenOnline() {
+  return gesorteerd().map(l => ({l, fotos: fotosVan(l.id)})).filter(x => x.fotos.length);
+}
+async function previewBlob(file, watermerk, maat) {
+  const bm = await createImageBitmap(file), s = Math.min(1, maat / Math.max(bm.width, bm.height)), w = Math.round(bm.width * s), h = Math.round(bm.height * s);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d");
+  x.drawImage(bm, 0, 0, w, h); bm.close?.();
+  if (watermerk) {
+    const g = Math.max(12, Math.round(Math.min(w, h) / 9)); x.font = `bold ${g}px Arial, sans-serif`;
+    const tb = x.measureText(watermerk).width, sx = tb + g * 1.5, sy = g * 2.6;
+    x.save(); x.translate(w / 2, h / 2); x.rotate(-Math.PI / 6); x.lineWidth = Math.max(1, g / 22); x.strokeStyle = "rgba(0,0,0,.22)"; x.fillStyle = "rgba(255,255,255,.37)";
+    const L = w + h; for (let r = 0, y = -L; y < L; r++, y += sy) for (let xx = -L - sx + (r % 2) * sx / 2; xx < L; xx += sx) { x.strokeText(watermerk, xx, y); x.fillText(watermerk, xx, y); }
+    x.restore();
+  }
+  return new Promise(r => cv.toBlob(r, "image/jpeg", 0.8));
+}
+const PREV_URLS = [];
+async function portaalUploaden() {
+  let pp; try { pp = leesInstellingen(); } catch (e) { toast(e.message, 7000); return; }
+  const online = kinderenOnline();
+  if (!online.length) { toast("Er zijn nog geen kinderen met foto's. Lees eerst de foto's in en controleer ze."); return; }
+  const alle = online.flatMap(x => x.fotos), klasFotos = [...new Set(online.map(x => x.l.klas))].flatMap(k => fotosVan("KLAS:" + k));
+  if ([...alle, ...klasFotos].some(f => !FILES.has(f.key))) { toast("Niet alle foto's zijn geladen. Kies bij stap 2 de fotomap opnieuw."); return; }
+  zorgCodes(); PREV_URLS.forEach(u => URL.revokeObjectURL(u)); PREV_URLS.length = 0; $("#pPrev").innerHTML = "";
+  const lijst = [...alle, ...klasFotos]; let bytes = 0;
+  for (let i = 0; i < lijst.length; i++) {
+    const b = await previewBlob(FILES.get(lijst[i].key), pp.watermerk, 1600); bytes += b.size;
+    if (i < 6) { const u = URL.createObjectURL(b); PREV_URLS.push(u); }
+    $("#pBalk").style.width = `${Math.round(100 * (i + 1) / lijst.length)}%`; $("#pTekst").textContent = `Voorbeeldfoto's maken en uploaden naar het oefenportaal… ${i + 1}/${lijst.length}`;
+    if (i % 4 === 3) await new Promise(r => setTimeout(r));
+  }
+  pp.geupload = lijst.length; bewaar(); alles();
+  $("#pTekst").textContent = `Klaar (oefenportaal): ${online.length} kinderen en ${lijst.length} voorbeeldfoto's (${mb(bytes)}), met watermerk "${pp.watermerk || "geen"}" en zonder metadata. Zo zien ouders ze:`;
+  $("#pPrev").innerHTML = PREV_URLS.map((u, i) => `<figure><img src="${u}" alt="Voorbeeldfoto met watermerk"><figcaption>${esc(i < alle.length ? doelNaam(lijst[i].toegewezen).split(" – ").pop().split(" ")[0] : "groepsfoto")}</figcaption></figure>`).join("");
+}
+async function portaalKaartjes() {
+  let pp; try { pp = leesInstellingen(); } catch (e) { toast(e.message, 7000); return; }
+  if (!window.jspdf || !window.qrcode) { toast("De onderdelen voor de PDF zijn niet geladen. Laad de pagina opnieuw."); return; }
+  const online = kinderenOnline().map(x => x.l);
+  if (!online.length) { toast("Er zijn nog geen kinderen met foto's."); return; }
+  zorgCodes(); bewaar();
+  const url = pp.url || "https://fotos.jouwnaam.nl", kaarten = [], PP = 8;
+  let vorige = null; for (const l of online) { if (vorige !== null && l.klas !== vorige && kaarten.length % PP) while (kaarten.length % PP) kaarten.push(null); kaarten.push(l); vorige = l.klas; }
+  const mm = 200 / 25.4, Wp = Math.round(210 * mm), Hp = Math.round(297 * mm), marge = 10 * mm, kw = (Wp - 2 * marge) / 2, kh = (Hp - 2 * marge) / 4;
+  const doc = new jspdf.jsPDF({unit: "mm", format: "a4"}), cv = document.createElement("canvas"); cv.width = Wp; cv.height = Hp; const x = cv.getContext("2d");
+  const pt = n => n / 72 * 25.4 * mm;
+  for (let p = 0; p * PP < kaarten.length; p++) {
+    if (p) doc.addPage(); x.fillStyle = "#fff"; x.fillRect(0, 0, Wp, Hp);
+    kaarten.slice(p * PP, p * PP + PP).forEach((l, i) => {
+      if (!l) return;
+      const cx = marge + (i % 2) * kw, cy = marge + Math.floor(i / 2) * kh, code = pp.kinderen[l.id].code, q = Math.min(kh - 20 * mm, kw * 0.42), tb = kw - q - 14 * mm, tx = cx + 6 * mm;
+      x.setLineDash([6, 9]); x.strokeStyle = "#999"; x.lineWidth = 2; x.strokeRect(cx, cy, kw, kh); x.setLineDash([]);
+      tekenQR(x, `${url}/c/${code}`, Math.round(cx + kw - q - 5 * mm), Math.round(cy + (kh - q) / 2), Math.round(q));
+      x.fillStyle = "#000"; x.textAlign = "left";
+      const regel = (t, gew, g, y) => x.fillText(pastTekst(x, t, gew, pt(g), tb), tx, cy + y);
+      regel(P.schoolnaam || pp.naam, "normal", 9, 10 * mm); regel(l.voornaam || volledig(l), "bold", 16, 18 * mm); regel(l.klas, "normal", 10, 23 * mm);
+      regel("Foto's bekijken en bestellen:", "normal", 9, kh - 24 * mm); regel(url.replace("https://", ""), "bold", 10, kh - 19 * mm);
+      regel("Jouw code:", "normal", 8.5, kh - 12 * mm); regel(opmaakCode(code), "bold", 14, kh - 6 * mm);
+    });
+    doc.addImage(cv.toDataURL("image/png"), "PNG", 0, 0, 210, 297, undefined, "FAST"); await new Promise(r => setTimeout(r));
+  }
+  if (await downloaden("inlogkaartjes_ouderportaal.pdf", doc.output("blob"))) toast(`${online.length} inlogkaartjes gemaakt${pp.url ? "" : " (met een voorbeeldadres: vul het adres van je portaal in)"}. Upload eerst de foto's, anders werken de codes nog niet.`, 8000);
+}
+async function fotoId(f) { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sf:" + f.pad)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 20); }
+async function portaalBestellingen() {
+  let pp; try { pp = leesInstellingen(); } catch (e) { toast(e.message, 7000); return; }
+  if (!pp.geupload) { toast("Upload eerst de foto's naar het (oefen)portaal met knop 1."); return; }
+  const online = kinderenOnline(); if (!online.length) return;
+  let s = parseInt(pp.fotodag_id.slice(0, 8), 16) % 2147483646 + 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const afdruk = pp.producten.filter(p => !p.digitaal), digi = pp.producten.find(p => p.digitaal);
+  const kies = online.filter(() => r() < 0.45).slice(0, 12); if (!kies.length) kies.push(online[0]);
+  const bestellingen = kies.map((x, i) => ({nummer: `SF-${String(1001 + i)}`, kinderen: [x], regels: []}));
+  if (online.length > 3) { const a = online[0], b = online.at(-1); bestellingen.push({nummer: `SF-${1001 + bestellingen.length}`, kinderen: [b, a], regels: [], gezin: true}); }
+  for (const b of bestellingen) for (const x of b.kinderen) {
+    const f = x.fotos[Math.floor(r() * x.fotos.length)];
+    if (afdruk.length) b.regels.push({f, l: x.l, product: afdruk[Math.floor(r() * afdruk.length)], aantal: 1 + Math.floor(r() * 2)});
+    if (digi && r() < 0.5) b.regels.push({f: x.fotos[Math.floor(r() * x.fotos.length)], l: x.l, product: digi, aantal: 1});
+  }
+  if (!await vraag(`Oefenportaal: ${bestellingen.length} verzonnen, betaalde bestellingen verwerken? Je krijgt een zip met de map Afdrukken (per formaat en klas) en Uitdeellijst.csv, net als in het Windows-programma.`)) return;
+  if (bestellingen.some(b => b.regels.some(x => !FILES.has(x.f.key)))) { toast("Niet alle foto's zijn geladen. Kies bij stap 2 de fotomap opnieuw."); return; }
+  const items = [], rijen = [["Klas", "Envelop voor", "Bestelling", "Foto van", "Product", "Aantal", "Digitaal", "Foto"]]; let nAfdruk = 0, nDigi = 0;
+  for (const b of bestellingen) {
+    const afl = [...b.kinderen].map(x => x.l).sort((p, q) => (klasSleutel(p.klas) + sorteernaam(p)) < (klasSleutel(q.klas) + sorteernaam(q)) ? -1 : 1)[0];
+    for (const x of b.regels) {
+      const id = (await fotoId(x.f)).slice(0, 6), naam = veilig([x.l.achternaam, x.l.voornaam].filter(Boolean).join("_")), klas = veilig(afl.klas);
+      if (x.product.digitaal) nDigi++;
+      else { const file = FILES.get(x.f.key); items.push({naam: `Afdrukken/${veilig(x.product.naam)}/${klas}/${klas}_${naam}_${b.nummer}_${id}_${x.aantal}x${x.f.naam.match(/\.[^.]+$/)[0].toLowerCase()}`, data: file, size: file.size, crc: x.f.crc, ms: file.lastModified}); nAfdruk += x.aantal; }
+      rijen.push([afl.klas, volledig(afl), b.nummer, volledig(x.l), x.product.naam, x.aantal, x.product.digitaal ? "ja" : "", id]);
+    }
+  }
+  const kop = rijen.shift(); rijen.sort((a, b) => klasSleutel(a[0]) < klasSleutel(b[0]) ? -1 : klasSleutel(a[0]) > klasSleutel(b[0]) ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[2] < b[2] ? -1 : 1);
+  const t = new TextEncoder().encode(csvTekst([kop, ...rijen])); items.push({naam: "Uitdeellijst.csv", data: new Blob([t]), size: t.length, crc: crc32(crcT, t), ms: Date.now()});
+  const zip = maakZip(items);
+  if (await downloaden(`bestellingen_${veilig(P.schoolnaam || "oefen")}.zip`, zip)) {
+    pp.verwerkt = bestellingen.map(b => b.nummer); bewaar();
+    $("#pTekst").textContent = `Klaar (oefenportaal): ${bestellingen.length} bestellingen, ${nAfdruk} afdrukken in de map Afdrukken (per formaat en klas), ${nDigi} digitale foto's zouden nu voor de ouders klaarstaan. In Uitdeellijst.csv staat welke envelop naar welk kind gaat; bij broertjes en zusjes gaat de envelop naar het kind in de laagste groep.`;
+  }
+}
 /* ------------------------------------------------------------------ gebeurtenissen */
 document.querySelectorAll("nav.stappen button").forEach(b => b.onclick = () => { if (bezig && b.dataset.stap === "3") { toast("Even wachten tot het inlezen klaar is."); return; } zetStap(b.dataset.stap); });
 $("#iLijst").onchange = async e => {
@@ -874,6 +1066,16 @@ const sluitLicht = () => { $("#licht").classList.remove("aan"); if (lichtUrl) UR
 $("#lVorige").onclick = () => licht(lichtI - 1); $("#lVolgende").onclick = () => licht(lichtI + 1); $("#lSluit").onclick = sluitLicht;
 document.addEventListener("keydown", e => { if (!$("#licht").classList.contains("aan")) return; if (e.key === "ArrowLeft") licht(lichtI - 1); else if (e.key === "ArrowRight") licht(lichtI + 1); else if (e.key === "Escape") sluitLicht(); });
 $("#expLijst").onclick = e => { const b = e.target.closest("button[data-exp]"); if (b) exporteer(b.dataset.exp || null); };
+$("#pUp").onclick = portaalUploaden; $("#pKaart").onclick = portaalKaartjes; $("#pBest").onclick = portaalBestellingen;
+$("#pCode").onclick = () => { vulPortaal(); $("#codeRij").classList.toggle("aan"); };
+$("#pCodeOk").onclick = () => {
+  const id = $("#pKind").value, l = LL().get(id); if (!l) return;
+  const pp = portaal(); zorgCodes(); const oud = pp.kinderen[id];
+  pp.kinderen[id] = {pid: hex(8), code: nieuweCode(), oud: [...(oud?.oud || []), oud?.pid].filter(Boolean)}; bewaar();
+  $("#codeRij").classList.remove("aan");
+  $("#pTekst").textContent = `Nieuwe code voor ${volledig(l)}: ${opmaakCode(pp.kinderen[id].code)}. Klik daarna op '1. Uploaden naar portaal' en maak een nieuw kaartje.`;
+};
+["#pUrl", "#pNaam", "#pSluit", "#pWis", "#pKorting", "#pWater", "#pProd"].forEach(id => $(id).addEventListener("change", () => { try { leesInstellingen(); } catch (e) { toast(e.message, 7000); } }));
 $("#bNieuw").onclick = nieuwProject;
 $("#bBewaar").onclick = async () => {
   if (!P.leerlingen.length) { toast("Er is nog niets om te bewaren."); return; }
@@ -885,7 +1087,7 @@ $("#iProject").onchange = async e => {
   try {
     const d = JSON.parse(await f.text());
     const ll = Array.isArray(d.leerlingen) ? d.leerlingen : [];
-    P = leeg(); P.schoolnaam = d.schoolnaam || "";
+    P = leeg(); P.schoolnaam = d.schoolnaam || ""; if (d.portaal && typeof d.portaal === "object" && d.portaal.kinderen) P.portaal = d.portaal;
     P.leerlingen = ll.map(l => ({id: String(l.id), voornaam: l.voornaam || "", tussenvoegsel: l.tussenvoegsel || "", achternaam: l.achternaam || "", klas: l.klas || "Onbekend"}));
     P.fotos = (d.fotos || []).map(x => { const naam = x.naam || String(x.pad || "").split(/[\\/]/).pop(); return {key: x.key || `oud|${x.pad}`, naam, pad: x.pad || naam, tijd: String(x.tijd || ""), qr: x.qr || null,
       toegewezen: x.toegewezen ?? GEEN, handmatig: !!x.handmatig, favoriet: !!x.favoriet, size: x.size || 0, crc: x.crc ?? null}; });
@@ -897,7 +1099,7 @@ $("#iProject").onchange = async e => {
 /* ------------------------------------------------------------------ start */
 let opgeslagen = null;
 try { opgeslagen = JSON.parse(localStorage.getItem(OPSLAG) || "null"); } catch {}
-if (opgeslagen && opgeslagen.leerlingen?.length) { P = Object.assign(leeg(), opgeslagen); alles(); let s = 1; try { s = +localStorage.getItem("schoolfoto-stap") || 1; } catch {} zetStap(s === 3 && !P.fotos.length ? 1 : s); }
+if (opgeslagen && opgeslagen.leerlingen?.length) { P = Object.assign(leeg(), opgeslagen); alles(); let s = 1; try { s = +localStorage.getItem("schoolfoto-stap") || 1; } catch {} zetStap((s === 3 || s === 5) && !P.fotos.length ? 1 : s); }
 else { alles(); zetStap(2); voorbeeld().catch(e => { toast("Voorbeeld laden lukte niet: " + e.message); zetStap(1); }); }
 }
 </script>
