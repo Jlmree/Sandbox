@@ -43,3 +43,7 @@ button.link { background: none; color: var(--zacht); padding: 0; margin: 0; font
 .voet { text-align: center; color: var(--zacht); font-size: 14px; padding: 24px; }
 .voet a { color: var(--zacht); }
 @media (max-width: 600px) { main { padding: 16px; } .kaart { padding: 16px; } .mandjetabel th:nth-child(3), .mandjetabel td:nth-child(3) { display: none; } }
+
+.afrekenen { margin-top: 14px; }
+.afrekenen label.vink { align-items: flex-start; margin-bottom: 6px; }
+.afrekenen label.vink input { margin-top: 4px; }

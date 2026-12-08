@@ -63,7 +63,7 @@ def test_van_fotodag_tot_download(omg, tmp_path):
     for fid in set(foto_ids):
         product = "afdruk_13x18" if fid != klasfoto else "digitaal_bestand"
         c.post("/mandje/toevoegen", data={"foto_id": fid, "product": product, "aantal": 1, "csrf": csrf})
-    loc = c.post("/afrekenen", data={"fotodag_id": pp.fotodag_id, "csrf": csrf}, follow_redirects=False).headers["location"]
+    loc = c.post("/afrekenen", data={"fotodag_id": pp.fotodag_id, "csrf": csrf, "akkoord": "ja"}, follow_redirects=False).headers["location"]
     c.post(f"/testbetaling/{loc.rsplit('/', 1)[1]}", data={"status": "paid"})
     b = omg.con.execute("SELECT * FROM bestelling").fetchone()
     assert b["status"] == "betaald" and b["korting_cent"] > 0      # gezinskorting: twee kinderen

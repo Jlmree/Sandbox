@@ -18,6 +18,9 @@ class Config:
     url: str = "http://localhost:8000"          # publiek adres, zonder / aan het eind
     naam: str = "Schoolfoto"                    # naam van de fotograaf, staat bovenaan elke pagina
     contact_email: str = ""                     # voor vragen van ouders en de privacyverklaring
+    adres: str = ""                             # bedrijfsadres (wettelijk verplicht op een webwinkel)
+    kvk: str = ""                               # KvK-nummer
+    btw_nummer: str = ""                        # btw-identificatienummer
     data: Path = Path("data")                   # database en (versleutelde) bestanden
     geheim: bytes = b""                         # voor HMAC van toegangscodes en tokens
     bestandssleutel: bytes = b""                # Fernet-sleutel voor bestanden op schijf
@@ -59,6 +62,9 @@ class Config:
             url=env.get("PORTAAL_URL", "http://localhost:8000").rstrip("/"),
             naam=env.get("PORTAAL_NAAM", "Schoolfoto"),
             contact_email=env.get("PORTAAL_CONTACT_EMAIL", ""),
+            adres=env.get("PORTAAL_ADRES", ""),
+            kvk=env.get("PORTAAL_KVK", ""),
+            btw_nummer=env.get("PORTAAL_BTW_NUMMER", ""),
             data=Path(env.get("PORTAAL_DATA", "data")),
             geheim=geheim.encode(),
             bestandssleutel=sleutel.encode(),

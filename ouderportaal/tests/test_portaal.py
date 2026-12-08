@@ -198,7 +198,7 @@ def _bestel(omg, c, regels):
         r = c.post("/mandje/toevoegen", data={"foto_id": fid, "product": product, "aantal": aantal, "csrf": csrf},
                    follow_redirects=False)
         assert "toegevoegd" in r.headers["location"]
-    r = c.post("/afrekenen", data={"fotodag_id": "fd1", "csrf": csrf}, follow_redirects=False)
+    r = c.post("/afrekenen", data={"fotodag_id": "fd1", "csrf": csrf, "akkoord": "ja"}, follow_redirects=False)
     assert r.status_code == 303 and "/testbetaling/" in r.headers["location"]
     return r.headers["location"].rsplit("/", 1)[1]
 
@@ -340,3 +340,82 @@ def test_productie_weigert_zonder_geheimen():
     from portaal.config import Config
     with pytest.raises(RuntimeError):
         Config.uit_omgeving({"PORTAAL_OMGEVING": "productie"})
+
+
+# ---------------------------------------------------------------------------
+# Uit de audit van december 2026
+# ---------------------------------------------------------------------------
+def test_na_sluitdatum_niet_meer_bestellen(omg):
+    omg.fotodag(); omg.foto("anna1")
+    c = omg.client(); omg.login(c)
+    csrf = omg.csrf(c)
+    fid = omg.con.execute("SELECT id FROM foto").fetchone()[0]
+    c.post("/mandje/toevoegen", data={"foto_id": fid, "product": "13x18", "aantal": 1, "csrf": csrf})
+    omg.con.execute("UPDATE fotodag SET sluitdatum = ?", (str(date.today() - timedelta(days=1)),))
+    html = c.get("/fotos").text
+    assert "gesloten" in html and 'action="/mandje/toevoegen"' not in html
+    r = c.post("/mandje/toevoegen", data={"foto_id": fid, "product": "13x18", "aantal": 1, "csrf": csrf},
+               follow_redirects=False)
+    assert "gesloten" in r.headers["location"]
+    r = c.post("/afrekenen", data={"fotodag_id": "fd1", "csrf": csrf, "akkoord": "ja"}, follow_redirects=False)
+    assert "gesloten" in r.headers["location"]
+    assert omg.con.execute("SELECT COUNT(*) FROM bestelling").fetchone()[0] == 0
+    # Op de sluitdatum zelf kan het nog
+    omg.con.execute("UPDATE fotodag SET sluitdatum = ?", (str(date.today()),))
+    assert "/testbetaling/" in c.post("/afrekenen", data={"fotodag_id": "fd1", "csrf": csrf, "akkoord": "ja"},
+                                      follow_redirects=False).headers["location"]
+
+
+def test_afrekenen_vraagt_akkoord_en_afstand_herroepingsrecht(omg):
+    omg.fotodag(); omg.foto("anna1")
+    c = omg.client(); omg.login(c)
+    csrf = omg.csrf(c)
+    fid = omg.con.execute("SELECT id FROM foto").fetchone()[0]
+    c.post("/mandje/toevoegen", data={"foto_id": fid, "product": "dig", "aantal": 1, "csrf": csrf})
+    html = c.get("/mandje").text
+    assert "/voorwaarden" in html and "herroepingsrecht" in html and "incl. btw" in html
+    r = c.post("/afrekenen", data={"fotodag_id": "fd1", "csrf": csrf}, follow_redirects=False)
+    assert "akkoord" in r.headers["location"]
+    assert omg.con.execute("SELECT COUNT(*) FROM bestelling").fetchone()[0] == 0
+    assert "herroepingsrecht" in omg.client().get("/voorwaarden").text
+
+
+def test_kind_zonder_toestemming_foto_weg_ook_uit_mandje(omg):
+    omg.fotodag(); omg.foto("anna1", kinderen="k1"); omg.foto("bram1", kinderen="k2")
+    omg.foto("klas3", soort="klas", kinderen="", klas="Groep 3")
+    c = omg.client(); omg.login(c, kind="k1")
+    c.post("/kind-toevoegen", data={"code": omg.codes[("fd1", "k2")], "csrf": omg.csrf(c)})
+    _bestel_zonder_afrekenen = [r["id"] for r in omg.con.execute("SELECT id FROM foto WHERE soort = 'kind'")]
+    for fid in _bestel_zonder_afrekenen:
+        c.post("/mandje/toevoegen", data={"foto_id": fid, "product": "13x18", "aantal": 1, "csrf": omg.csrf(c)})
+    bestanden_voor = [p for p in (omg.cfg.data / "bestanden").rglob("*") if p.is_file()]
+    omg.fotodag(kinderen=[("k2", "Bram", "Groep 5"), ("k3", "Cas", "Groep 3")])   # Anna: geen toestemming meer
+    assert omg.con.execute("SELECT COUNT(*) FROM foto WHERE extern = 'anna1'").fetchone()[0] == 0
+    assert omg.con.execute("SELECT COUNT(*) FROM foto WHERE extern = 'klas3'").fetchone()[0] == 1
+    bestanden_na = [p for p in (omg.cfg.data / "bestanden").rglob("*") if p.is_file()]
+    assert len(bestanden_na) == len(bestanden_voor) - 1
+    html = c.get("/mandje").text
+    assert html.count('name="foto_id"') == 1            # alleen Bram nog
+
+
+def test_dubbel_betaald_wordt_gemeld(omg):
+    omg.fotodag(); omg.foto("anna1")
+    c = omg.client(); omg.login(c)
+    b1 = _bestel(omg, c, [("anna1", "13x18", 1)])
+    r = c.post("/afrekenen", data={"fotodag_id": "fd1", "csrf": omg.csrf(c), "akkoord": "ja"}, follow_redirects=False)
+    b2 = r.headers["location"].rsplit("/", 1)[1]
+    c.post(f"/testbetaling/{b1}", data={"status": "paid"})
+    c.post(f"/testbetaling/{b2}", data={"status": "paid"})
+    best = omg.api.get("/api/v1/fotodagen/fd1/bestellingen").json()["bestellingen"]
+    assert len(best) == 2 and best[1]["mogelijk_dubbel_met"] == best[0]["nummer"]
+
+
+def test_backup_maakt_leesbare_kopie(omg, monkeypatch):
+    import sqlite3
+    from portaal import __main__ as beheer
+    omg.fotodag()
+    for k, v in {"PORTAAL_OMGEVING": "ontwikkeling", "PORTAAL_DATA": str(omg.cfg.data)}.items():
+        monkeypatch.setenv(k, v)
+    pad = beheer.backup()
+    with sqlite3.connect(pad) as kopie:
+        assert kopie.execute("SELECT COUNT(*) FROM kind").fetchone()[0] == 3

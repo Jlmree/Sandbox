@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<section class="kaart">
+<h1>Algemene voorwaarden</h1>
+<p class="sub">Dit is een basisversie. Laat je eigen voorwaarden controleren (bijvoorbeeld door een jurist of je
+  brancheorganisatie) en zet ze hier neer.</p>
+<h2>Wie zijn wij</h2>
+<p>{{ cfg.naam }}{% if cfg.adres %}, {{ cfg.adres }}{% endif %}{% if cfg.kvk %}, KvK {{ cfg.kvk }}{% endif %}{% if cfg.btw_nummer %}, btw {{ cfg.btw_nummer }}{% endif %}{% if cfg.contact_email %}, <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>{% endif %}.</p>
+<h2>Bestellen en betalen</h2>
+<ul>
+  <li>Alle prijzen zijn in euro's en inclusief btw. Je betaalt vooraf via Mollie (iDEAL of creditcard).</li>
+  <li>De overeenkomst komt tot stand als je betaling is gelukt. Je krijgt een bevestiging per mail.</li>
+  <li>Bestellen kan tot en met de sluitdatum die bij de foto's staat.</li>
+</ul>
+<h2>Levering</h2>
+<ul>
+  <li>Afdrukken worden na de sluitdatum gemaakt en via de school aan je kind meegegeven, meestal binnen drie weken.</li>
+  <li>Digitale foto's zetten we klaar in je account; je krijgt een mail en kunt ze {{ cfg.download_dagen }} dagen downloaden.</li>
+</ul>
+<h2>Herroepingsrecht (bedenktijd)</h2>
+<ul>
+  <li><strong>Afdrukken</strong> worden op maat gemaakt: het is een foto van jouw kind. Daarom geldt voor afdrukken geen herroepingsrecht.</li>
+  <li><strong>Digitale foto's</strong>: bij het afrekenen vragen we of je ze direct geleverd wilt krijgen. Als je daarmee instemt,
+    vervalt het herroepingsrecht zodra de foto's klaarstaan.</li>
+  <li>Is er iets mis met een afdruk of bestand (beschadigd, verkeerd kind, verkeerd formaat)? Laat het ons binnen 14 dagen weten;
+    dan krijg je een nieuwe afdruk of je geld terug.</li>
+</ul>
+<h2>Gebruik van de foto's</h2>
+<p>De foto's zijn voor eigen, privégebruik (bijvoorbeeld afdrukken, delen met familie). Commercieel gebruik is niet toegestaan.
+  Het auteursrecht blijft bij de fotograaf.</p>
+<h2>Klachten</h2>
+<p>Heb je een klacht? Mail ons{% if cfg.contact_email %} via <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>{% endif %};
+  je krijgt binnen 14 dagen antwoord. Komen we er samen niet uit, dan kun je de klacht voorleggen aan de bevoegde rechter.</p>
+<p>Op deze voorwaarden is Nederlands recht van toepassing.</p>
+</section>
+{% endblock %}

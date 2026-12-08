@@ -224,7 +224,7 @@ Groep_5 / _Groepsfoto / Groep_5_groepsfoto_01.jpg</pre>
   </div>
   <div class="rij" id="codeRij"><span>Kaartje kwijt of bij de verkeerde ouder? Kies het kind:</span><select id="pKind" style="min-height:26px;max-width:340px"></select><button id="pCodeOk">Nieuwe code maken</button><span class="hint">De oude code werkt daarna niet meer; wie al gekoppeld was, moet opnieuw inloggen.</span></div>
   <div class="balk"><i id="pBalk"></i></div>
-  <p id="pTekst" style="font-size:14px;margin-top:8px"></p>
+  <p id="pTekst" style="font-size:14px;margin-top:8px;white-space:pre-line"></p>
   <div class="previews" id="pPrev"></div>
 </section>
 </main>
@@ -979,6 +979,9 @@ async function portaalBestellingen() {
     if (afdruk.length) b.regels.push({f, l: x.l, product: afdruk[Math.floor(r() * afdruk.length)], aantal: 1 + Math.floor(r() * 2)});
     if (digi && r() < 0.5) b.regels.push({f: x.fotos[Math.floor(r() * x.fotos.length)], l: x.l, product: digi, aantal: 1});
   }
+  // Net als in het echte portaal: een ouder die in twee tabbladen twee keer heeft betaald, wordt gemeld.
+  if (bestellingen.length > 2) bestellingen.push({...bestellingen[0], nummer: `SF-${1001 + bestellingen.length}`, mogelijk_dubbel_met: bestellingen[0].nummer});
+  const problemen = bestellingen.filter(b => b.mogelijk_dubbel_met).map(b => `Let op: bestelling ${b.nummer} is precies hetzelfde als ${b.mogelijk_dubbel_met}: waarschijnlijk twee keer betaald. Controleer dit in Mollie en betaal er één terug.`);
   if (!await vraag(`Oefenportaal: ${bestellingen.length} verzonnen, betaalde bestellingen verwerken? Je krijgt een zip met de map Afdrukken (per formaat en klas) en Uitdeellijst.csv, net als in het Windows-programma.`)) return;
   if (bestellingen.some(b => b.regels.some(x => !FILES.has(x.f.key)))) { toast("Niet alle foto's zijn geladen. Kies bij stap 2 de fotomap opnieuw."); return; }
   const items = [], rijen = [["Klas", "Envelop voor", "Bestelling", "Foto van", "Product", "Aantal", "Digitaal", "Foto"]]; let nAfdruk = 0, nDigi = 0;
@@ -996,7 +999,7 @@ async function portaalBestellingen() {
   const zip = maakZip(items);
   if (await downloaden(`bestellingen_${veilig(P.schoolnaam || "oefen")}.zip`, zip)) {
     pp.verwerkt = bestellingen.map(b => b.nummer); bewaar();
-    $("#pTekst").textContent = `Klaar (oefenportaal): ${bestellingen.length} bestellingen, ${nAfdruk} afdrukken in de map Afdrukken (per formaat en klas), ${nDigi} digitale foto's zouden nu voor de ouders klaarstaan. In Uitdeellijst.csv staat welke envelop naar welk kind gaat; bij broertjes en zusjes gaat de envelop naar het kind in de laagste groep.`;
+    $("#pTekst").textContent = `Klaar (oefenportaal): ${bestellingen.length} bestellingen, ${nAfdruk} afdrukken in de map Afdrukken (per formaat en klas), ${nDigi} digitale foto's zouden nu voor de ouders klaarstaan. In Uitdeellijst.csv staat welke envelop naar welk kind gaat; bij broertjes en zusjes gaat de envelop naar het kind in de laagste groep.` + (problemen.length ? "\n\n" + problemen.join("\n") : "");
   }
 }
 /* ------------------------------------------------------------------ gebeurtenissen */

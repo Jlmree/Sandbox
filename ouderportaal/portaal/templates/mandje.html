@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block inhoud %}
 <h1>Mandje</h1>
-{% for m in mandjes %}
+{% for m, open in mandjes %}
 <section class="kaart">
   {% if mandjes|length > 1 %}<h2>{{ m.fotodag_naam }}</h2>{% endif %}
   <table class="regels mandjetabel">
@@ -22,13 +22,20 @@
     </tbody>
     <tfoot>
       {% if m.korting %}<tr><td colspan="3">Gezinskorting {{ m.korting_pct }}% ({{ m.kinderen }} kinderen)</td><td class="r">– {{ euro(m.korting) }}</td><td></td></tr>{% endif %}
-      <tr class="totaal"><td colspan="3">Totaal</td><td class="r">{{ euro(m.totaal) }}</td><td></td></tr>
+      <tr class="totaal"><td colspan="3">Totaal (incl. btw)</td><td class="r">{{ euro(m.totaal) }}</td><td></td></tr>
     </tfoot>
   </table>
-  <form method="post" action="/afrekenen">
+  {% if open %}
+  <form method="post" action="/afrekenen" class="afrekenen">
     <input type="hidden" name="csrf" value="{{ s.csrf }}"><input type="hidden" name="fotodag_id" value="{{ m.fotodag_id }}">
-    <button type="submit">Afrekenen met iDEAL</button>
+    <label class="vink"><input type="checkbox" name="akkoord" value="ja" required>
+      Ik ga akkoord met de <a href="/voorwaarden" target="_blank">algemene voorwaarden</a>{% if m.regels|selectattr('digitaal')|list %}
+      en wil dat de digitale foto's direct worden geleverd. Ik weet dat ik daardoor voor de digitale foto's
+      geen herroepingsrecht (14 dagen bedenktijd) meer heb zodra ze klaarstaan{% endif %}.</label>
+    <p class="sub">Afdrukken worden voor jouw kind op maat gemaakt en kunnen daarom niet worden geretourneerd.</p>
+    <button type="submit">Bestellen en betalen</button>
   </form>
+  {% else %}<p class="fout">Bestellen voor deze fotodag is gesloten.</p>{% endif %}
 </section>
 {% else %}
 <p>Je mandje is leeg. <a href="/fotos">Naar de foto's</a></p>
