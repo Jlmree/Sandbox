@@ -136,12 +136,13 @@ a:focus-visible,input:focus-visible{outline:3px solid #f0a35a;outline-offset:2px
 </header>
 
 <nav class="inhoud" aria-label="Inhoud"><div class="scroll">
-  <a href="#installeren">Installeren</a><a href="#voorbereiding">Voorbereiding</a><a href="#fotodag">Fotodag</a><a href="#inlezen">Inlezen</a><a href="#controleren">Controleren</a><a href="#exporteren">Exporteren</a><a href="#problemen">Problemen</a><a href="#privacy">Privacy</a>
+  <a href="#installeren">Installeren</a><a href="#voorbereiding">Voorbereiding</a><a href="#fotodag">Fotodag</a><a href="#inlezen">Inlezen</a><a href="#controleren">Controleren</a><a href="#exporteren">Exporteren</a><a href="#ouderportaal">Ouderportaal</a><a href="#problemen">Problemen</a><a href="#privacy">Privacy</a>
 </div></nav>
 
 <section class="band" id="kort">
   <div class="wrap">
     <h2>Vier tabbladen, van links naar rechts</h2>
+    <p>Het Windows-programma heeft daarnaast een vijfde tabblad voor je <a href="#ouderportaal">ouderportaal</a>.</p>
     <div class="stappen">
       <a class="stap" href="#voorbereiding"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="6" width="32" height="28" rx="5" fill="#3d6fb6"/><rect x="9" y="12" width="6" height="6" fill="#fff"/><rect x="18" y="13" width="13" height="3" rx="1.5" fill="#fff"/><rect x="9" y="22" width="6" height="6" fill="#fff"/><rect x="18" y="23" width="13" height="3" rx="1.5" fill="#fff"/></svg><div><b>1. Leerlingen &amp; kaartjes</b><span>Lijst inlezen, naamkaartjes printen.</span></div></a>
       <a class="stap" href="#inlezen"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 11a3 3 0 0 1 3-3h9l4 4h13a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#3d6fb6"/><path d="M14 23h12m-5-5 5 5-5 5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>2. Foto's inladen</b><span>De map van de fotodag inlezen.</span></div></a>
@@ -366,6 +367,40 @@ a:focus-visible,input:focus-visible{outline:3px solid #f0a35a;outline-offset:2px
       </ul>
       <p>Kaartjes en mislukte foto's gaan niet mee. Je originele foto's blijven onaangeroerd.</p>
       <figure><div class="venster"><img src="img/export.webp" width="1280" height="340" alt="Tabblad Exporteren met de melding Klaar: 176 foto's"></div><figcaption>Na het exporteren zie je hoeveel foto's er gekopieerd zijn.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band sectie" id="ouderportaal">
+  <div class="wrap twee">
+    <div>
+      <h2>Ouderportaal (alleen Windows-programma)</h2>
+      <p>Met tabblad <b>5. Ouderportaal</b> zet je de foto's in je eigen ouderportaal, zodat ouders ze kunnen bekijken en bestellen. Naar het portaal gaan alleen verkleinde voorbeeldfoto's met watermerk, de voornaam en de klas. Achternamen, leerlingnummers en je originele foto's blijven op je computer.</p>
+      <h3>Eenmalig: verbinding instellen</h3>
+      <p>Vul bij <i>Verbinding</i> het <b>adres van het portaal</b> en de <b>API-sleutel</b> in. Die sleutel krijg je bij het opzetten van het portaal. Klik op <span class="knop">Verbinding testen</span>.</p>
+      <h3>Per fotodag</h3>
+      <ol class="nr">
+        <li>Vul bij <i>Deze fotodag</i> de naam in het portaal in, de datum tot wanneer ouders kunnen bestellen, de datum waarop alles gewist wordt, de gezinskorting en de tekst van het watermerk.</li>
+        <li>Zet de producten en prijzen eronder, één per regel, zoals <code>Afdruk 13x18 = 7,50</code>. Staat er "digitaal" in de naam, dan wordt het een download.</li>
+        <li>Klik op <span class="knop">1. Uploaden naar portaal</span>.</li>
+        <li>Klik op <span class="knop">2. Inlogkaartjes voor ouders (PDF)…</span>, print ze en geef ze via de school mee. Elk kind heeft een eigen code; ouders met meer kinderen koppelen die in één account.</li>
+        <li>Na de sluitdatum klik je op <span class="knop">3. Bestellingen ophalen en verwerken…</span> en kies je een map.</li>
+      </ol>
+      <p>In die map staat dan <b>Afdrukken</b>, met de bestanden per formaat en klas, en <b>Uitdeellijst.csv</b>: welke envelop naar welk kind gaat. Digitale foto's komen pas na deze stap voor de ouders klaar te staan.</p>
+      <div class="blok letop"><svg aria-hidden="true"><use href="#i-let"/></svg><p><b class="k">Kaartje kwijt of bij de verkeerde ouder?</b>Klik op <span class="knop">Nieuwe code voor een kind…</span>, kies het kind en upload daarna opnieuw. De oude code werkt dan niet meer; wie al gekoppeld was, moet opnieuw inloggen met het nieuwe kaartje.</p></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Wat gaat waarheen</h3>
+      <div class="tabel"><table class="stack">
+        <thead><tr><th>Gegeven</th><th>Naar het portaal</th></tr></thead>
+        <tbody>
+          <tr><td>Voorbeeldfoto met watermerk</td><td>ja, verkleind</td></tr>
+          <tr><td>Voornaam en klas</td><td>ja</td></tr>
+          <tr><td>Achternaam, leerlingnummer</td><td>nee</td></tr>
+          <tr><td>Originele foto's</td><td>nee, alleen gekochte digitale foto's</td></tr>
+        </tbody>
+      </table></div>
+      <div class="blok tip"><svg aria-hidden="true"><use href="#i-tip"/></svg><p>Wil je zien wat ouders te zien krijgen? Bekijk het <a href="https://claude.ai/artifact/9eCaUWmte4BECPHw85McqF">voorbeeld van het ouderportaal</a>. De webversie van het sorteerprogramma heeft dit tabblad niet.</p></div>
     </div>
   </div>
 </section>
