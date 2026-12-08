@@ -5,6 +5,7 @@
   python -m portaal api-sleutels        API-sleutels tonen (alleen naam en datum)
   python -m portaal api-intrekken NAAM  API-sleutel(s) met die naam intrekken
   python -m portaal opruimen            nu wissen wat over de bewaartermijn is
+  python -m portaal backup              nu een veilige kopie van de database maken (in data/backup)
   python -m portaal start               website starten (wist daarnaast elk uur automatisch)
 """
 from __future__ import annotations
@@ -37,9 +38,38 @@ def opruimen_eenmalig():
         con.close()
 
 
+def backup(bewaar: int = 14):
+    """Maakt een consistente kopie van de database (ook terwijl het portaal draait) in data/backup.
+    De foto's staan al versleuteld in data/bestanden en veranderen niet meer: kopieer de hele datamap
+    regelmatig naar een andere plek (bijv. de back-upfunctie van je hostingpartij)."""
+    import sqlite3
+    from datetime import datetime
+    cfg, con = _con()
+    try:
+        doel = cfg.data / "backup"
+        doel.mkdir(parents=True, exist_ok=True)
+        pad = doel / f"portaal-{datetime.now():%Y%m%d-%H%M}.db"
+        with sqlite3.connect(pad) as kopie:
+            con.backup(kopie)
+        kopie.close()
+        for oud in sorted(doel.glob("portaal-*.db"))[:-bewaar]:
+            oud.unlink()
+        return pad
+    finally:
+        con.close()
+
+
 def _elk_uur():
     log = logging.getLogger("portaal.opruimen")
+    laatste_backup = None
     while True:
+        try:
+            vandaag = time.strftime("%Y%m%d")
+            if laatste_backup != vandaag:
+                log.info("Back-up gemaakt: %s", backup())
+                laatste_backup = vandaag
+        except Exception:
+            log.exception("Back-up mislukt")
         try:
             t = opruimen_eenmalig()
             if any(t.values()):
@@ -72,12 +102,15 @@ def main(args: list[str]) -> int:
         print(f"{n} sleutel(s) ingetrokken.")
     elif opdracht == "opruimen":
         print(opruimen_eenmalig())
+    elif opdracht == "backup":
+        print(f"Back-up gemaakt: {backup()}")
     elif opdracht == "start":
         import uvicorn
         from .app import maak_app
         app = maak_app()
         threading.Thread(target=_elk_uur, daemon=True).start()
-        uvicorn.run(app, host="0.0.0.0", port=8000, proxy_headers=False, server_header=False)
+        # Geen toegangslog: de QR-link /c/<code> bevat de toegangscode, en IP-adressen horen niet in docker-logs.
+        uvicorn.run(app, host="0.0.0.0", port=8000, proxy_headers=False, server_header=False, access_log=False)
     else:
         print(__doc__)
         return 0 if opdracht == "help" else 1

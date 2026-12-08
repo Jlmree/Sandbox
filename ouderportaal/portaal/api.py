@@ -112,9 +112,16 @@ def maak_api(cfg, db, opslag, mailer, ip_van) -> APIRouter:
             bestaand = {row["extern"]: row["id"] for row in
                         con.execute("SELECT id, extern FROM kind WHERE fotodag_id = ?", (fid,))}
             nieuw = {k.id for k in fd.kinderen}
+            weg_bestanden = []
             for extern, kid in bestaand.items():
                 if extern not in nieuw:
                     con.execute("DELETE FROM kind WHERE id = ?", (kid,))
+            # Foto's van kinderen die uit de lijst zijn (bv. geen toestemming meer) direct wissen,
+            # ook uit mandjes. Klasfoto's blijven: die horen bij de klas.
+            for f in con.execute("SELECT id, bestand FROM foto f WHERE fotodag_id = ? AND soort != 'klas' AND NOT EXISTS "
+                                 "(SELECT 1 FROM foto_kind fk WHERE fk.foto_id = f.id)", (fid,)).fetchall():
+                con.execute("DELETE FROM foto WHERE id = ?", (f["id"],))
+                weg_bestanden.append(f["bestand"])
             for k in fd.kinderen:
                 h = bv.code_hmac(cfg.geheim, k.code)
                 ander = con.execute("SELECT fotodag_id, extern FROM kind WHERE code_hmac = ?", (h,)).fetchone()
@@ -134,6 +141,8 @@ def maak_api(cfg, db, opslag, mailer, ip_van) -> APIRouter:
         except Exception:
             con.execute("ROLLBACK")
             raise
+        for naam in weg_bestanden:
+            opslag.wis(naam)
         return {"ok": True, "kinderen": len(fd.kinderen)}
 
     @r.get("/fotodagen/{fid}/fotos")
@@ -212,7 +221,7 @@ def maak_api(cfg, db, opslag, mailer, ip_van) -> APIRouter:
                              (fid, status)).fetchall():
             regels = con.execute("SELECT * FROM bestelregel WHERE bestelling_nummer = ?", (b["nummer"],)).fetchall()
             uit.append({"nummer": b["nummer"], "betaald": b["betaald"], "totaal_cent": b["totaal_cent"],
-                        "korting_cent": b["korting_cent"],
+                        "korting_cent": b["korting_cent"], "mogelijk_dubbel_met": lg.mogelijk_dubbel(con, b["nummer"]),
                         "regels": [{"foto": x["foto_extern"], "kinderen": [k for k in (x["kind_externen"] or "").split(",") if k],
                                     "product": x["product_code"], "productnaam": x["productnaam"],
                                     "aantal": x["aantal"], "digitaal": bool(x["digitaal"])} for x in regels]})

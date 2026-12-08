@@ -38,7 +38,15 @@ MELDINGEN = {
     "link_ongeldig": "Deze inloglink is verlopen of al gebruikt. Vraag een nieuwe aan.",
     "geen_toegang": "Dat kan niet.",
     "leeg": "Je mandje is leeg.",
+    "gesloten": "Bestellen voor deze fotodag is gesloten.",
+    "akkoord": "Vink eerst aan dat je akkoord gaat met de voorwaarden.",
 }
+
+
+def datum_nl(iso: str | None) -> str:
+    """'2026-12-20' -> '20-12-2026'."""
+    s = str(iso or "")[:10]
+    return f"{s[8:10]}-{s[5:7]}-{s[0:4]}" if len(s) == 10 else s
 
 
 def maak_app(cfg: Config | None = None, mollie=None, mailer: Mailer | None = None) -> FastAPI:
@@ -61,6 +69,7 @@ def maak_app(cfg: Config | None = None, mollie=None, mailer: Mailer | None = Non
     app.state.cfg, app.state.opslag, app.state.mailer, app.state.mollie = cfg, opslag, mailer, mollie
     sjablonen = Jinja2Templates(directory=str(HIER / "templates"))
     sjablonen.env.globals.update(cfg=cfg, euro=lg.euro, opmaak_code=opmaak_code)
+    sjablonen.env.filters["datum"] = datum_nl
     app.mount("/static", StaticFiles(directory=str(HIER / "static")), name="static")
     eigen_origin = "{0.scheme}://{0.netloc}".format(urlsplit(cfg.url))
 
@@ -132,6 +141,10 @@ def maak_app(cfg: Config | None = None, mollie=None, mailer: Mailer | None = Non
     def privacy(request: Request):
         return pagina(request, "privacy.html")
 
+    @app.get("/voorwaarden", response_class=HTMLResponse)
+    def voorwaarden(request: Request):
+        return pagina(request, "voorwaarden.html")
+
     # ---- inloggen ----
     @app.get("/", response_class=HTMLResponse)
     def start(request: Request, con=Depends(db)):
@@ -191,7 +204,8 @@ def maak_app(cfg: Config | None = None, mollie=None, mailer: Mailer | None = Non
     # ---- foto's ----
     @app.get("/fotos", response_class=HTMLResponse)
     def fotos(request: Request, s=Depends(ingelogd), con=Depends(db)):
-        kinderen = [(k, lg.fotos_van_kind(con, k), lg.producten(con, k["fotodag_id"]))
+        kinderen = [(k, lg.fotos_van_kind(con, k),
+                     lg.producten(con, k["fotodag_id"]) if lg.fotodag_open(con, k["fotodag_id"]) else [])
                     for k in lg.kinderen_van(con, s["ouder_id"])]
         aantal = con.execute("SELECT COALESCE(SUM(aantal), 0) FROM mandje WHERE ouder_id = ?",
                              (s["ouder_id"],)).fetchone()[0]
@@ -222,7 +236,7 @@ def maak_app(cfg: Config | None = None, mollie=None, mailer: Mailer | None = Non
                          csrf: str = Form(""), s=Depends(ingelogd), con=Depends(db)):
         controleer_csrf(s, csrf)
         status = lg.mandje_toevoegen(con, s["ouder_id"], foto_id, product, aantal)
-        return naar("/fotos", "toegevoegd" if status == "ok" else "geen_toegang")
+        return naar("/fotos", {"ok": "toegevoegd", "gesloten": "gesloten"}.get(status, "geen_toegang"))
 
     @app.post("/mandje/verwijderen")
     def mandje_verwijderen(foto_id: str = Form(...), product: str = Form(...), csrf: str = Form(""),
@@ -233,11 +247,17 @@ def maak_app(cfg: Config | None = None, mollie=None, mailer: Mailer | None = Non
 
     @app.get("/mandje", response_class=HTMLResponse)
     def mandje(request: Request, s=Depends(ingelogd), con=Depends(db)):
-        return pagina(request, "mandje.html", s=s, mandjes=lg.mandjes(con, s["ouder_id"]))
+        return pagina(request, "mandje.html", s=s, mandjes=[(m, lg.fotodag_open(con, m.fotodag_id))
+                                                             for m in lg.mandjes(con, s["ouder_id"])])
 
     @app.post("/afrekenen")
-    def afrekenen(fotodag_id: str = Form(...), csrf: str = Form(""), s=Depends(ingelogd), con=Depends(db)):
+    def afrekenen(fotodag_id: str = Form(...), csrf: str = Form(""), akkoord: str = Form(""),
+                  s=Depends(ingelogd), con=Depends(db)):
         controleer_csrf(s, csrf)
+        if akkoord != "ja":
+            return naar("/mandje", "akkoord")
+        if not lg.fotodag_open(con, fotodag_id):
+            return naar("/mandje", "gesloten")
         uit = lg.maak_bestelling(con, cfg, mollie, s["ouder_id"], fotodag_id)
         if not uit:
             return naar("/mandje", "leeg")

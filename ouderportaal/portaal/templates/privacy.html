@@ -3,10 +3,14 @@
 <section class="kaart">
 <h1>Privacy</h1>
 <p>{{ cfg.naam }} gaat zorgvuldig om met de foto's van je kind. In het kort:</p>
+<p class="sub">Verantwoordelijk: {{ cfg.naam }}{% if cfg.adres %}, {{ cfg.adres }}{% endif %}{% if cfg.kvk %}, KvK {{ cfg.kvk }}{% endif %}.
+  De foto's zijn gemaakt in opdracht van de school; de afspraken daarover staan in de overeenkomst met de school.</p>
 <ul>
   <li><strong>Wat staat hier:</strong> per kind alleen de voornaam, de klas en verkleinde voorbeeldfoto's met een watermerk. Van jou alleen je e-mailadres en je bestellingen. Geen achternamen, geboortedata of adressen.</li>
   <li><strong>Wie kan de foto's zien:</strong> alleen wie de code van het kaartje heeft én het e-mailadres kan bevestigen. Per kind kunnen maximaal twee e-mailadressen worden gekoppeld; bij een tweede krijgt de eerste een melding. Een klasfoto zien alleen ouders van kinderen uit die klas.</li>
   <li><strong>Betalen</strong> gaat via Mollie. Je bankgegevens komen niet bij ons.</li>
+  <li><strong>Wie helpt ons:</strong> Mollie (betalen), onze hostingpartij (de server) en onze mailprovider (de inlogmails). Met hen zijn afspraken gemaakt over geheimhouding en beveiliging. We verkopen of delen niets met anderen, en gebruiken je e-mailadres niet voor reclame.</li>
+  <li><strong>Waarom mogen we dit:</strong> om je bestelling uit te voeren (overeenkomst) en om de foto's veilig aan alleen de juiste ouders te tonen (gerechtvaardigd belang). Voor de inlogpogingen houden we kort (maximaal 6 maanden) een logboek bij met IP-adres, tegen misbruik.</li>
   <li><strong>Hoe lang:</strong> de foto's, codes en accounts worden automatisch gewist na de bewaartermijn van de fotodag. Digitale downloads zijn 30 dagen beschikbaar. Van betaalde bestellingen bewaren we alleen bedrag, datum en product, zoals de wet voor de boekhouding vraagt.</li>
   <li><strong>Waar:</strong> de gegevens staan op een server in de Europese Unie en zijn versleuteld opgeslagen.</li>
   <li><strong>Je rechten:</strong> je kunt je account zelf verwijderen via Account. Voor inzage of andere vragen{% if cfg.contact_email %}: <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>{% else %} kun je contact opnemen met de fotograaf{% endif %}. Je kunt ook een klacht indienen bij de Autoriteit Persoonsgegevens.</li>

@@ -2,7 +2,7 @@
 {% macro fotokaart(f, producten) %}
 <figure class="foto">
   <img src="/foto/{{ f.id }}" alt="Foto" loading="lazy">
-  <form method="post" action="/mandje/toevoegen" class="bestel">
+  {% if producten %}<form method="post" action="/mandje/toevoegen" class="bestel">
     <input type="hidden" name="csrf" value="{{ s.csrf }}">
     <input type="hidden" name="foto_id" value="{{ f.id }}">
     <select name="product" aria-label="Product">
@@ -10,15 +10,16 @@
     </select>
     <input type="number" name="aantal" value="1" min="1" max="20" aria-label="Aantal">
     <button type="submit">In mandje</button>
-  </form>
+  </form>{% endif %}
 </figure>
 {% endmacro %}
 {% block inhoud %}
 {% for kind, fotos, producten in kinderen %}
 <section class="kind">
   <h1>{{ kind.voornaam }} <span class="sub">{{ kind.klas }} · {{ kind.school or kind.fotodag_naam }}</span></h1>
-  <p class="uitleg">Bestel vóór {{ kind.sluitdatum }}, dan worden de afdrukken via school uitgedeeld.
-     De foto's hieronder zijn voorbeelden met een watermerk; wat je bestelt is zonder watermerk.</p>
+  {% if producten %}<p class="uitleg">Bestellen kan tot en met {{ kind.sluitdatum|datum }}. De afdrukken worden via school uitgedeeld.
+     De foto's hieronder zijn voorbeelden met een watermerk; wat je bestelt is zonder watermerk. Prijzen zijn inclusief btw.</p>
+  {% else %}<p class="uitleg">Bestellen kon tot en met {{ kind.sluitdatum|datum }} en is nu gesloten.</p>{% endif %}
   {% if fotos.portret %}<h2>Portretten</h2>
   <div class="raster">{% for f in fotos.portret %}{{ fotokaart(f, producten) }}{% endfor %}</div>{% endif %}
   {% if fotos.gezin %}<h2>Gezinsfoto</h2>

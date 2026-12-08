@@ -67,8 +67,17 @@ docker compose exec portaal python -m portaal api-sleutel laptop
 De laatste opdracht toont de API-sleutel. Die vul je samen met het adres in bij Schoolfoto Sorteerder
 (tabblad Ouderportaal, *Verbinding testen*). Caddy regelt automatisch een https-certificaat.
 
-**Back-up:** maak regelmatig een kopie van het volume `portaal-data` en bewaar de twee sleutels uit
-`.env` apart (bijvoorbeeld in een wachtwoordkluis). Zonder de bestandssleutel zijn de foto's niet te lezen.
+**Back-up:** het portaal maakt elke dag zelf een veilige kopie van de database in `data/backup`
+(de laatste 14 worden bewaard; handmatig: `docker compose exec portaal python -m portaal backup`).
+Dat staat nog op dezelfde server, dus kopieer het volume `portaal-data` ook regelmatig naar een andere
+plek (bijvoorbeeld met de back-upfunctie van je hostingpartij). Bewaar de twee sleutels uit `.env` apart
+(bijvoorbeeld in een wachtwoordkluis). Zonder de bestandssleutel zijn de foto's niet te lezen.
+Test één keer of terugzetten werkt voordat je live gaat.
+
+**Wettelijk verplicht op een webwinkel:** vul `PORTAAL_ADRES`, `PORTAAL_KVK` en `PORTAAL_BTW_NUMMER` in
+(staan onderaan elke pagina) en controleer de tekst van `portaal/templates/voorwaarden.html` en
+`privacy.html`. Ouders moeten bij het afrekenen akkoord geven op de voorwaarden en, bij digitale foto's,
+op het vervallen van het herroepingsrecht.
 
 ## Lokaal uitproberen
 

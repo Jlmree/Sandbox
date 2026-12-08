@@ -70,6 +70,7 @@ class PortaalProject:
     kinderen: dict = field(default_factory=dict)      # leerling-id -> {"pid": ..., "code": ...}
     geupload: dict = field(default_factory=dict)      # foto-id -> vingerafdruk van wat er online staat
     verwerkt: list = field(default_factory=list)      # bestelnummers die al verwerkt zijn
+    klaargezet: list = field(default_factory=list)    # "nummer|foto|product" al gekopieerd en op de uitdeellijst
 
     @classmethod
     def laden(cls, project: Project) -> "PortaalProject":
@@ -361,8 +362,14 @@ def bestellingen_verwerken(project: Project, pp: PortaalProject, client: Portaal
         afleveren = kinderen_b[0] if kinderen_b else None
         if not afleveren:
             problemen.append(f"Bestelling {b['nummer']}: kind niet gevonden in dit project.")
+        if b.get("mogelijk_dubbel_met"):
+            problemen.append(f"Bestelling {b['nummer']} is precies hetzelfde als {b['mogelijk_dubbel_met']}: "
+                             f"waarschijnlijk twee keer betaald. Controleer dit in Mollie en betaal er één terug.")
         fout_hier = False
         for r in b["regels"]:
+            sleutel = f"{b['nummer']}|{r['foto']}|{r['product']}"
+            if sleutel in pp.klaargezet:
+                continue        # bij een eerdere keer al gedaan (bestelling had toen een probleem)
             f = per_id.get(r["foto"])
             if not f or not Path(f.pad).exists():
                 problemen.append(f"Bestelling {b['nummer']}: origineel van een foto niet gevonden.")
@@ -384,6 +391,7 @@ def bestellingen_verwerken(project: Project, pp: PortaalProject, client: Portaal
                 doel.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(f.pad, doel)
                 n_afdruk += r["aantal"]
+            pp.klaargezet.append(sleutel)
             rijen.append([afleveren.klas if afleveren else "", afleveren.volledige_naam if afleveren else "",
                           b["nummer"], kind.volledige_naam if kind else "", r["productnaam"], r["aantal"],
                           "ja" if r["digitaal"] else "", r["foto"][:6]])

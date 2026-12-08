@@ -225,6 +225,12 @@ def mag_foto_zien(con, ouder_id: int, foto_id: str) -> bool:
         (foto_id, ouder_id, ouder_id)).fetchone() is not None
 
 
+def fotodag_open(con, fotodag_id: str, vandaag: date | None = None) -> bool:
+    """Bestellen kan tot en met de sluitdatum."""
+    r = con.execute("SELECT sluitdatum FROM fotodag WHERE id = ?", (fotodag_id,)).fetchone()
+    return bool(r) and (vandaag or date.today()).isoformat() <= r["sluitdatum"]
+
+
 def producten(con, fotodag_id: str):
     return con.execute("SELECT * FROM product WHERE fotodag_id = ? ORDER BY volgorde, naam", (fotodag_id,)).fetchall()
 
@@ -236,6 +242,8 @@ def mandje_toevoegen(con, ouder_id: int, foto_id: str, product_code: str, aantal
     if not mag_foto_zien(con, ouder_id, foto_id):
         return "geen_toegang"
     foto = con.execute("SELECT fotodag_id FROM foto WHERE id = ?", (foto_id,)).fetchone()
+    if not fotodag_open(con, foto["fotodag_id"]):
+        return "gesloten"
     p = con.execute("SELECT * FROM product WHERE fotodag_id = ? AND code = ?",
                     (foto["fotodag_id"], product_code)).fetchone()
     if not p:
@@ -280,6 +288,9 @@ def mandjes(con, ouder_id: int) -> list[Mandje]:
         "FROM mandje m JOIN foto f ON f.id = m.foto_id JOIN fotodag fd ON fd.id = f.fotodag_id "
         "JOIN product p ON p.fotodag_id = f.fotodag_id AND p.code = m.product_code "
         "WHERE m.ouder_id = ? ORDER BY fd.naam, f.soort, f.volgorde, p.volgorde", (ouder_id,)).fetchall()
+    # Alleen foto's die deze ouder (nog) mag zien: is een kind uit de lijst gehaald, dan kan zijn foto
+    # niet meer besteld worden, ook niet als hij al in het mandje lag.
+    rijen = [r for r in rijen if mag_foto_zien(con, ouder_id, r["foto_id"])]
     per: dict[str, list] = {}
     for r in rijen:
         per.setdefault(r["fotodag_id"], []).append(r)
@@ -301,7 +312,7 @@ def _nummer(con) -> str:
 
 def maak_bestelling(con, cfg: Config, mollie, ouder_id: int, fotodag_id: str) -> tuple[str, str] | None:
     m = next((m for m in mandjes(con, ouder_id) if m.fotodag_id == fotodag_id), None)
-    if not m or m.totaal <= 0:
+    if not m or m.totaal <= 0 or not fotodag_open(con, fotodag_id):
         return None
     email = con.execute("SELECT email FROM ouder WHERE id = ?", (ouder_id,)).fetchone()["email"]
     nummer = _nummer(con)
@@ -360,6 +371,9 @@ def verwerk_betaling(con, cfg: Config, mollie, mailer: Mailer, mollie_id: str) -
         con.execute("COMMIT")
         if n:
             log(con, "mollie", f"bestelling {best['nummer']} betaald")
+            dubbel = mogelijk_dubbel(con, best["nummer"])
+            if dubbel:
+                log(con, "mollie", f"bestelling {best['nummer']} lijkt dubbel betaald (zelfde als {dubbel})")
             if best["email"]:
                 _bevestiging(con, cfg, mailer, best["nummer"], best["email"])
         return "betaald"
@@ -367,6 +381,23 @@ def verwerk_betaling(con, cfg: Config, mollie, mailer: Mailer, mollie_id: str) -
         con.execute("UPDATE bestelling SET status = 'mislukt' WHERE nummer = ? AND status = 'open'", (best["nummer"],))
         return "mislukt"
     return "open"
+
+
+def mogelijk_dubbel(con, nummer: str) -> str | None:
+    """Twee keer afgerekend (bv. in twee tabbladen) voor precies hetzelfde? Geeft het andere nummer terug."""
+    b = con.execute("SELECT ouder_id, fotodag_id FROM bestelling WHERE nummer = ?", (nummer,)).fetchone()
+    if not b or b["ouder_id"] is None:
+        return None
+
+    def inhoud(nr):
+        return sorted((r["foto_id"] or "", r["product_code"], r["aantal"]) for r in con.execute(
+            "SELECT foto_id, product_code, aantal FROM bestelregel WHERE bestelling_nummer = ?", (nr,)))
+    eigen = inhoud(nummer)
+    for ander in con.execute("SELECT nummer FROM bestelling WHERE ouder_id = ? AND fotodag_id = ? AND nummer != ? "
+                             "AND status IN ('betaald', 'verwerkt')", (b["ouder_id"], b["fotodag_id"], nummer)):
+        if inhoud(ander["nummer"]) == eigen:
+            return ander["nummer"]
+    return None
 
 
 def _bevestiging(con, cfg, mailer, nummer, email):
@@ -379,8 +410,17 @@ def _bevestiging(con, cfg, mailer, nummer, email):
                  + (f"Korting: {euro(best['korting_cent'])}\n" if best["korting_cent"] else "")
                  + f"Totaal: {euro(best['totaal_cent'])}\n\n"
                  + ("Je digitale foto's zetten we zo snel mogelijk klaar; je krijgt dan een mail.\n" if digitaal else "")
-                 + "Afdrukken worden via school uitgedeeld.\n\n"
-                 + f"Je bestelling bekijken: {cfg.url}/bestelling/{nummer}\n\nGroeten,\n{cfg.naam}\n")
+                 + ("Je hebt bij het afrekenen ingestemd dat we de digitale foto's direct leveren. Daarmee "
+                    "vervalt voor de digitale foto's het herroepingsrecht zodra ze klaarstaan.\n" if digitaal else "")
+                 + "Afdrukken worden via school uitgedeeld. Afdrukken zijn op maat gemaakt (een foto van "
+                   "je eigen kind) en kunnen daarom niet worden geretourneerd; is er iets mis met een afdruk, "
+                   "neem dan contact op.\n\n"
+                 + "Alle bedragen zijn inclusief btw.\n"
+                 + f"Je bestelling bekijken: {cfg.url}/bestelling/{nummer}\n"
+                 + f"Algemene voorwaarden: {cfg.url}/voorwaarden\n\nGroeten,\n{cfg.naam}\n"
+                 + "\n".join(x for x in (cfg.adres, f"KvK {cfg.kvk}" if cfg.kvk else "",
+                                         f"Btw {cfg.btw_nummer}" if cfg.btw_nummer else "", cfg.contact_email) if x)
+                 + "\n")
 
 
 # ---------------------------------------------------------------------------

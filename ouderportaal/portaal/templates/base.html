@@ -24,7 +24,8 @@
   {% block inhoud %}{% endblock %}
 </main>
 <footer class="voet">
-  <a href="/privacy">Privacy</a>
+  <a href="/privacy">Privacy</a> · <a href="/voorwaarden">Voorwaarden</a>
+  {% if cfg.adres or cfg.kvk %}<br>{{ cfg.naam }}{% if cfg.adres %} · {{ cfg.adres }}{% endif %}{% if cfg.kvk %} · KvK {{ cfg.kvk }}{% endif %}{% if cfg.btw_nummer %} · Btw {{ cfg.btw_nummer }}{% endif %}<br>{% endif %}
   {% if cfg.contact_email %} · Vragen? <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>{% endif %}
 </footer>
 </body>

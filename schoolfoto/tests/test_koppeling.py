@@ -168,3 +168,24 @@ def test_nieuwe_code_ontkoppelt_en_oude_bestellingen_blijven_vindbaar(proj):
     assert {k["id"] for k in neppe.fotodag["kinderen"]} >= {pp.kinderen["1"]["pid"]}
     assert oud_pid not in {k["id"] for k in neppe.fotodag["kinderen"]}
     assert pp.leerling_van_pid(proj, oud_pid).voornaam == "Jan"
+
+
+def test_bestelling_met_probleem_tweede_keer_niet_dubbel_op_lijst(proj, tmp_path):
+    pp = portaal.PortaalProject.laden(proj)
+    neppe = NepPortaal()
+    portaal.uploaden(proj, pp, neppe)
+    jan = pp.kinderen["1"]["pid"]
+    f_jan = portaal.foto_id(proj.fotos_van("1")[0].pad)
+    neppe.bestellingen = [{"nummer": "26-BBBBBB", "mogelijk_dubbel_met": "26-AAAAAA", "regels": [
+        {"foto": f_jan, "kinderen": [jan], "product": "13x18", "productnaam": "Afdruk 13x18", "aantal": 1, "digitaal": False},
+        {"foto": "bestaatniet", "kinderen": [jan], "product": "13x18", "productnaam": "Afdruk 13x18", "aantal": 1, "digitaal": False},
+    ]}]
+    uit = tmp_path / "bestellingen"
+    r = portaal.bestellingen_verwerken(proj, pp, neppe, uit)
+    assert any("twee keer betaald" in p for p in r["problemen"])
+    assert any("niet gevonden" in p for p in r["problemen"])
+    assert neppe.verwerkt == []                      # blijft openstaan tot het probleem is opgelost
+    r = portaal.bestellingen_verwerken(proj, pp, neppe, uit)
+    assert r["afdrukken"] == 0                       # Jan's afdruk was er al
+    assert (uit / "Uitdeellijst.csv").read_text(encoding="utf-8-sig").count("26-BBBBBB") == 1
+    assert portaal.PortaalProject.laden(proj).klaargezet == [f"26-BBBBBB|{f_jan}|13x18"]
