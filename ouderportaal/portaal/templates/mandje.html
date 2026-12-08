@@ -4,7 +4,7 @@
 {% for m in mandjes %}
 <section class="kaart">
   {% if mandjes|length > 1 %}<h2>{{ m.fotodag_naam }}</h2>{% endif %}
-  <table class="regels">
+  <table class="regels mandjetabel">
     <thead><tr><th>Foto</th><th>Product</th><th>Aantal</th><th class="r">Prijs</th><th></th></tr></thead>
     <tbody>
     {% for r in m.regels %}
