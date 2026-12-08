@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block titel %}{{ cfg.naam }}{% endblock %}</title>
+<link rel="stylesheet" href="/static/stijl.css">
+</head>
+<body>
+<header class="kop">
+  <a class="merk" href="/">{{ cfg.naam }}</a>
+  {% if s %}
+  <nav>
+    <a href="/fotos">Foto's</a>
+    <a href="/mandje">Mandje{% if in_mandje %} <span class="teller">{{ in_mandje }}</span>{% endif %}</a>
+    <a href="/bestellingen">Bestellingen</a>
+    <a href="/account">Account</a>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% if melding %}<p class="melding" role="status">{{ melding }}</p>{% endif %}
+  {% block inhoud %}{% endblock %}
+</main>
+<footer class="voet">
+  <a href="/privacy">Privacy</a>
+  {% if cfg.contact_email %} · Vragen? <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>{% endif %}
+</footer>
+</body>
+</html>

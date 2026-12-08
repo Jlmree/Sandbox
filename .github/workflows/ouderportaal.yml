@@ -1,0 +1,34 @@
+name: Ouderportaal
+
+on:
+  push:
+    paths: ["ouderportaal/**", "schoolfoto/koppeling.py", "schoolfoto/kern.py", ".github/workflows/ouderportaal.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Onderdelen installeren
+        run: pip install -r ouderportaal/requirements.txt -r schoolfoto/requirements.txt pytest
+      - name: Tests (portaal + samen met het sorteerprogramma)
+        working-directory: ouderportaal
+        run: python -m pytest -q tests
+      - name: Docker-image bouwen
+        working-directory: ouderportaal
+        run: docker build -t ouderportaal .
+      - name: Container starten en controleren
+        run: |
+          docker run -d --name portaal -p 8000:8000 --read-only --tmpfs /tmp \
+            -e PORTAAL_GEHEIM=$(python -c "import secrets;print(secrets.token_urlsafe(48))") \
+            -e PORTAAL_BESTANDSSLEUTEL=$(python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())") \
+            -e MOLLIE_API_KEY=test_dummy -e SMTP_HOST=localhost -e PORTAAL_URL=https://fotos.example.nl \
+            -v portaaldata:/data ouderportaal
+          for i in $(seq 1 30); do curl -sf localhost:8000/gezond && break; sleep 1; done
+          curl -sf localhost:8000/ | grep -q "Schoolfoto's bekijken"
+          docker exec portaal python -m portaal api-sleutel ci | head -1 | grep -q '^sfp_'
+          docker logs portaal

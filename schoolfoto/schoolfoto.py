@@ -18,6 +18,7 @@ from tkinter import filedialog, messagebox, ttk
 from PIL import Image, ImageOps, ImageTk
 
 import kern
+import koppeling
 from kern import GEEN, KAARTJE, WEG, Project
 
 APPNAAM = "Schoolfoto Sorteerder"
@@ -298,15 +299,18 @@ class App:
         self.tab_scan = ttk.Frame(self.tabs, padding=10)
         self.tab_controle = ttk.Frame(self.tabs, padding=6)
         self.tab_export = ttk.Frame(self.tabs, padding=10)
+        self.tab_portaal = ttk.Frame(self.tabs, padding=10)
         self.tabs.add(self.tab_leerlingen, text="  1. Leerlingen & kaartjes  ")
         self.tabs.add(self.tab_scan, text="  2. Foto's inladen  ")
         self.tabs.add(self.tab_controle, text="  3. Controleren  ")
         self.tabs.add(self.tab_export, text="  4. Exporteren  ")
+        self.tabs.add(self.tab_portaal, text="  5. Ouderportaal  ")
         self.tabs.bind("<<NotebookTabChanged>>", lambda e: self.ververs())
         self._bouw_leerlingen()
         self._bouw_scan()
         self._bouw_controle()
         self._bouw_export()
+        self._bouw_portaal()
 
         self.status = ttk.Label(self.root, text="", padding=(10, 2), relief="sunken")
         self.status.pack(fill="x", side="bottom")
@@ -431,16 +435,256 @@ class App:
         self.lbl_export = ttk.Label(t, text="", font=("Segoe UI", 10))
         self.lbl_export.pack(fill="x", pady=8)
 
+    # ------------------------------------------------------------------ tab 5
+    def _bouw_portaal(self):
+        t = self.tab_portaal
+        self.portaal_knoppen = []
+        self.pp: koppeling.PortaalProject | None = None
+        ttk.Label(t, wraplength=1100, justify="left", font=("Segoe UI", 10), text=(
+            "Zet de foto's in je eigen ouderportaal, zodat ouders ze kunnen bekijken en bestellen. "
+            "Naar het portaal gaan alleen verkleinde voorbeeldfoto's met watermerk, de voornaam en de klas. "
+            "Achternamen, leerlingnummers en je originele foto's blijven op deze computer.")).pack(fill="x")
+
+        verb = ttk.LabelFrame(t, text=" Verbinding (eenmalig instellen) ", padding=8)
+        verb.pack(fill="x", pady=(10, 6))
+        self.var_purl, self.var_psleutel = tk.StringVar(), tk.StringVar()
+        url, sleutel = koppeling.lees_verbinding()
+        self.var_purl.set(url)
+        self.var_psleutel.set(sleutel)
+        ttk.Label(verb, text="Adres van het portaal:").grid(row=0, column=0, sticky="w")
+        ttk.Entry(verb, textvariable=self.var_purl, width=44).grid(row=0, column=1, sticky="w", padx=6)
+        ttk.Label(verb, text="API-sleutel:").grid(row=0, column=2, sticky="w", padx=(12, 0))
+        ttk.Entry(verb, textvariable=self.var_psleutel, width=36, show="•").grid(row=0, column=3, sticky="w", padx=6)
+        k = ttk.Button(verb, text="Verbinding testen", command=self.portaal_testen)
+        k.grid(row=0, column=4, padx=6)
+        self.portaal_knoppen.append(k)
+
+        fd = ttk.LabelFrame(t, text=" Deze fotodag ", padding=8)
+        fd.pack(fill="x", pady=6)
+        self.var_pnaam, self.var_psluit, self.var_pwis = tk.StringVar(), tk.StringVar(), tk.StringVar()
+        self.var_pkorting, self.var_pwater = tk.StringVar(), tk.StringVar()
+        velden = [("Naam in het portaal:", self.var_pnaam, 30), ("Bestellen vóór (JJJJ-MM-DD):", self.var_psluit, 12),
+                  ("Alles wissen op (JJJJ-MM-DD):", self.var_pwis, 12), ("Gezinskorting %:", self.var_pkorting, 5),
+                  ("Watermerk:", self.var_pwater, 16)]
+        for i, (tekst, var, w) in enumerate(velden):
+            ttk.Label(fd, text=tekst).grid(row=i // 3, column=(i % 3) * 2, sticky="w", pady=2)
+            ttk.Entry(fd, textvariable=var, width=w).grid(row=i // 3, column=(i % 3) * 2 + 1, sticky="w", padx=(4, 16))
+        ttk.Label(fd, text="Producten en prijzen (één per regel, 'naam = prijs'; met 'digitaal' in de naam "
+                           "wordt het een download):").grid(row=2, column=0, columnspan=6, sticky="w", pady=(8, 2))
+        self.txt_producten = tk.Text(fd, height=5, width=60, font=("Segoe UI", 10))
+        self.txt_producten.grid(row=3, column=0, columnspan=4, sticky="w")
+
+        rij = ttk.Frame(t)
+        rij.pack(fill="x", pady=8)
+        for tekst, cmd in (("1. Uploaden naar portaal", self.portaal_uploaden),
+                           ("2. Inlogkaartjes voor ouders (PDF)…", self.portaal_kaartjes),
+                           ("3. Bestellingen ophalen en verwerken…", self.portaal_bestellingen),
+                           ("Nieuwe code voor een kind…", self.portaal_nieuwe_code)):
+            k = ttk.Button(rij, text=tekst, command=cmd)
+            k.pack(side="left", padx=(0, 8))
+            self.portaal_knoppen.append(k)
+        self.voortgang_portaal = ttk.Progressbar(t, mode="determinate")
+        self.voortgang_portaal.pack(fill="x")
+        self.lbl_portaal = ttk.Label(t, text="", font=("Segoe UI", 10), wraplength=1100, justify="left")
+        self.lbl_portaal.pack(fill="x", pady=8)
+
+    def _portaal_laden(self):
+        try:
+            self.pp = koppeling.PortaalProject.laden(self.project)
+        except Exception as ex:
+            messagebox.showerror(APPNAAM, f"De portaalinstellingen van dit project konden niet worden gelezen:\n\n{ex}")
+            self.pp = koppeling.PortaalProject()
+        pp = self.pp
+        self.var_pnaam.set(pp.naam)
+        self.var_psluit.set(pp.sluitdatum)
+        self.var_pwis.set(pp.wisdatum)
+        self.var_pkorting.set(str(pp.gezinskorting))
+        self.var_pwater.set(pp.watermerk)
+        self.txt_producten.delete("1.0", "end")
+        self.txt_producten.insert("1.0", koppeling.producten_als_tekst(pp.producten))
+
+    def _portaal_status(self):
+        if not self.project or not self.pp or self.taak_bezig:
+            return
+        n = sum(1 for l in self.project.leerlingen.values() if self.project.fotos_van(l.id))
+        online = len(self.pp.geupload)
+        self.lbl_portaal.configure(text=(
+            f"{n} kinderen met foto's. {online} foto's staan nu in het portaal. "
+            f"{len(self.pp.verwerkt)} bestellingen verwerkt." if online else
+            f"{n} kinderen met foto's. Nog niets geüpload."))
+
+    def _portaal_overnemen(self) -> bool:
+        """Leest de velden in; geeft False (met melding) als iets niet klopt."""
+        from datetime import date
+        pp = self.pp
+        try:
+            sluit = date.fromisoformat(self.var_psluit.get().strip())
+            wis = date.fromisoformat(self.var_pwis.get().strip())
+        except ValueError:
+            messagebox.showwarning(APPNAAM, "Schrijf de datums als JJJJ-MM-DD, bijvoorbeeld 2027-01-31.")
+            return False
+        if wis <= sluit:
+            messagebox.showwarning(APPNAAM, "De wisdatum moet na de besteldatum liggen.")
+            return False
+        try:
+            korting = int(self.var_pkorting.get().strip() or 0)
+            assert 0 <= korting <= 50
+        except (ValueError, AssertionError):
+            messagebox.showwarning(APPNAAM, "Gezinskorting moet een getal van 0 tot 50 zijn.")
+            return False
+        try:
+            producten = koppeling.lees_producten(self.txt_producten.get("1.0", "end"))
+        except ValueError as ex:
+            messagebox.showwarning(APPNAAM, str(ex))
+            return False
+        pp.naam = self.var_pnaam.get().strip() or "Schoolfoto"
+        pp.sluitdatum, pp.wisdatum, pp.gezinskorting = sluit.isoformat(), wis.isoformat(), korting
+        pp.watermerk = self.var_pwater.get().strip()[:30]
+        pp.producten = producten
+        pp.opslaan(self.project)
+        return True
+
+    def _client(self):
+        url, sleutel = self.var_purl.get().strip(), self.var_psleutel.get().strip()
+        if not url or not sleutel:
+            messagebox.showwarning(APPNAAM, "Vul eerst het adres van het portaal en de API-sleutel in.")
+            return None
+        try:
+            c = koppeling.PortaalClient(url, sleutel)
+        except koppeling.PortaalFout as ex:
+            messagebox.showwarning(APPNAAM, str(ex))
+            return None
+        koppeling.bewaar_verbinding(c.url, sleutel)
+        return c
+
+    def portaal_testen(self):
+        c = self._client()
+        if not c:
+            return
+        try:
+            naam = c.hallo().get("naam", "")
+            messagebox.showinfo(APPNAAM, f"Verbinding gelukt met het portaal van {naam}.")
+        except koppeling.PortaalFout as ex:
+            messagebox.showerror(APPNAAM, str(ex))
+
+    def portaal_uploaden(self):
+        p = self.project
+        if not p.fotos:
+            messagebox.showwarning(APPNAAM, "Lees eerst de foto's in en controleer ze.")
+            return
+        c = self._client()
+        if not c or not self._portaal_overnemen():
+            return
+        los = len(p.los())
+        if los and not messagebox.askyesno(APPNAAM, f"Er zijn nog {los} losse foto's die bij niemand horen. "
+                                                    f"Die gaan niet mee. Toch uploaden?"):
+            return
+        self._start_taak()
+
+        def werk():
+            try:
+                r = koppeling.uploaden(p, self.pp, c, lambda i, n: self.berichten.put(("portaal", i, n, "Uploaden")),
+                                       stop=lambda: self._stop)
+                tekst = (f"{'Gestopt' if r['gestopt'] else 'Klaar'}: {r['kinderen']} kinderen staan in het portaal. "
+                         f"{r['geupload']} foto's geüpload, {r['ongewijzigd']} ongewijzigd, {r['verwijderd']} weggehaald.")
+                if r["ontbreekt"]:
+                    tekst += f"\nLet op: {r['ontbreekt']} originelen niet gevonden (staat de geheugenkaart of schijf erin?)."
+                self.berichten.put(("portaal_klaar", tekst))
+            except Exception as ex:
+                self.berichten.put(("fout", ex))
+        threading.Thread(target=werk, daemon=True).start()
+
+    def portaal_kaartjes(self):
+        p = self.project
+        url = self.var_purl.get().strip()
+        if not url:
+            messagebox.showwarning(APPNAAM, "Vul eerst het adres van het portaal in; dat komt op de kaartjes.")
+            return
+        if not p.fotos:
+            messagebox.showwarning(APPNAAM, "Lees eerst de foto's in: alleen kinderen met foto's krijgen een kaartje.")
+            return
+        pad = filedialog.asksaveasfilename(title="Inlogkaartjes opslaan", defaultextension=".pdf",
+                                           initialdir=str(p.map), initialfile="inlogkaartjes_ouders.pdf",
+                                           filetypes=[("PDF", "*.pdf")])
+        if not pad:
+            return
+        try:
+            koppeling.maak_inlogkaartjes_pdf(p, self.pp, url, pad)
+        except PermissionError:
+            messagebox.showerror(APPNAAM, "Kan het bestand niet opslaan. Is de PDF nog open in een ander programma?")
+            return
+        messagebox.showinfo(APPNAAM, "De kaartjes zijn klaar. Upload eerst de foto's (knop 1), anders werken "
+                                     "nieuwe codes nog niet in het portaal.")
+        open_in_verkenner(pad)
+
+    def portaal_bestellingen(self):
+        p = self.project
+        c = self._client()
+        if not c:
+            return
+        m = filedialog.askdirectory(title="Kies een map voor de bestellingen (afdrukbestanden en uitdeellijst)")
+        if not m:
+            return
+        for bron in p.fotomappen:
+            if Path(m).resolve() == Path(bron).resolve() or Path(bron).resolve() in Path(m).resolve().parents:
+                messagebox.showwarning(APPNAAM, "Kies een map buiten de map met originele foto's.")
+                return
+        self._start_taak()
+
+        def werk():
+            try:
+                r = koppeling.bestellingen_verwerken(
+                    p, self.pp, c, m, lambda i, n: self.berichten.put(("portaal", i, n, "Bestellingen")))
+                if not r["bestellingen"]:
+                    self.berichten.put(("portaal_klaar", "Geen nieuwe betaalde bestellingen.", None))
+                    return
+                tekst = (f"Klaar: {r['bestellingen']} bestellingen verwerkt. {r['afdrukken']} afdrukken klaargezet "
+                         f"in de map Afdrukken (per formaat en klas), {r['digitaal']} digitale foto's staan klaar "
+                         f"voor de ouders. In Uitdeellijst.csv staat welke envelop naar welk kind gaat.")
+                if r["problemen"]:
+                    tekst += "\n\nLet op:\n" + "\n".join(r["problemen"][:10])
+                self.berichten.put(("portaal_klaar", tekst, m))
+            except Exception as ex:
+                self.berichten.put(("fout", ex))
+        threading.Thread(target=werk, daemon=True).start()
+
+    def portaal_nieuwe_code(self):
+        p = self.project
+        if not p.leerlingen:
+            return
+        venster = tk.Toplevel(self.root)
+        venster.title("Nieuwe code voor een kind")
+        venster.transient(self.root)
+        ttk.Label(venster, padding=10, wraplength=420, text=(
+            "Is een inlogkaartje kwijt of bij de verkeerde ouder terechtgekomen? Kies het kind. "
+            "Het krijgt een nieuwe code; na uploaden werkt de oude code niet meer. Iedereen die al "
+            "gekoppeld was, verliest de toegang en moet opnieuw inloggen met het nieuwe kaartje.")).pack()
+        namen = {f"{l.klas} – {l.volledige_naam}": l.id for l in p.leerlingen_gesorteerd()}
+        var = tk.StringVar()
+        ttk.Combobox(venster, textvariable=var, values=list(namen), width=50, state="readonly").pack(padx=10)
+
+        def ok():
+            lid = namen.get(var.get())
+            if not lid:
+                return
+            code = self.pp.vervang_code(lid)
+            self.pp.opslaan(p)
+            venster.destroy()
+            messagebox.showinfo(APPNAAM, f"Nieuwe code: {koppeling.opmaak_code(code)}\n\n"
+                                         f"Klik daarna op '1. Uploaden naar portaal' en maak een nieuw kaartje.")
+        ttk.Button(venster, text="Nieuwe code maken", command=ok).pack(pady=10)
+
     # ------------------------------------------------------------------ project
     def zet_project(self, p: Project | None):
         self.project = p
         actief = "normal" if p else "disabled"
-        for i in range(1, 4):
+        for i in range(1, 5):
             self.tabs.tab(i, state=actief)
         if p:
             self.mini.cachemap = p.map / ".miniaturen"
             self.lbl_project.configure(text=f"Project: {p.map}")
             self.var_school.set(p.schoolnaam)
+            self._portaal_laden()
             self.root.title(f"{APPNAAM} – {p.map.name}")
         else:
             self.lbl_project.configure(text="Maak eerst een nieuw project (een lege map per school/fotodag) of open er een.")
@@ -514,6 +758,8 @@ class App:
             self.vul_lijst()
         elif tab == 2:
             self.vul_boom()
+        elif tab == 4:
+            self._portaal_status()
 
     def vul_lijst(self):
         self.lijst.delete(*self.lijst.get_children())
@@ -572,19 +818,23 @@ class App:
     # ------------------------------------------------------------------ tab 2
     def _start_taak(self):
         self.taak_bezig, self._stop = True, False
-        for i in range(4):
+        for i in range(5):
             if i != self.tabs.index(self.tabs.select()):
                 self.tabs.tab(i, state="disabled")
         self.knop_scan.configure(state="disabled")
         self.knop_export.configure(state="disabled")
+        for k in self.portaal_knoppen:
+            k.configure(state="disabled")
         self.knop_stop.configure(state="normal")
 
     def _einde_taak(self):
         self.taak_bezig = False
-        for i in range(4):
+        for i in range(5):
             self.tabs.tab(i, state="normal" if (i == 0 or self.project) else "disabled")
         self.knop_scan.configure(state="normal")
         self.knop_export.configure(state="normal")
+        for k in self.portaal_knoppen:
+            k.configure(state="normal")
         self.knop_stop.configure(state="disabled")
 
     def _stop_taak(self):
@@ -667,6 +917,16 @@ class App:
                         extra += f"\nLet op: {r['ontbreekt']} originelen niet gevonden en dus niet gekopieerd."
                     self.lbl_export.configure(text=f"Klaar: {r['gekopieerd']} foto's naar {m}.{extra}")
                     open_in_verkenner(m)
+                elif b[0] == "portaal":
+                    _, i, n, wat = b
+                    self.voortgang_portaal.configure(maximum=max(n, 1), value=i)
+                    self.lbl_portaal.configure(text=f"{wat}: {i} van {n}…")
+                elif b[0] == "portaal_klaar":
+                    self._einde_taak()
+                    self.voortgang_portaal.configure(value=0)
+                    self.lbl_portaal.configure(text=b[1])
+                    if len(b) > 2 and b[2]:
+                        open_in_verkenner(b[2])
                 elif b[0] == "fout":
                     self._einde_taak()
                     messagebox.showerror(APPNAAM, f"Er ging iets mis:\n\n{b[1]}")

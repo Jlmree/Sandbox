@@ -230,6 +230,38 @@ def exporteren():
     assert any(n == "showerror" and "buiten" in t for n, t in meldingen), meldingen
 
 
+def ouderportaal():
+    from test_koppeling import NepPortaal
+    neppe = NepPortaal()
+    schoolfoto.koppeling.PortaalClient = lambda url, sleutel: neppe
+    app.tabs.select(4)
+    wacht(0.3)
+    app.var_purl.set("https://fotos.example.nl")
+    app.var_psleutel.set("sfp_test")
+    meldingen.clear()
+    app.portaal_testen()
+    assert any("Testportaal" in t for _, t in meldingen), meldingen
+    app.portaal_uploaden()
+    assert wacht_tot(lambda: not app.taak_bezig)
+    tekst = app.lbl_portaal.cget("text")
+    assert "Klaar" in tekst and neppe.fotos, tekst
+    assert all("achternaam" not in k for k in neppe.fotodag["kinderen"])
+    shot("11_ouderportaal")
+    antwoorden["opslaan"].append(str(werk / "inlogkaartjes.pdf"))
+    app.portaal_kaartjes()
+    assert (werk / "inlogkaartjes.pdf").read_bytes().startswith(b"%PDF")
+    antwoorden["map"].append(str(werk / "bestellingen"))
+    app.portaal_bestellingen()
+    assert wacht_tot(lambda: not app.taak_bezig)
+    assert "Geen nieuwe" in app.lbl_portaal.cget("text")
+    # Foute invoer geeft een nette melding
+    meldingen.clear()
+    app.var_psluit.set("31-01-2027")
+    app.portaal_uploaden()
+    assert any("JJJJ-MM-DD" in t for _, t in meldingen), meldingen
+    app._portaal_laden()
+
+
 def heropenen():
     app.afsluiten_zonder_venster = True
     app.opslaan()
@@ -244,7 +276,8 @@ for naam, fn in [("nieuw project", nieuw_project), ("lijst inlezen", lijst_inlez
                  ("kaartjes maken", kaartjes_maken), ("foto's inlezen", fotos_maken_en_inlezen),
                  ("controleren + vanaf hier", controleren), ("toewijzen/favoriet/mislukt", toewijzen_en_favoriet),
                  ("zoeken", zoeken), ("alle foto's + scrollen", alles_bekijken_en_scrollen),
-                 ("groot bekijken", groot_bekijken), ("exporteren", exporteren), ("heropenen", heropenen)]:
+                 ("groot bekijken", groot_bekijken), ("exporteren", exporteren), ("ouderportaal", ouderportaal),
+                 ("heropenen", heropenen)]:
     stap(naam, fn)
 
 root.destroy()

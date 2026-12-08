@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<h1>Account</h1>
+<section class="kaart smal">
+  <p>Ingelogd als <strong>{{ s.email }}</strong>.</p>
+  <p>Gekoppelde kinderen:</p>
+  <ul>{% for k in kinderen %}<li>{{ k.voornaam }}, {{ k.klas }} ({{ k.school or k.fotodag_naam }})</li>{% endfor %}</ul>
+  <form method="post" action="/uitloggen"><input type="hidden" name="csrf" value="{{ s.csrf }}"><button type="submit" class="tweede">Uitloggen</button></form>
+</section>
+<section class="kaart smal">
+  <h2>Account verwijderen</h2>
+  <p>Je e-mailadres en de koppeling met je kinderen worden direct gewist. Betaalde bestellingen blijven
+     zonder je e-mailadres bewaard voor de boekhouding. Je kunt later opnieuw inloggen met het kaartje.</p>
+  <form method="post" action="/account/verwijderen">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}">
+    <label class="vink"><input type="checkbox" name="bevestig" value="ja" required> Ja, verwijder mijn account</label>
+    <button type="submit" class="gevaar">Account verwijderen</button>
+  </form>
+</section>
+{% endblock %}

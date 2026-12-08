@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<h1>Bestellingen</h1>
+{% for b in bestellingen %}
+<p class="kaart"><a href="/bestelling/{{ b.nummer }}">Bestelling {{ b.nummer }}</a> · {{ b.aangemaakt[:10] }} · {{ euro(b.totaal_cent) }} ·
+  {{ {'betaald': 'betaald', 'verwerkt': 'verwerkt', 'mislukt': 'niet betaald'}[b.status] }}</p>
+{% else %}
+<p>Nog geen bestellingen.</p>
+{% endfor %}
+{% endblock %}

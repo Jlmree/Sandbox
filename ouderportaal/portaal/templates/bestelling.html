@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<h1>Bestelling {{ b.nummer }}</h1>
+{% if b.status == 'open' %}<p class="melding">We wachten nog op de bevestiging van je betaling. Ververs deze pagina over een minuut.</p>
+{% elif b.status == 'mislukt' %}<p class="fout">De betaling is niet gelukt. Je foto's staan nog in je <a href="/mandje">mandje</a>.</p>
+{% else %}<p class="melding">Bedankt, je betaling is ontvangen. Je krijgt ook een bevestiging per mail.</p>{% endif %}
+<table class="regels kaart">
+  <thead><tr><th>Product</th><th>Aantal</th><th class="r">Prijs</th></tr></thead>
+  <tbody>{% for r in regels %}<tr><td>{{ r.productnaam }}</td><td>{{ r.aantal }}</td><td class="r">{{ euro(r.prijs_cent * r.aantal) }}</td></tr>{% endfor %}</tbody>
+  <tfoot>
+    {% if b.korting_cent %}<tr><td colspan="2">Gezinskorting</td><td class="r">– {{ euro(b.korting_cent) }}</td></tr>{% endif %}
+    <tr class="totaal"><td colspan="2">Totaal</td><td class="r">{{ euro(b.totaal_cent) }}</td></tr>
+  </tfoot>
+</table>
+{% if downloads %}
+<h2>Digitale foto's</h2>
+<ul class="downloads">{% for d in downloads %}<li><a href="/download/{{ d.id }}">{{ d.bestandsnaam }}</a> <span class="sub">tot {{ d.verloopt[:10] }}</span></li>{% endfor %}</ul>
+{% elif b.status in ('betaald',) and regels|selectattr('digitaal')|list %}
+<p>Je digitale foto's zetten we zo snel mogelijk klaar. Je krijgt een mail als ze er staan.</p>
+{% endif %}
+{% endblock %}

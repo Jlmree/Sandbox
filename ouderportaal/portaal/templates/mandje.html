@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<h1>Mandje</h1>
+{% for m in mandjes %}
+<section class="kaart">
+  {% if mandjes|length > 1 %}<h2>{{ m.fotodag_naam }}</h2>{% endif %}
+  <table class="regels mandjetabel">
+    <thead><tr><th>Foto</th><th>Product</th><th>Aantal</th><th class="r">Prijs</th><th></th></tr></thead>
+    <tbody>
+    {% for r in m.regels %}
+    <tr>
+      <td><img class="mini" src="/foto/{{ r.foto_id }}" alt="">{% if r.soort == 'klas' %} Klasfoto {{ r.klas }}{% else %} {{ r.namen }}{% endif %}</td>
+      <td>{{ r.productnaam }}</td>
+      <td>{{ r.aantal }}</td>
+      <td class="r">{{ euro(r.prijs_cent * r.aantal) }}</td>
+      <td><form method="post" action="/mandje/verwijderen">
+        <input type="hidden" name="csrf" value="{{ s.csrf }}"><input type="hidden" name="foto_id" value="{{ r.foto_id }}">
+        <input type="hidden" name="product" value="{{ r.product_code }}">
+        <button class="link" type="submit">Verwijderen</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+      {% if m.korting %}<tr><td colspan="3">Gezinskorting {{ m.korting_pct }}% ({{ m.kinderen }} kinderen)</td><td class="r">– {{ euro(m.korting) }}</td><td></td></tr>{% endif %}
+      <tr class="totaal"><td colspan="3">Totaal</td><td class="r">{{ euro(m.totaal) }}</td><td></td></tr>
+    </tfoot>
+  </table>
+  <form method="post" action="/afrekenen">
+    <input type="hidden" name="csrf" value="{{ s.csrf }}"><input type="hidden" name="fotodag_id" value="{{ m.fotodag_id }}">
+    <button type="submit">Afrekenen met iDEAL</button>
+  </form>
+</section>
+{% else %}
+<p>Je mandje is leeg. <a href="/fotos">Naar de foto's</a></p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block inhoud %}
+<section class="kaart smal">
+  <h1>Inloggen</h1>
+  <form method="post" action="/inloggen/bevestig">
+    <input type="hidden" name="t" value="{{ t }}">
+    <button type="submit">Inloggen en foto's bekijken</button>
+  </form>
+</section>
+{% endblock %}
