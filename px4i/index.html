@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PX4i Labelprinter</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{--bg:#f3f2ee;--card:#fff;--ink:#1c1c1c;--mute:#6b6b6b;--acc:#1d4e89;--ok:#2e7d32;--err:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--acc);color:#fff;padding:16px 18px}
+  header h1{margin:0;font-size:1.25rem}
+  header p{margin:4px 0 0;font-size:.85rem;opacity:.85}
+  main{max-width:520px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+  h2{font-size:1rem;margin:0 0 10px}
+  label{display:block;font-size:.85rem;color:var(--mute);margin:10px 0 4px}
+  input,select,button{width:100%;font-size:1rem;padding:12px;border-radius:10px;border:1px solid #ccc;background:#fff}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  button{background:var(--acc);color:#fff;border:0;font-weight:600;margin-top:12px}
+  button.sec{background:#e7ebf2;color:var(--acc)}
+  button:disabled{opacity:.45}
+  .status{font-size:.9rem;padding:10px 12px;border-radius:10px;background:#eef1f5;margin-top:10px}
+  .status.ok{background:#e4f2e5;color:var(--ok)}.status.err{background:#f8e1df;color:var(--err)}
+  #previewWrap{display:flex;justify-content:center;background:repeating-conic-gradient(#e9e9e9 0% 25%,#f7f7f7 0% 50%) 0 0/16px 16px;border-radius:10px;padding:10px;margin-top:10px}
+  #preview{max-width:100%;max-height:60vh;background:#fff;box-shadow:0 1px 4px #0003;image-rendering:pixelated}
+  .pages{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .pages button{width:auto;margin:0;padding:8px 12px}
+  .pages button.on{background:var(--acc);color:#fff}
+  details{font-size:.9rem}
+  summary{cursor:pointer;color:var(--acc);font-weight:600}
+  small{color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>PX4i Labelprinter</h1>
+  <p>Print PDF's en afbeeldingen via USB vanaf je telefoon</p>
+</header>
+<main>
+
+<section class="card">
+  <h2>1. Printer</h2>
+  <button id="connect">Verbinden via USB</button>
+  <div id="usbStatus" class="status">Niet verbonden. Sluit de printer aan met een USB-OTG-kabel.</div>
+</section>
+
+<section class="card">
+  <h2>2. Bestand</h2>
+  <input type="file" id="file" accept="application/pdf,image/*">
+  <div class="pages" id="pages"></div>
+
+  <label>Labelformaat</label>
+  <select id="size">
+    <option value="102x152">102 × 152 mm (4×6″, transportlabel)</option>
+    <option value="100x150">100 × 150 mm</option>
+    <option value="102x102">102 × 102 mm</option>
+    <option value="102x76">102 × 76 mm</option>
+    <option value="102x51">102 × 51 mm</option>
+    <option value="custom">Eigen formaat…</option>
+  </select>
+  <div class="row" id="customRow" style="display:none">
+    <div><label>Breedte (mm)</label><input id="w" type="number" value="102"></div>
+    <div><label>Lengte (mm)</label><input id="h" type="number" value="152"></div>
+  </div>
+
+  <div class="row">
+    <div><label>Soort</label>
+      <select id="mode">
+        <option value="label">Label / barcode</option>
+        <option value="photo">Foto (dithering)</option>
+      </select></div>
+    <div><label>Aantal</label><input id="copies" type="number" value="1" min="1" max="99"></div>
+  </div>
+
+  <details style="margin-top:12px">
+    <summary>Meer instellingen</summary>
+    <div class="row">
+      <div><label>Resolutie printer</label>
+        <select id="dpi"><option>203</option><option>300</option><option>406</option></select></div>
+      <div><label>Draaien</label>
+        <select id="rotate"><option value="auto">Automatisch</option><option value="0">0°</option>
+        <option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></div>
+    </div>
+    <label>Drempel zwart/wit: <span id="thrVal">160</span></label>
+    <input id="thr" type="range" min="40" max="240" value="160">
+    <label><input type="checkbox" id="crop" checked style="width:auto"> Witte randen wegsnijden</label>
+    <label><input type="checkbox" id="invert" style="width:auto"> Kleuren omkeren (als de print negatief is)</label>
+    <div class="row">
+      <div><label>Verschuif X (dots)</label><input id="ox" type="number" value="0"></div>
+      <div><label>Verschuif Y (dots)</label><input id="oy" type="number" value="0"></div>
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  <h2>3. Voorbeeld en printen</h2>
+  <div id="previewWrap"><canvas id="preview" width="10" height="10"></canvas></div>
+  <small id="info"></small>
+  <button id="print" disabled>Printen</button>
+  <button id="test" class="sec">Testlabel printen</button>
+  <div id="printStatus" class="status" style="display:none"></div>
+</section>
+
+</main>
+<script>
+"use strict";
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const $ = id => document.getElementById(id);
+const IMG_NAME = "CLAUDEIMG.1";
+const MAXW = {203: 832, 300: 1248, 406: 1664};
+let source = null;          // canvas met de bronafbeelding (huidige pagina)
+let pdfDoc = null, pageNo = 1;
+let bitmap = null;          // {w,h,bits:Uint8Array 1=zwart}
+
+/* ---------- instellingen onthouden ---------- */
+const keep = ["size","w","h","mode","dpi","rotate","thr","crop","invert","ox","oy"];
+function saveSettings(){
+  try{ const o={}; keep.forEach(k=>{const e=$(k);o[k]=e.type==="checkbox"?e.checked:e.value});
+       localStorage.setItem("px4i",JSON.stringify(o)); }catch(e){}
+}
+function loadSettings(){
+  try{ const o=JSON.parse(localStorage.getItem("px4i")||"{}");
+       keep.forEach(k=>{ if(k in o){const e=$(k); if(e.type==="checkbox") e.checked=o[k]; else e.value=o[k];}}); }catch(e){}
+  $("customRow").style.display = $("size").value==="custom" ? "flex":"none";
+  $("thrVal").textContent = $("thr").value;
+}
+
+/* ---------- labelmaat ---------- */
+function labelDots(){
+  const dpi = +$("dpi").value;
+  let w, h;
+  if ($("size").value === "custom"){ w=+$("w").value; h=+$("h").value; }
+  else [w,h] = $("size").value.split("x").map(Number);
+  let W = Math.round(w/25.4*dpi), H = Math.round(h/25.4*dpi);
+  W = Math.min(W, MAXW[dpi]);
+  return {W, H, dpi};
+}
+
+/* ---------- bestand inlezen ---------- */
+$("file").addEventListener("change", async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  pdfDoc = null; $("pages").innerHTML = "";
+  try{
+    if (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")){
+      pdfDoc = await pdfjsLib.getDocument({data: await f.arrayBuffer()}).promise;
+      pageNo = 1;
+      if (pdfDoc.numPages > 1){
+        for (let i=1;i<=pdfDoc.numPages;i++){
+          const b=document.createElement("button"); b.textContent="Pagina "+i;
+          b.onclick=()=>{pageNo=i; markPage(); renderSource();};
+          $("pages").appendChild(b);
+        }
+        markPage();
+      }
+      await renderSource();
+    } else {
+      const img = await createImageBitmap(f);
+      source = document.createElement("canvas");
+      source.width = img.width; source.height = img.height;
+      const c = source.getContext("2d");
+      c.fillStyle="#fff"; c.fillRect(0,0,img.width,img.height); c.drawImage(img,0,0);
+      update();
+    }
+  }catch(err){ status("printStatus","Kan bestand niet lezen: "+err.message,"err"); }
+});
+function markPage(){ [...$("pages").children].forEach((b,i)=>b.classList.toggle("on",i+1===pageNo)); }
+
+async function renderSource(){
+  if(!pdfDoc) return;
+  const page = await pdfDoc.getPage(pageNo);
+  const scale = (+$("dpi").value)/72;
+  const vp = page.getViewport({scale});
+  source = document.createElement("canvas");
+  source.width = Math.round(vp.width); source.height = Math.round(vp.height);
+  const c = source.getContext("2d");
+  c.fillStyle="#fff"; c.fillRect(0,0,source.width,source.height);
+  await page.render({canvasContext:c, viewport:vp}).promise;
+  update();
+}
+
+/* ---------- beeldbewerking ---------- */
+function cropBox(cv){
+  const {width:w,height:h} = cv, d = cv.getContext("2d").getImageData(0,0,w,h).data;
+  let l=w,t=h,r=-1,b=-1;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i=(y*w+x)*4, v=(d[i]*.299+d[i+1]*.587+d[i+2]*.114);
+    if(v<250){ if(x<l)l=x; if(x>r)r=x; if(y<t)t=y; if(y>b)b=y; }
+  }
+  if(r<0) return [0,0,w,h];
+  const m=4; l=Math.max(0,l-m); t=Math.max(0,t-m); r=Math.min(w-1,r+m); b=Math.min(h-1,b+m);
+  return [l,t,r-l+1,b-t+1];
+}
+
+function update(){
+  saveSettings();
+  if(!source){ $("print").disabled=true; return; }
+  const {W,H,dpi} = labelDots();
+  let [sx,sy,sw,sh] = $("crop").checked ? cropBox(source) : [0,0,source.width,source.height];
+
+  let rot = $("rotate").value;
+  if (rot==="auto") rot = ((sw>sh)!==(W>H)) ? "90" : "0";
+  rot = +rot;
+  const rw = (rot%180) ? sh : sw, rh = (rot%180) ? sw : sh;
+  const s = Math.min(W/rw, H/rh);
+  const dw = rw*s, dh = rh*s;
+
+  const out = document.createElement("canvas"); out.width=W; out.height=H;
+  const c = out.getContext("2d");
+  c.fillStyle="#fff"; c.fillRect(0,0,W,H);
+  c.imageSmoothingQuality="high";
+  c.translate(W/2,H/2); c.rotate(rot*Math.PI/180);
+  const bw=(rot%180)?dh:dw, bh=(rot%180)?dw:dh;
+  c.drawImage(source,sx,sy,sw,sh,-bw/2,-bh/2,bw,bh);
+
+  const img = c.getImageData(0,0,W,H), d = img.data;
+  const g = new Float32Array(W*H);
+  for(let i=0;i<W*H;i++) g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+  const bits = new Uint8Array(W*H); // 1 = zwart
+  const thr = +$("thr").value;
+  if ($("mode").value==="photo"){
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+      const i=y*W+x, o=g[i], n=o<128?0:255, e=o-n;
+      bits[i]= n===0 ? 1:0;
+      if(x+1<W) g[i+1]+=e*7/16;
+      if(y+1<H){ if(x>0) g[i+W-1]+=e*3/16; g[i+W]+=e*5/16; if(x+1<W) g[i+W+1]+=e/16; }
+    }
+  } else for(let i=0;i<W*H;i++) bits[i]= g[i]<thr ? 1:0;
+
+  for(let i=0;i<W*H;i++){ const v=bits[i]?0:255; d[i*4]=d[i*4+1]=d[i*4+2]=v; d[i*4+3]=255; }
+  const pv=$("preview"); pv.width=W; pv.height=H; pv.getContext("2d").putImageData(img,0,0);
+  bitmap = {w:W,h:H,bits,dpi};
+  $("info").textContent = `${W} × ${H} dots bij ${dpi} dpi`;
+  $("print").disabled = false;
+}
+
+/* ---------- PCX-encoder (1-bit, RLE) ---------- */
+function toPCX({w,h,bits,dpi}, invert){
+  let bpl = Math.ceil(w/8); if (bpl%2) bpl++;
+  const out = [];
+  const hdr = new Uint8Array(128), dv = new DataView(hdr.buffer);
+  hdr[0]=0x0A; hdr[1]=5; hdr[2]=1; hdr[3]=1;
+  dv.setUint16(4,0,true); dv.setUint16(6,0,true);
+  dv.setUint16(8,w-1,true); dv.setUint16(10,h-1,true);
+  dv.setUint16(12,dpi,true); dv.setUint16(14,dpi,true);
+  hdr.set([0,0,0,255,255,255],16);   // palet: 0 = zwart, 1 = wit
+  hdr[65]=1; dv.setUint16(66,bpl,true); dv.setUint16(68,1,true);
+  out.push(hdr);
+  const line = new Uint8Array(bpl);
+  const enc = [];
+  for(let y=0;y<h;y++){
+    line.fill(0xFF);
+    for(let x=0;x<w;x++){
+      const black = bits[y*w+x] ^ (invert?1:0);
+      if(black) line[x>>3] &= ~(0x80 >> (x&7));
+    }
+    let i=0;
+    while(i<bpl){
+      const b=line[i]; let run=1;
+      while(i+run<bpl && line[i+run]===b && run<63) run++;
+      if(run>1 || b>=0xC0) enc.push(0xC0|run, b); else enc.push(b);
+      i+=run;
+    }
+  }
+  out.push(Uint8Array.from(enc));
+  return concat(out);
+}
+function concat(parts){
+  const n=parts.reduce((a,p)=>a+p.length,0), r=new Uint8Array(n); let o=0;
+  for(const p of parts){ r.set(p,o); o+=p.length; } return r;
+}
+const enc = s => new TextEncoder().encode(s);
+
+/* ---------- Direct Protocol-opdracht ---------- */
+function buildJob(pcx, copies, ox, oy){
+  return concat([
+    enc("INPUT ON\r\nVERBON\r\n"),
+    enc(`IMAGE KILL "${IMG_NAME}"\r\n`),
+    enc(`IMAGE LOAD "${IMG_NAME}",${pcx.length},""\r`),
+    pcx,
+    enc(`\r\nCLL\r\nPRPOS ${ox},${oy}\r\nDIR 1\r\nALIGN 1\r\nPRIMAGE "${IMG_NAME}"\r\nPRINTFEED ${copies}\r\n`)
+  ]);
+}
+
+/* ---------- WebUSB ---------- */
+let dev=null, epOut=null, ifNum=null;
+async function openDevice(d){
+  await d.open();
+  if (d.configuration===null) await d.selectConfiguration(1);
+  let pick=null;
+  for (const itf of d.configuration.interfaces){
+    for (const alt of itf.alternates){
+      const ep = alt.endpoints.find(e=>e.direction==="out" && e.type==="bulk");
+      if (ep && (!pick || alt.interfaceClass===7)) pick={itf, alt, ep};
+    }
+  }
+  if(!pick) throw new Error("Geen USB-uitgang gevonden op dit apparaat");
+  await d.claimInterface(pick.itf.interfaceNumber);
+  if (pick.alt.alternateSetting) await d.selectAlternateInterface(pick.itf.interfaceNumber, pick.alt.alternateSetting);
+  dev=d; epOut=pick.ep.endpointNumber; ifNum=pick.itf.interfaceNumber;
+  status("usbStatus",`Verbonden: ${d.productName||"printer"} (${d.manufacturerName||"USB"})`,"ok");
+}
+$("connect").onclick = async ()=>{
+  if(!navigator.usb){ status("usbStatus","WebUSB wordt niet ondersteund. Gebruik Chrome op Android.","err"); return; }
+  try{
+    const d = await navigator.usb.requestDevice({filters:[]});
+    await openDevice(d);
+  }catch(e){ if(e.name!=="NotFoundError") status("usbStatus","Verbinden mislukt: "+e.message,"err"); }
+};
+if (navigator.usb){
+  navigator.usb.getDevices().then(ds=>{ if(ds[0]) openDevice(ds[0]).catch(()=>{}); });
+  navigator.usb.addEventListener("disconnect", e=>{ if(e.device===dev){ dev=null; status("usbStatus","Printer losgekoppeld.",""); }});
+}
+async function send(bytes){
+  if(!dev) throw new Error("Eerst verbinden met de printer (stap 1)");
+  const CH=16384;
+  for(let o=0;o<bytes.length;o+=CH){
+    const r = await dev.transferOut(epOut, bytes.subarray(o,o+CH));
+    if (r.status!=="ok") throw new Error("USB-overdracht: "+r.status);
+  }
+}
+
+/* ---------- knoppen ---------- */
+$("print").onclick = async ()=>{
+  try{
+    $("print").disabled=true; status("printStatus","Bezig met versturen…","");
+    const pcx = toPCX(bitmap, $("invert").checked);
+    const copies = Math.max(1,Math.min(99,+$("copies").value||1));
+    await send(buildJob(pcx, copies, +$("ox").value||0, +$("oy").value||0));
+    status("printStatus",`Verstuurd: ${copies} label(s), ${(pcx.length/1024).toFixed(0)} kB`,"ok");
+  }catch(e){ status("printStatus",e.message,"err"); }
+  finally{ $("print").disabled=!bitmap; }
+};
+$("test").onclick = async ()=>{
+  try{
+    const {W,H} = labelDots();
+    const job = `INPUT ON\r\nCLL\r\nPRPOS 30,${Math.max(60,H-120)}\r\nDIR 1\r\nALIGN 1\r\nFONT "Swiss 721 BT",12\r\nPRTXT "PX4i test via telefoon"\r\n`+
+      `PRPOS 30,${Math.max(20,H-260)}\r\nBARSET "CODE128",2,1,3,100\r\nPRBAR "TEST123"\r\nPRINTFEED\r\n`;
+    await send(enc(job));
+    status("printStatus","Testlabel verstuurd","ok");
+  }catch(e){ status("printStatus",e.message,"err"); }
+};
+function status(id,msg,kind){ const e=$(id); e.style.display="block"; e.textContent=msg; e.className="status "+(kind||""); }
+
+["size","w","h","mode","dpi","rotate","thr","crop","invert","ox","oy"].forEach(id=>
+  $(id).addEventListener("input", ()=>{
+    $("customRow").style.display = $("size").value==="custom" ? "flex":"none";
+    $("thrVal").textContent=$("thr").value;
+    if(id==="dpi" && pdfDoc) renderSource(); else update();
+  }));
+loadSettings();
+</script>
+</body>
+</html>
