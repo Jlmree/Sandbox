@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-px4i_print.py - Print afbeeldingen en (PDF-)transportlabels op een Intermec PX4i.
+px4i_print.py - Print afbeeldingen en (PDF-)transportlabels op een Intermec PX6i of PX4i.
 
 Werking: afbeelding/PDF -> zwart-wit bitmap op printerresolutie -> 1-bit PCX ->
 Direct Protocol (IMAGE LOAD + PRIMAGE + PRINTFEED) -> printer via netwerk, USB of serieel.
@@ -304,7 +304,7 @@ def make_jobs(files, width, height, dpi, rotate, crop, dither, threshold,
               page, copies, ox, oy, preview=None):
     label_w = round(width / MM_PER_INCH * dpi)
     label_h = round(height / MM_PER_INCH * dpi)
-    max_w = {203: 832, 300: 1248, 406: 1664}[dpi]  # PX4i: max. ~104 mm printbreedte
+    max_w = {203: 1340, 300: 1977, 406: 1977}[dpi]  # PX6i: max. 167,4 mm printbreedte (PX4i: ~104 mm)
     if label_w > max_w:
         print(f"Let op: breedte {label_w} dots > max {max_w}, wordt begrensd.")
         label_w = max_w
@@ -324,7 +324,7 @@ def make_jobs(files, width, height, dpi, rotate, crop, dither, threshold,
 
 # ---------------------------------------------------------------- main
 def main():
-    p = argparse.ArgumentParser(description="Print afbeeldingen/PDF-labels op een Intermec PX4i")
+    p = argparse.ArgumentParser(description="Print afbeeldingen/PDF-labels op een Intermec PX6i/PX4i")
     p.add_argument("files", nargs="*", help="PNG/JPG/BMP/GIF/PDF-bestanden")
     p.add_argument("--serve", type=int, metavar="POORT",
                    help="start webpagina voor printen vanaf je telefoon, bijv. --serve 8080")

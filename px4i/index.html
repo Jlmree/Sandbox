@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PX4i Labelprinter</title>
+<title>PX4i / PX6i Labelprinter</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
   :root{--bg:#f3f2ee;--card:#fff;--ink:#1c1c1c;--mute:#6b6b6b;--acc:#1d4e89;--ok:#2e7d32;--err:#b3261e}
@@ -35,7 +35,7 @@
 </head>
 <body>
 <header>
-  <h1>PX4i Labelprinter</h1>
+  <h1>PX6i Labelprinter</h1>
   <p>Print PDF's en afbeeldingen via USB vanaf je telefoon</p>
 </header>
 <main>
@@ -54,6 +54,8 @@
   <label>Labelformaat</label>
   <select id="size">
     <option value="102x152">102 × 152 mm (4×6″, transportlabel)</option>
+    <option value="152x102">152 × 102 mm (breed)</option>
+    <option value="160x100">160 × 100 mm (breed)</option>
     <option value="100x150">100 × 150 mm</option>
     <option value="102x102">102 × 102 mm</option>
     <option value="102x76">102 × 76 mm</option>
@@ -76,6 +78,10 @@
 
   <details style="margin-top:12px">
     <summary>Meer instellingen</summary>
+    <div class="row">
+      <div><label>Printer</label>
+        <select id="model"><option value="px6i">PX6i (167 mm)</option><option value="px4i">PX4i (104 mm)</option></select></div>
+    </div>
     <div class="row">
       <div><label>Resolutie printer</label>
         <select id="dpi"><option>203</option><option>300</option><option>406</option></select></div>
@@ -111,13 +117,14 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 const $ = id => document.getElementById(id);
 const IMG_NAME = "CLAUDEIMG.1";
-const MAXW = {203: 832, 300: 1248, 406: 1664};
+// Max. printbreedte: PX6i 167,4 mm, PX4i ca. 104 mm
+const MAXW = {px6i: {203: 1340, 300: 1977, 406: 1977}, px4i: {203: 832, 300: 1248, 406: 1664}};
 let source = null;          // canvas met de bronafbeelding (huidige pagina)
 let pdfDoc = null, pageNo = 1;
 let bitmap = null;          // {w,h,bits:Uint8Array 1=zwart}
 
 /* ---------- instellingen onthouden ---------- */
-const keep = ["size","w","h","mode","dpi","rotate","thr","crop","invert","ox","oy"];
+const keep = ["model","size","w","h","mode","dpi","rotate","thr","crop","invert","ox","oy"];
 function saveSettings(){
   try{ const o={}; keep.forEach(k=>{const e=$(k);o[k]=e.type==="checkbox"?e.checked:e.value});
        localStorage.setItem("px4i",JSON.stringify(o)); }catch(e){}
@@ -136,7 +143,7 @@ function labelDots(){
   if ($("size").value === "custom"){ w=+$("w").value; h=+$("h").value; }
   else [w,h] = $("size").value.split("x").map(Number);
   let W = Math.round(w/25.4*dpi), H = Math.round(h/25.4*dpi);
-  W = Math.min(W, MAXW[dpi]);
+  W = Math.min(W, MAXW[$("model").value][dpi]);
   return {W, H, dpi};
 }
 
@@ -337,7 +344,7 @@ $("print").onclick = async ()=>{
 $("test").onclick = async ()=>{
   try{
     const {W,H} = labelDots();
-    const job = `INPUT ON\r\nCLL\r\nPRPOS 30,${Math.max(60,H-120)}\r\nDIR 1\r\nALIGN 1\r\nFONT "Swiss 721 BT",12\r\nPRTXT "PX4i test via telefoon"\r\n`+
+    const job = `INPUT ON\r\nCLL\r\nPRPOS 30,${Math.max(60,H-120)}\r\nDIR 1\r\nALIGN 1\r\nFONT "Swiss 721 BT",12\r\nPRTXT "Labelprinter test via telefoon"\r\n`+
       `PRPOS 30,${Math.max(20,H-260)}\r\nBARSET "CODE128",2,1,3,100\r\nPRBAR "TEST123"\r\nPRINTFEED\r\n`;
     await send(enc(job));
     status("printStatus","Testlabel verstuurd","ok");
@@ -345,7 +352,7 @@ $("test").onclick = async ()=>{
 };
 function status(id,msg,kind){ const e=$(id); e.style.display="block"; e.textContent=msg; e.className="status "+(kind||""); }
 
-["size","w","h","mode","dpi","rotate","thr","crop","invert","ox","oy"].forEach(id=>
+["model","size","w","h","mode","dpi","rotate","thr","crop","invert","ox","oy"].forEach(id=>
   $(id).addEventListener("input", ()=>{
     $("customRow").style.display = $("size").value==="custom" ? "flex":"none";
     $("thrVal").textContent=$("thr").value;
