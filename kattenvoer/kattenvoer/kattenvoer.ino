@@ -26,6 +26,7 @@
 #include "HX711.h"         // bibliotheek "HX711 Arduino Library" van Bogdan Necula
 #include "certs.h"
 #include "version.h"
+#include "types.h"
 
 // ---------- Vaste instellingen ----------
 #define HOSTNAME "kattenvoer"
@@ -115,8 +116,6 @@ void loadCfg() {
 }
 
 // ---------- Geschiedenis (blijft bewaard na stroomuitval) ----------
-struct __attribute__((packed)) HourRec { uint32_t t; uint16_t g; };
-struct __attribute__((packed)) DayRec  { uint32_t t; uint16_t g; int16_t used; };
 const int HN = 336;   // 14 dagen per uur
 const int DN = 90;    // 90 dagen per dag
 HourRec hours[HN]; uint16_t hHead = 0, hCount = 0;
@@ -205,7 +204,6 @@ String jsonEscape(const String& s) {
 }
 
 // ---------- ntfy, met een kleine wachtrij als wifi even weg is ----------
-struct Msg { String title, body, tags; int prio; };
 Msg queue[6]; int queueN = 0;
 
 bool ntfySend(const Msg& m) {
