@@ -2,8 +2,17 @@
   "product": "Royal Canin Sterilised 37 (droogvoer voor katten)",
   "zak": "10 kg",
   "ook_goed": ["12 kg (10 + 2 kg gratis)"],
-  "land": "Nederland (webshops die naar Nederland leveren)",
-  "winkels": ["zooplus.nl", "bol.com", "petsplace.nl", "brekz.nl", "medpets.nl", "zoomalia.nl", "discus.nl", "intratuin.nl", "welkoop.nl", "hornbach.nl", "amazon.nl", "royalcanin.com/nl", "dierspecialist.nl"],
-  "melding_bij": "elke aanbieding: korting, actieprijs, gratis extra kilo's, 1+1 of 2e halve prijs",
+  "land": "Nederland (webshops en ketens die naar Nederland leveren)",
+  "minimaal_winkels": 15,
+  "winkels": [
+    "welkoop.nl", "boerenbond.nl", "ranzijn.nl", "intratuin.nl", "groenrijk.nl", "tuincentrum.nl",
+    "zooplus.nl", "bitiba.nl", "bol.com", "amazon.nl", "petsplace.nl", "brekz.nl", "medpets.nl",
+    "discus.nl", "dierspecialist.nl", "petgamma.com", "zoomalia.nl", "petsonic.com", "kaufland.nl",
+    "hornbach.nl", "praxis.nl", "gamma.nl", "karwei.nl", "royalcanin.com/nl", "huisdiervoordeelshop.nl",
+    "jumbo.com", "ah.nl"
+  ],
+  "vergelijkers": ["vergelijk.nl", "beslist.nl", "kieskeurig.nl", "bcc.nl", "tweakers.net"],
+  "folders": ["folderz.nl", "reclamefolder.nl", "aanbiedingen.nl"],
+  "melding_bij": "elke aanbieding: korting, actieprijs, gratis extra kilo's, 1+1, 2e halve prijs of een lagere prijs met kortingscode die op de site zelf staat",
   "email": ""
 }
