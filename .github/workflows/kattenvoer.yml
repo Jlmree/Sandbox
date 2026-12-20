@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'kattenvoer/kattenvoer/**'
+      - 'kattenvoer/dashboard/index.html'
       - '.github/workflows/kattenvoer.yml'
   workflow_dispatch:
 
@@ -30,6 +31,9 @@ jobs:
           arduino-cli core update-index --additional-urls "$URL"
           arduino-cli core install esp32:esp32 --additional-urls "$URL"
           arduino-cli lib install "HX711 Arduino Library" "WiFiManager"
+
+      - name: Dashboard in de firmware zetten
+        run: python3 kattenvoer/tools/maak_pagina.py
 
       - name: Versienummer
         run: |

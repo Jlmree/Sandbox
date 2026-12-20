@@ -66,6 +66,9 @@ struct Config {
   long   dayRefAt   = 0;      // epoch van die dagcheck
   bool   lowActive  = false;
   long   lowSentAt  = 0;      // epoch van laatste "bijna op"-melding
+  float  price      = 0;      // prijs per kg (euro), 0 = niet ingesteld
+  long   firstDay   = 0;      // epoch van de eerste meting (voor "sinds")
+  float  totalEaten = 0;      // totaal gegeten sinds firstDay (g)
   String topic;               // ntfy-onderwerp
 } cfg;
 
@@ -83,6 +86,9 @@ void saveCfg() {
   prefs.putBool("low", cfg.lowActive);
   prefs.putLong("lowAt", cfg.lowSentAt);
   prefs.putString("topic", cfg.topic);
+  prefs.putFloat("price", cfg.price);
+  prefs.putLong("first", cfg.firstDay);
+  prefs.putFloat("eaten", cfg.totalEaten);
 }
 
 String randomTopic() {
@@ -116,6 +122,9 @@ void loadCfg() {
   cfg.lowActive  = prefs.getBool("low", false);
   cfg.lowSentAt  = prefs.getLong("lowAt", 0);
   cfg.topic      = prefs.getString("topic", "");
+  cfg.price      = prefs.getFloat("price", 0);
+  cfg.firstDay   = prefs.getLong("first", 0);
+  cfg.totalEaten = prefs.getFloat("eaten", 0);
   if (cfg.factor == 0) { cfg.factor = 1; cfg.calibrated = false; }
   if (cfg.topic.length() < 6) { cfg.topic = randomTopic(); prefs.putString("topic", cfg.topic); }
 }
@@ -125,8 +134,37 @@ const int HN = 336;   // 14 dagen per uur
 const int DN = 90;    // 90 dagen per dag
 HourRec hours[HN]; uint16_t hHead = 0, hCount = 0;
 DayRec  days[DN];  uint16_t dHead = 0, dCount = 0;
+const int EN = 40;    // laatste 40 gebeurtenissen
+const int VN = 60;    // laatste 60 kattenbezoekjes
+EventRec events[EN]; uint16_t eHead = 0, eCount = 0;
+VisitRec visits[VN]; uint16_t vHead = 0, vCount = 0;
+uint8_t  visitsToday = 0;
+
+template <typename T> void loadRec(const char* key, T* arr, size_t n, uint16_t& head, uint16_t& count) {
+  if (prefs.getBytesLength(key) != sizeof(T) * n) return;
+  prefs.getBytes(key, arr, sizeof(T) * n);
+  String k = String(key);
+  head = prefs.getUShort((k + "H").c_str(), 0) % n;
+  count = std::min<uint16_t>(prefs.getUShort((k + "N").c_str(), 0), n);
+}
+
+template <typename T> void pushRec(const char* key, T* arr, size_t n, uint16_t& head, uint16_t& count, const T& rec) {
+  arr[head] = rec; head = (head + 1) % n; if (count < n) count++;
+  prefs.putBytes(key, arr, sizeof(T) * n);
+  String k = String(key);
+  prefs.putUShort((k + "H").c_str(), head); prefs.putUShort((k + "N").c_str(), count);
+}
+
+uint32_t nowEpoch() { return time(nullptr) > 1700000000 ? (uint32_t)time(nullptr) : 0; }
+
+void logEvent(uint8_t type, float val) {
+  EventRec r = { nowEpoch(), type, (int16_t)constrain(val, -32000.0f, 32000.0f) };
+  pushRec("ev", events, EN, eHead, eCount, r);
+}
 
 void loadHist() {
+  loadRec("ev", events, EN, eHead, eCount);
+  loadRec("vis", visits, VN, vHead, vCount);
   if (prefs.getBytesLength("hours") == sizeof(hours)) {
     prefs.getBytes("hours", hours, sizeof(hours));
     hHead = prefs.getUShort("hHead", 0) % HN;
@@ -153,7 +191,8 @@ void addHour(float food) {
 
 void addDay(float food, float used) {
   if (!timeValid()) return;
-  days[dHead] = { (uint32_t)time(nullptr), clampG(food), (int16_t)constrain(used, -1.0f, 30000.0f) };
+  days[dHead] = { (uint32_t)time(nullptr), clampG(food), (int16_t)constrain(used, -1.0f, 30000.0f), visitsToday };
+  visitsToday = 0;
   dHead = (dHead + 1) % DN; if (dCount < DN) dCount++;
   prefs.putBytes("days", days, sizeof(days));
   prefs.putUShort("dHead", dHead); prefs.putUShort("dCount", dCount);
@@ -276,7 +315,7 @@ void pushRing(float g) {
   totalG = t[ringN / 2];
 }
 
-void sensorWarning(const String& body) {
+void sensorWarning(uint8_t type, float val, const String& body) {
   struct tm t;
   if (timeValid() && getLocalTime(&t, 10)) {
     if (t.tm_yday == lastSensorWarnYday) return;   // hoogstens 1x per dag
@@ -285,6 +324,7 @@ void sensorWarning(const String& body) {
     if (lastSensorWarnMs >= 0 && millis() - (uint32_t)lastSensorWarnMs < 86400000UL) return;
     lastSensorWarnMs = millis();
   }
+  logEvent(type, val);
   notify("Weegschaal controleren", body, "warning", 4);
 }
 
@@ -300,6 +340,7 @@ void handleLift(long raw, float g) {
     cfg.zero = newZero; rezeroDone = true;
     prefs.putLong("zero", cfg.zero);
     lastEvent = "Nulpunt bijgesteld (" + String((int)drift) + " g drift)";
+    logEvent(EV_REZERO, drift);
     Serial.println(lastEvent);
   }
 }
@@ -316,6 +357,7 @@ void refillDetected(float before, float after, bool inPlace = false) {
   saveCfg();
   String body = "Er kwam " + kg(after - before) + " bij. Nu " + kg(after) + " in de ton.";
   if (after - before > 16000) body += " Niet bijgevuld? Dan ligt er misschien iets op de ton.";
+  logEvent(EV_REFILL, (after - before) / 100);
   notify("Kattenvoer bijgevuld", body, "cat", 2);
 }
 
@@ -337,6 +379,7 @@ void checkLow() {
                 now - cfg.lowSentAt > (long)LOW_REMIND_DAYS * 86400;
   if (first || remind) {
     cfg.lowActive = true; cfg.lowSentAt = timeValid() ? now : 0; saveCfg();
+    logEvent(first ? EV_LOW : EV_REMIND, food / 100);
     notify(first ? "Kattenvoer bijna op" : "Kattenvoer nog steeds bijna op",
            "Nog " + kg(food) + " in de ton" + daysText() + ". Tijd om nieuw voer te halen.",
            "cat,shopping_cart", 4);
@@ -364,6 +407,7 @@ void closeBucket() {
       cfg.lowActive = guess.lowActive; cfg.lowSentAt = guess.lowSentAt;
       levelRef = now; dayMin = now;
       saveCfg();
+      logEvent(EV_CORRECTION, now / 100);
       notify("Correctie: toch niet bijgevuld", "Het extra gewicht is weer weg; er zat of lag iets op de ton. Nu " +
              kg(now) + " in de ton.", "cat", 2);
     }
@@ -382,18 +426,20 @@ void dailyCheck() {
     float delta = cfg.dayRef - day;
     float rate = delta / days;   // verbruik per dag, ook als er een check is overgeslagen
     if (delta < -RISE_WARN_G) {
-      sensorWarning("De weegschaal geeft " + kg(-delta) + " meer aan dan gisteren, zonder dat er voer bij kwam. "
+      sensorWarning(EV_WARN_RISE, -delta / 100, "De weegschaal geeft " + kg(-delta) + " meer aan dan gisteren, zonder dat er voer bij kwam. "
                     "Ligt er iets op de ton? Zo niet, til de ton een halve minuut op: dan ijkt hij zichzelf opnieuw.");
     } else if (cfg.avgDays >= 3 && rate > std::max(3 * cfg.avgDaily, 700.0f)) {
-      sensorWarning("Er is " + kg(delta) + " voer verdwenen, veel meer dan normaal (" + String((int)cfg.avgDaily) +
+      sensorWarning(EV_WARN_DROP, delta / 100, "Er is " + kg(delta) + " voer verdwenen, veel meer dan normaal (" + String((int)cfg.avgDaily) +
                     " g per dag). Gemorst of iets van de ton gehaald? Zo niet, til de ton een halve minuut op: dan ijkt hij zichzelf opnieuw.");
     } else if (delta >= 0) {
       cfg.avgDaily = cfg.avgDays == 0 ? rate : 0.7f * cfg.avgDaily + 0.3f * rate;
       cfg.avgDays++;
+      cfg.totalEaten += delta;
       used = rate;
     }
   }
   cfg.dayRef = day; cfg.dayRefAt = now; dayMin = 1e9;
+  if (cfg.firstDay == 0) cfg.firstDay = now;
   saveCfg();
   addDay(day, used);
 }
@@ -413,11 +459,40 @@ void timedTasks() {
   }
 }
 
+// Kattenbezoek: plots minstens 2 kg zwaarder, en binnen 4 uur weer terug.
+struct { bool on; int up, down, n; float base, sum; uint32_t start; } visit = {};
+
+void recordVisit(uint32_t dur, float kgExtra) {
+  VisitRec r = { nowEpoch(), (uint16_t)std::min<uint32_t>(dur, 65000), (uint8_t)constrain(kgExtra / 100, 0.0f, 250.0f) };
+  pushRec("vis", visits, VN, vHead, vCount, r);
+  if (visitsToday < 255) visitsToday++;
+}
+
+void trackVisit(float g) {
+  if (!cfg.binSet) return;
+  float inst = g - cfg.bin;
+  if (!visit.on) {
+    float base = bCount ? lastBucket() : foodG();
+    if (inst - base > 2000) {
+      if (++visit.up >= 2) { visit = {}; visit.on = true; visit.base = base; visit.start = millis(); }
+    } else visit.up = 0;
+    return;
+  }
+  float ex = inst - visit.base;
+  if (millis() - visit.start > 4UL * 3600000UL) { visit = {}; return; }   // geen kat: bijgevuld of iets erop gelegd
+  if (ex > 1000) { visit.sum += ex; visit.n++; visit.down = 0; }
+  else if (++visit.down >= 2) {
+    uint32_t dur = (millis() - visit.start) / 1000;
+    if (visit.n >= 2) recordVisit(dur, visit.sum / visit.n);
+    visit = {};
+  }
+}
+
 void takeSample() {
   long raw;
   if (!readRawMedian(raw)) {
     sensorOk = false;
-    if (++sensorFails == 12) sensorWarning("De weegsensor (HX711) reageert al een minuut niet. Controleer de draadjes tussen de weegcellen, de HX711 en de ESP32.");
+    if (++sensorFails == 12) sensorWarning(EV_WARN_SENSOR, 0, "De weegsensor (HX711) reageert al een minuut niet. Controleer de draadjes tussen de weegcellen, de HX711 en de ESP32.");
     return;
   }
   sensorOk = true; sensorFails = 0;
@@ -430,12 +505,13 @@ void takeSample() {
       pushRing(g);
       if (g < liftLimit()) {
         if (++belowCount >= 3) {
-          state = LIFTED; liftN = 0; rezeroDone = false; aboveCount = 0;
+          state = LIFTED; liftN = 0; rezeroDone = false; aboveCount = 0; visit = {};
           foodBeforeLift = lastBucket();
           lastEvent = "Ton van de weegschaal getild";
         }
       } else {
         belowCount = 0;
+        trackVisit(g);
         curBucketMin = std::min(curBucketMin, foodG());
         hourMin = std::min(hourMin, foodG());
         peakFood = std::max(peakFood, foodG());
@@ -462,102 +538,7 @@ void takeSample() {
 }
 
 // ---------- Webpagina ----------
-const char PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="nl"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kattenvoer</title><style>
-:root{--a:#d98b3a;--bg:#faf7f2;--c:#fff;--t:#222;--m:#777;--l:#eee}
-@media(prefers-color-scheme:dark){:root{--bg:#1c1a17;--c:#2a2723;--t:#eee;--m:#aaa;--l:#3a3631}}
-body{font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px;background:var(--bg);color:var(--t)}
-h1{font-size:1.4em;margin:.2em 0}h2{font-size:1.05em;margin:0 0 8px}.big{font-size:3em;font-weight:700;margin:.1em 0}
-.card{background:var(--c);border-radius:12px;padding:14px 16px;margin:12px 0;box-shadow:0 1px 3px #0002}
-.bar{height:14px;background:var(--l);border-radius:7px;overflow:hidden}.bar div{height:100%;background:var(--a)}
-.low .bar div{background:#c0392b}.muted{color:var(--m)}a{color:var(--a)}
-button{font-size:1em;padding:9px 14px;border:0;border-radius:8px;background:var(--a);color:#fff;margin:4px 0;cursor:pointer}
-button.sec{background:#888}input{font-size:1em;padding:8px;width:110px;border:1px solid #999;border-radius:8px;background:var(--c);color:var(--t)}
-input.w{width:100%;box-sizing:border-box}td{padding:2px 8px 2px 0}ol{padding-left:20px}li{margin:8px 0}
-svg{width:100%;height:auto;display:block}svg text{fill:var(--m);font-size:10px}
-.tabs button{background:var(--l);color:var(--t);padding:6px 10px;font-size:.9em}.tabs button.on{background:var(--a);color:#fff}
-details summary{cursor:pointer;font-weight:600}
-</style></head><body>
-<h1>🐱 Kattenvoer</h1>
-<div class="card" id="main"><div class="big" id="food">…</div><div class="bar"><div id="fill" style="width:0"></div></div>
-<p id="sub" class="muted"></p></div>
-
-<div class="card"><h2>Verloop</h2>
-<div class="tabs"><button id="t1" class="on" onclick="tab(1)">14 dagen</button> <button id="t2" onclick="tab(2)">Verbruik per dag</button></div>
-<div id="chart" class="muted" style="margin-top:8px">Nog geen gegevens. Na een uur verschijnt hier de eerste meting.</div></div>
-
-<div class="card"><table id="info"></table></div>
-
-<div class="card"><h2>Meldingen op je telefoon</h2>
-Installeer de app <b>ntfy</b> en abonneer je op dit onderwerp:<br>
-<input id="topic" class="w"><br>
-<a id="sublink" href="#">Abonneren in de ntfy-app</a><br>
-<button onclick="act('topic','&t='+encodeURIComponent(v('topic')))">Onderwerp opslaan</button>
-<button class="sec" onclick="act('test')">Testmelding sturen</button></div>
-
-<div class="card"><details id="setup"><summary>Weegschaal instellen</summary>
-<ol>
-<li>Plateau leeg (geen ton erop):<br><button onclick="act('tare')">Nulpunt zetten</button></li>
-<li>Zet iets met bekend gewicht erop (bijv. een fles met 5 liter water ≈ 5000 g):<br>
-<input id="cal" type="number" value="5000"> g <button onclick="act('cal','&g='+v('cal'))">Kalibreren</button></li>
-<li>Zet de <b>lege</b> ton erop:<br><button onclick="act('bin')">Dit is de lege ton</button></li>
-<li>Vul de ton. Klaar!</li></ol>
-Melding onder <input id="thr" type="number"> g <button onclick="act('thr','&g='+v('thr'))">Opslaan</button><br>
-<button class="sec" onclick="if(confirm('Gemiddeld verbruik wissen?'))act('resetavg')">Verbruik wissen</button>
-<button class="sec" onclick="if(confirm('Wifi-instellingen wissen? De weegschaal start daarna het netwerk Kattenvoer-instellen.'))act('wifireset')">Wifi opnieuw instellen</button>
-</details></div>
-
-<div class="card"><h2>Software</h2>
-<span class="muted">Versie <span id="ver"></span></span> <span id="upd"></span>
-<details style="margin-top:8px"><summary class="muted">Handmatig bijwerken</summary>
-<input type="file" id="fw" accept=".bin"> <button class="sec" onclick="upload()">Uploaden</button></details></div>
-
-<script>
-const FW='https://jlmree.github.io/Sandbox/kattenvoer/firmware/';
-const $=id=>document.getElementById(id),v=id=>$(id).value;let first=true,cur=null,hist=null,view=1;
-async function act(a,x=''){const r=await fetch('/act?do='+a+x,{method:'POST'});alert(await r.text());load()}
-async function load(){try{const d=await (await fetch('/api')).json();cur=d;
-const f=$('food');
-if(!d.sensorOk)f.textContent='Sensor?';else if(!d.calibrated)f.textContent='Niet gekalibreerd';
-else f.textContent=(d.food/1000).toFixed(1)+' kg';
-const cap=Math.max(d.peak,d.food,1);$('fill').style.width=Math.min(100,100*d.food/cap)+'%';
-$('main').className='card'+(d.food<d.thr?' low':'');
-$('sub').textContent=(d.days>=0?'Nog ongeveer '+Math.round(d.days)+' dagen. ':'')+'Laatste: '+d.event;
-if(first){$('thr').value=d.thr;$('topic').value=d.topic;$('ver').textContent=d.version;
- $('sublink').href='ntfy://ntfy.sh/'+d.topic;if(!d.calibrated||!d.binSet)$('setup').open=true;first=false;checkUpdate()}
-const rows=[['Totaal op plateau',(d.total/1000).toFixed(2)+' kg'],['Lege ton',d.binSet?(d.bin/1000).toFixed(2)+' kg':'nog niet ingesteld'],
-['Status',{0:'Ton staat erop',1:'Ton eraf',2:'Ton net teruggezet'}[d.state]],
-['Verbruik',d.avgDays>=3?d.avg.toFixed(0)+' g/dag':'nog aan het leren ('+d.avgDays+'/3 dagen)'],
-['Bijna-op-melding',d.low?'verstuurd':'nee'],['Wifi',d.rssi+' dBm'],['Meldingen in wachtrij',d.queue]];
-$('info').innerHTML=rows.map(r=>'<tr><td class="muted">'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
-}catch(e){}}
-async function loadHist(){try{hist=await (await fetch('/history')).json();draw()}catch(e){}}
-function tab(n){view=n;$('t1').className=n==1?'on':'';$('t2').className=n==2?'on':'';draw()}
-function draw(){if(!hist)return;const W=520,H=200,L=34,B=20,el=$('chart');
-const pts=view==1?hist.h.map(r=>[r[0],r[1]]):hist.d.filter(r=>r[2]>=0).slice(-30).map(r=>[r[0],r[2]]);
-if(pts.length<2){el.textContent=view==1?'Nog te weinig metingen.':'Na een paar dagen verschijnt hier het verbruik.';return}
-const t0=pts[0][0],t1=pts[pts.length-1][0];const ymax=Math.max(...pts.map(p=>p[1]),view==1&&cur?cur.thr:0)*1.1||1;
-const x=t=>L+(W-L-6)*(t-t0)/Math.max(1,t1-t0),y=g=>H-B-(H-B-8)*g/ymax,unit=view==1?1000:1;
-let s='<svg viewBox="0 0 '+W+' '+H+'">';
-for(let i=0;i<=4;i++){const g=ymax*i/4;s+='<line x1="'+L+'" x2="'+W+'" y1="'+y(g)+'" y2="'+y(g)+'" stroke="currentColor" opacity=".12"/>';
- s+='<text x="'+(L-4)+'" y="'+(y(g)+3)+'" text-anchor="end">'+(g/unit).toFixed(view==1?1:0)+'</text>'}
-const days=Math.round((t1-t0)/86400),step=Math.max(1,Math.ceil(days/7));
-for(let t=t0;t<=t1;t+=86400*step){const dt=new Date(t*1000);s+='<text x="'+x(t)+'" y="'+(H-5)+'" text-anchor="middle">'+dt.getDate()+'/'+(dt.getMonth()+1)+'</text>'}
-if(view==1){if(cur)s+='<line x1="'+L+'" x2="'+W+'" y1="'+y(cur.thr)+'" y2="'+y(cur.thr)+'" stroke="#c0392b" stroke-dasharray="4 4"/>';
- s+='<polyline fill="none" stroke="#d98b3a" stroke-width="2" points="'+pts.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')+'"/>'}
-else{const bw=Math.max(3,(W-L)/pts.length*.7);pts.forEach(p=>{s+='<rect x="'+(x(p[0])-bw/2)+'" y="'+y(p[1])+'" width="'+bw+'" height="'+(H-B-y(p[1]))+'" fill="#d98b3a" rx="2"/>'})}
-el.innerHTML=s+'</svg><div class="muted" style="font-size:.85em">'+(view==1?'Voer in de ton (kg); rode lijn = meldingsgrens':'Verbruik per dag (gram)')+'</div>'}
-async function checkUpdate(){try{const r=await (await fetch(FW+'version.json',{cache:'no-store'})).json();
-if(r.version&&r.version!==cur.version)$('upd').innerHTML='· <button onclick="ota()">Bijwerken naar '+r.version+'</button>';
-else $('upd').innerHTML='· <span class="muted">up-to-date</span>'}catch(e){$('upd').innerHTML=''}}
-async function send(blob){$('upd').textContent='· Bezig met bijwerken… niet uitzetten';const fd=new FormData();fd.append('firmware',blob,'kattenvoer.bin');
-const r=await fetch('/update',{method:'POST',body:fd});$('upd').textContent='· '+await r.text();if(r.ok)setTimeout(()=>location.reload(),15000)}
-async function ota(){if(!confirm('Nieuwe versie installeren? De weegschaal herstart daarna.'))return;
-try{$('upd').textContent='· Downloaden…';const b=await (await fetch(FW+'kattenvoer-update.bin',{cache:'no-store'})).blob();await send(b)}catch(e){$('upd').textContent='· Mislukt: '+e}}
-function upload(){const f=$('fw').files[0];if(f)send(f)}
-load();loadHist();setInterval(load,5000);setInterval(loadHist,600000);
-</script></body></html>)HTML";
+#include "page.h"   // gemaakt uit ../dashboard/index.html door tools/maak_pagina.py
 
 void handleApi() {
   String j = "{";
@@ -578,6 +559,12 @@ void handleApi() {
   j += ",\"queue\":" + String(queueN);
   j += ",\"topic\":\"" + jsonEscape(cfg.topic) + "\"";
   j += ",\"version\":\"" FW_VERSION "\"";
+  j += ",\"now\":" + String(nowEpoch());
+  j += ",\"uptime\":" + String(millis() / 1000);
+  j += ",\"firstDay\":" + String(cfg.firstDay);
+  j += ",\"eaten\":" + String(cfg.totalEaten, 0);
+  j += ",\"price\":" + String(cfg.price, 2);
+  j += ",\"visitsToday\":" + String(visitsToday);
   j += ",\"event\":\"" + jsonEscape(lastEvent) + "\"}";
   server.send(200, "application/json", j);
 }
@@ -594,7 +581,25 @@ void handleHistory() {
   for (int i = 0; i < dCount; i++) {
     const DayRec& r = days[(dHead - dCount + i + DN) % DN];
     if (i) j += ',';
-    j += '['; j += String(r.t); j += ','; j += String(r.g); j += ','; j += String(r.used); j += ']';
+    j += '['; j += String(r.t); j += ','; j += String(r.g); j += ','; j += String(r.used); j += ','; j += String(r.visits); j += ']';
+  }
+  j += "]}";
+  server.send(200, "application/json", j);
+}
+
+void handleEvents() {
+  String j; j.reserve(3000);
+  j = "{\"e\":[";
+  for (int i = 0; i < eCount; i++) {
+    const EventRec& r = events[(eHead - eCount + i + EN) % EN];
+    if (i) j += ',';
+    j += '['; j += String(r.t); j += ','; j += String(r.type); j += ','; j += String(r.val); j += ']';
+  }
+  j += "],\"v\":[";
+  for (int i = 0; i < vCount; i++) {
+    const VisitRec& r = visits[(vHead - vCount + i + VN) % VN];
+    if (i) j += ',';
+    j += '['; j += String(r.t); j += ','; j += String(r.dur); j += ','; j += String(r.kg10); j += ']';
   }
   j += "]}";
   server.send(200, "application/json", j);
@@ -631,6 +636,10 @@ void handleAct() {
   } else if (a == "test") {
     Msg m{"Testmelding", "De kattenvoer-weegschaal werkt. Nu: " + kg(foodG()) + ".", "cat", 3};
     server.send(200, "text/plain", ntfySend(m) ? "Verstuurd, kijk op je telefoon." : "Versturen mislukt. Is er internet?");
+  } else if (a == "price") {
+    if (g < 0 || g > 100) { server.send(400, "text/plain", "Ongeldige prijs."); return; }
+    cfg.price = g; saveCfg();
+    server.send(200, "text/plain", g > 0 ? "Prijs opgeslagen." : "Prijs gewist.");
   } else if (a == "resetavg") {
     cfg.avgDaily = 0; cfg.avgDays = 0; cfg.dayRef = -1; saveCfg();
     server.send(200, "text/plain", "Verbruik gewist.");
@@ -711,6 +720,7 @@ void setup() {
   server.on("/", []() { server.send_P(200, "text/html; charset=utf-8", PAGE); });
   server.on("/api", handleApi);
   server.on("/history", handleHistory);
+  server.on("/events", handleEvents);
   server.on("/act", HTTP_POST, handleAct);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
   server.begin();
@@ -744,6 +754,7 @@ void loop() {
   }
   if (!bootMsgSent && now > 60000 && cfg.calibrated && cfg.binSet && sensorOk) {
     bootMsgSent = true;
+    logEvent(EV_BOOT, foodG() / 100);
     notify("Weegschaal gestart", "Er zit " + kg(foodG()) + " in de ton.", "cat", 1);
   }
 }

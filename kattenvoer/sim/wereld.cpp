@@ -85,7 +85,7 @@ void* so = nullptr;
 void (*fwSetup)(); void (*fwLoop)();
 const char* (*fwAct)(const char*, const char*, const char*);
 float (*fwFood)(); float (*fwTotal)(); int (*fwState)(); float (*fwAvg)(); int (*fwAvgDays)();
-float (*fwDaysLeft)(); int (*fwQueue)();
+float (*fwDaysLeft)(); int (*fwQueue)(); const char* (*fwGet)(const char*);
 std::string soPath;
 
 void loadFirmware() {
@@ -102,6 +102,7 @@ void loadFirmware() {
   fwAvgDays = (int (*)())dlsym(so, "sim_avgdays");
   fwDaysLeft = (float (*)())dlsym(so, "sim_daysleft");
   fwQueue = (int (*)())dlsym(so, "sim_queue");
+  fwGet = (const char* (*)(const char*))dlsym(so, "sim_get");
 }
 void boot() { bootMs = 0; timeSynced = wifiUp; loadFirmware(); fwSetup(); }
 
@@ -233,6 +234,7 @@ int main(int argc, char** argv) {
   ev(std::string("Lege ton: ") + fwAct("bin", nullptr, nullptr));
   for (int i = 0; i < 8; i++) { food += 1000; runFor(10); }
   ev("Ton gevuld met restje van 8 kg (ton bleef staan)");
+  fwAct("price", "g", "2.49");   // prijs per kg, voor de demo
 
   // Vaste gebeurtenissen (dag, uur)
   auto at = [](double day, double hour) { return (day + hour / 24) * 86400; };
@@ -301,6 +303,13 @@ int main(int argc, char** argv) {
   printf("Tijd zonder voer: %.1f uur\n", emptyTotal / 3600);
   printf("NVS-schrijfacties: %ld (%.0f per dag)\n", g_nvsWrites, g_nvsWrites / (double)DAYS);
   printf("Eindstand: echt %.2f kg, gemeten %.2f kg\n", food / 1000, fwFood() / 1000);
+  {
+    FILE* dj = fopen("../dashboard/demo.json", "w");
+    fprintf(dj, "{\"api\":%s,", fwGet("api"));
+    fprintf(dj, "\"history\":%s,", fwGet("history"));
+    fprintf(dj, "\"events\":%s}\n", fwGet("events"));
+    fclose(dj);
+  }
   FILE* f = fopen("uurlog.csv", "w");
   fprintf(f, "tijd,dag,echt_g,gemeten_g,temp_c,toestand\n");
   for (auto& hh : hourly) fprintf(f, "%s,%.3f,%.0f,%.0f,%.1f,%d\n", stamp(hh.t).c_str(), hh.t / 86400, hh.trueFood, hh.measured, hh.temp, hh.state);

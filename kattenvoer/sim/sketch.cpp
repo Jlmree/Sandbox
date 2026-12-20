@@ -18,4 +18,9 @@ float sim_avg() { return cfg.avgDaily; }
 int   sim_avgdays() { return cfg.avgDays; }
 float sim_daysleft() { return daysLeft(); }
 int   sim_queue() { return queueN; }
+const char* sim_get(const char* what) {
+  std::string w = what;
+  if (w == "api") handleApi(); else if (w == "history") handleHistory(); else handleEvents();
+  static std::string r; r = server.lastBody.s; return r.c_str();
+}
 }

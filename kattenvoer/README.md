@@ -12,7 +12,7 @@ Een weegschaal onder de voerton die een pushbericht op je telefoon stuurt als he
   - Telkens als de ton van het plateau wordt getild, zet hij het nulpunt automatisch opnieuw.
   - Elke nacht controleert hij of het verbruik logisch is. Wordt de ton zwaarder zonder bijvullen, of verdwijnt er ineens veel meer dan normaal, dan krijg je de melding *Weegschaal controleren* in plaats van een vals alarm.
   - Reageert de sensor niet meer, dan krijg je ook een melding.
-- **Webpagina** op `http://kattenvoer.local` (zelfde wifi): stand, grafiek, instellingen en updates.
+- **Dashboard** op `http://kattenvoer.local` (zelfde wifi): stand, wanneer de ton leeg is, verbruik per dag en maand (ook in euro's), wanneer er gevoerd wordt, kattenbezoek per kat, logboek, instellingen en updates. Voorbeeld met gesimuleerde gegevens: https://jlmree.github.io/Sandbox/kattenvoer/dashboard/
 
 ## Boodschappenlijst
 

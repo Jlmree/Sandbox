@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kattenvoer</title>
+<style>
+:root{color-scheme:light;
+  --bg:#f6f3ee;--card:#fff;--t1:#1f1b16;--t2:#6b645b;--line:#e7e1d8;--grid:#0000000f;
+  --accent:#c9761f;--accent-soft:#c9761f22;--s1:#257de0;--s2:#f47230;--s3:#00b894;
+  --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;
+  --bg:#141210;--card:#1f1c19;--t1:#efebe6;--t2:#a39b90;--line:#2f2a25;--grid:#ffffff12;
+  --accent:#e08b35;--accent-soft:#e08b3526;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t1)}
+main{max-width:1080px;margin:0 auto;padding:16px 14px 40px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 2px 14px}
+h1{font-size:1.35em;margin:0;flex:1}
+h2{font-size:1em;margin:0}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:.85em;font-weight:600;background:var(--card);border:1px solid var(--line)}
+.pill i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.demo{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:.9em}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;grid-column:span 12;min-width:0}
+@media(min-width:760px){.half{grid-column:span 6}.third{grid-column:span 4}}
+.hero{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.hero .big{font-size:3.2em;font-weight:750;letter-spacing:-.02em;line-height:1}
+.hero .big small{font-size:.38em;font-weight:600;color:var(--t2);margin-left:4px}
+.hero .info{flex:1;min-width:220px}
+.gauge{position:relative;height:14px;background:var(--line);border-radius:7px;margin:10px 0 6px;overflow:visible}
+.gauge .fill{height:100%;border-radius:7px;background:var(--accent);transition:width .6s}
+.gauge .tick{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--crit);border-radius:1px}
+.muted{color:var(--t2)}.small{font-size:.85em}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;grid-column:span 12}
+@media(min-width:760px){.tiles{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.tiles{grid-template-columns:repeat(6,1fr)}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.tile .k{font-size:.8em;color:var(--t2)}
+.tile .v{font-size:1.45em;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .s{font-size:.8em;color:var(--t2);margin-top:2px}
+.up{color:var(--crit)}.down{color:var(--good)}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.head h2{flex:1}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{border:0;background:none;color:var(--t2);padding:4px 10px;border-radius:7px;font:inherit;font-size:.82em;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--t1);box-shadow:0 1px 2px #0002}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--t2);font-size:11px}
+.tip{position:absolute;pointer-events:none;background:var(--t1);color:var(--card);font-size:12px;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);margin-top:-10px;opacity:0;transition:opacity .1s;z-index:2}
+.tip b{font-weight:700}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.82em;color:var(--t2);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend i.ln{height:3px;border-radius:2px}
+.empty{color:var(--t2);font-size:.9em;padding:24px 0;text-align:center}
+.cats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.cat{flex:1;min-width:130px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.cat .n{display:flex;align-items:center;gap:7px;font-weight:600}
+.cat .n i{width:10px;height:10px;border-radius:50%}
+.cat button{border:0;background:none;color:var(--t2);cursor:pointer;font-size:.9em;padding:0 2px}
+ul.log{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto}
+ul.log li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+ul.log li:last-child{border:0}
+ul.log .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;flex:none;background:var(--bg)}
+ul.log .when{margin-left:auto;color:var(--t2);font-size:.82em;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.88em}
+td,th{padding:4px 8px 4px 0;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--t2);font-weight:600}
+td.r,th.r{text-align:right}
+details summary{cursor:pointer;color:var(--t2);font-size:.88em;margin-top:8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:.92em}
+dt{color:var(--t2)}dd{margin:0}
+button.b{font:inherit;font-size:.92em;padding:8px 13px;border:0;border-radius:9px;background:var(--accent);color:#fff;cursor:pointer;margin:3px 0}
+button.b.sec{background:var(--bg);color:var(--t1);border:1px solid var(--line)}
+input{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--t1);width:110px}
+input.w{width:100%}
+ol{padding-left:20px;margin:8px 0}ol li{margin:8px 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>🐱 Kattenvoer</h1>
+  <span class="pill" id="status"><i></i><span>Laden…</span></span>
+</header>
+<div class="demo" id="demo" hidden>
+  <b>Voorbeeld met gesimuleerde gegevens.</b> Dit is een half jaar uit de simulatie (2 katten, bijvullen, storingen).
+  Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen gegevens.
+</div>
+
+<div class="grid">
+  <section class="card">
+    <div class="hero">
+      <div>
+        <div class="muted small">In de ton</div>
+        <div class="big" id="food">–<small>kg</small></div>
+      </div>
+      <div class="info">
+        <div class="gauge" aria-hidden="true"><div class="fill" id="gfill" style="width:0"></div><div class="tick" id="gtick"></div></div>
+        <div id="left" style="font-weight:600"></div>
+        <div class="muted small" id="buy"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="card">
+    <div class="head"><h2>Voer in de ton</h2>
+      <div class="seg" id="segLevel"><button data-v="14" class="on">14 dagen</button><button data-v="90">90 dagen</button></div></div>
+    <div class="chart" id="cLevel"></div>
+  </section>
+
+  <section class="card half">
+    <div class="head"><h2>Verbruik per dag</h2>
+      <div class="seg" id="segUse"><button data-v="30" class="on">30 dagen</button><button data-v="90">90 dagen</button></div></div>
+    <div class="chart" id="cUse"></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Per dag</span><span><i class="ln" style="background:var(--s1)"></i>Gemiddelde van 7 dagen</span></div>
+    <details><summary>Als tabel</summary><div id="tUse"></div></details>
+  </section>
+
+  <section class="card half">
+    <div class="head"><h2>Wanneer wordt er gevoerd?</h2></div>
+    <div class="chart" id="cHour"></div>
+    <div class="muted small" style="margin-top:6px">Gemiddeld aantal gram per uur van de dag, over de afgelopen 14 dagen.</div>
+  </section>
+
+  <section class="card">
+    <div class="head"><h2>Kattenbezoek op de ton</h2></div>
+    <div class="cats" id="cats"></div>
+    <div class="chart" id="cVisits"></div>
+    <div class="legend" id="lVisits"></div>
+  </section>
+
+  <section class="card half">
+    <div class="head"><h2>Logboek</h2></div>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <section class="card half">
+    <div class="head"><h2>Weegschaal</h2></div>
+    <dl id="dev"></dl>
+    <div style="margin-top:10px"><span class="muted small">Versie <span id="ver"></span></span> <span id="upd"></span></div>
+    <details><summary>Handmatig bijwerken</summary><input type="file" id="fw" accept=".bin" class="w"> <button class="b sec" onclick="upload()">Uploaden</button></details>
+  </section>
+
+  <section class="card half">
+    <div class="head"><h2>Meldingen op je telefoon</h2></div>
+    <div class="small">Installeer de app <b>ntfy</b> en abonneer je op dit onderwerp:</div>
+    <input id="topic" class="w" style="margin:6px 0">
+    <a id="sublink" href="#" class="small">Abonneren in de ntfy-app</a><br>
+    <button class="b" onclick="act('topic','&t='+encodeURIComponent(v('topic')))">Onderwerp opslaan</button>
+    <button class="b sec" onclick="act('test')">Testmelding sturen</button>
+  </section>
+
+  <section class="card half">
+    <details id="setup"><summary style="font-size:1em;color:var(--t1);font-weight:600;margin:0">Weegschaal instellen</summary>
+    <ol>
+      <li>Plateau leeg (geen ton erop):<br><button class="b" onclick="act('tare')">Nulpunt zetten</button></li>
+      <li>Zet iets met een bekend gewicht erop (bijv. een fles met 5 liter water ≈ 5000 g):<br>
+        <input id="cal" type="number" value="5000"> g <button class="b" onclick="act('cal','&g='+v('cal'))">Kalibreren</button></li>
+      <li>Zet de <b>lege</b> ton erop:<br><button class="b" onclick="act('bin')">Dit is de lege ton</button></li>
+      <li>Vul de ton. Klaar!</li>
+    </ol>
+    <div>Melding onder <input id="thr" type="number"> g <button class="b" onclick="act('thr','&g='+v('thr'))">Opslaan</button></div>
+    <div>Prijs per kg € <input id="price" type="number" step="0.01" min="0"> <button class="b" onclick="act('price','&g='+v('price'))">Opslaan</button></div>
+    <button class="b sec" onclick="if(confirm('Gemiddeld verbruik wissen?'))act('resetavg')">Verbruik wissen</button>
+    <button class="b sec" onclick="if(confirm('Wifi-instellingen wissen? De weegschaal start daarna het netwerk Kattenvoer-instellen.'))act('wifireset')">Wifi opnieuw instellen</button>
+    </details>
+  </section>
+</div>
+</main>
+
+<script>
+const FW='https://jlmree.github.io/Sandbox/kattenvoer/firmware/';
+const DEMO=location.protocol!=='http:'||/[?&]demo/.test(location.search);
+const $=id=>document.getElementById(id),v=id=>$(id).value;
+let A=null,H={h:[],d:[]},E={e:[],v:[]},first=true,lvlRange=14,useRange=30;
+
+// ---------- opmaak ----------
+const nf1=new Intl.NumberFormat('nl-NL',{minimumFractionDigits:1,maximumFractionDigits:1});
+const nf0=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:0});
+const eur=new Intl.NumberFormat('nl-NL',{style:'currency',currency:'EUR'});
+const kg=g=>nf1.format(g/1000)+' kg';
+const d0=t=>new Date(t*1000);
+const fDate=t=>d0(t).toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
+const fDay=t=>d0(t).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
+const fFull=t=>d0(t).toLocaleString('nl-NL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const now=()=>A&&A.now>1.7e9?A.now:Date.now()/1000;
+function ago(t){const s=now()-t;if(s<3600)return Math.max(1,Math.round(s/60))+' min geleden';if(s<86400)return Math.round(s/3600)+' uur geleden';
+  const d=Math.round(s/86400);return d==1?'gisteren':d+' dagen geleden'}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+// ---------- grafieken (SVG, met hover) ----------
+function niceMax(m){if(m<=0)return 4;const q=m/4,p=Math.pow(10,Math.floor(Math.log10(q))),n=q/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p*4}
+function frame(el,W,H){el.innerHTML='';const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  el.appendChild(s);const tip=document.createElement('div');tip.className='tip';el.appendChild(tip);return{s,tip}}
+function add(s,tag,attrs,text){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;s.appendChild(e);return e}
+function yAxis(s,W,top,bot,L,max,fmt){for(let i=0;i<=4;i++){const v=max*i/4,y=bot-(bot-top)*i/4;
+  add(s,'line',{x1:L,x2:W,y1:y,y2:y,stroke:'var(--grid)','stroke-width':1});add(s,'text',{x:L-6,y:y+4,'text-anchor':'end'},fmt(v))}}
+function showTip(el,tip,x,y,html){const r=el.getBoundingClientRect(),sv=el.querySelector('svg').viewBox.baseVal,k=r.width/sv.width;
+  tip.innerHTML=html;tip.style.left=Math.min(Math.max(x*k,60),r.width-60)+'px';tip.style.top=y*k+'px';tip.style.opacity=1}
+function hover(el,s,W,H,L,R,onMove,onLeave){const ov=add(s,'rect',{x:L,y:0,width:W-L-R,height:H,fill:'transparent'});
+  const mv=e=>{const r=s.getBoundingClientRect();const x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;onMove(x*W/r.width)};
+  ov.addEventListener('pointermove',mv);ov.addEventListener('pointerdown',mv);ov.addEventListener('pointerleave',onLeave)}
+
+function lineChart(el,pts,o){
+  if(pts.length<2){el.innerHTML='<div class="empty">'+o.empty+'</div>';return}
+  const W=Math.max(280,el.clientWidth||760),Hh=W<500?190:220,L=44,R=10,top=10,bot=Hh-24;const{s,tip}=frame(el,W,Hh);
+  const t0=pts[0][0],t1=pts[pts.length-1][0];const max=niceMax(Math.max(...pts.map(p=>p[1]),o.ref||0)*1.08);
+  const x=t=>L+(W-L-R)*(t-t0)/Math.max(1,t1-t0),y=g=>bot-(bot-top)*g/max;
+  yAxis(s,W,top,bot,L,max,o.fmtY);
+  const span=(t1-t0)/86400,fit=Math.max(2,Math.floor((W-L)/62)),step=[1,2,3,7,14,30].find(k=>span/k<=fit)||30;
+  const first=new Date(t0*1000);first.setHours(0,0,0,0);
+  for(let t=first.getTime()/1000+86400;t<=t1;t+=86400*step)add(s,'text',{x:x(t),y:Hh-6,'text-anchor':'middle'},fDate(t));
+  let d='M'+pts.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join('L');
+  add(s,'path',{d:d+`L${x(t1)},${bot}L${x(t0)},${bot}Z`,fill:'var(--accent-soft)'});
+  add(s,'path',{d,fill:'none',stroke:'var(--accent)','stroke-width':2,'stroke-linejoin':'round'});
+  if(o.ref){add(s,'line',{x1:L,x2:W-R,y1:y(o.ref),y2:y(o.ref),stroke:'var(--crit)','stroke-dasharray':'5 4','stroke-width':1.5});
+    add(s,'text',{x:W-R,y:y(o.ref)-5,'text-anchor':'end'},'meldingsgrens')}
+  const cx=add(s,'line',{y1:top,y2:bot,stroke:'var(--t2)','stroke-width':1,opacity:0}),dot=add(s,'circle',{r:5,fill:'var(--accent)',stroke:'var(--card)','stroke-width':2,opacity:0});
+  hover(el,s,W,Hh,L,R,px=>{let b=0,bd=1e9;pts.forEach((p,i)=>{const dd=Math.abs(x(p[0])-px);if(dd<bd){bd=dd;b=i}});const p=pts[b];
+    cx.setAttribute('x1',x(p[0]));cx.setAttribute('x2',x(p[0]));cx.setAttribute('opacity',.4);dot.setAttribute('cx',x(p[0]));dot.setAttribute('cy',y(p[1]));dot.setAttribute('opacity',1);
+    showTip(el,tip,x(p[0]),y(p[1]),o.tip(p))},()=>{tip.style.opacity=0;cx.setAttribute('opacity',0);dot.setAttribute('opacity',0)});
+}
+
+// bars: [{t,label,vals:[..]}], stacked per serie; line: optionele lijn [{t,v}]
+function barChart(el,bars,o){
+  if(!bars.length){el.innerHTML='<div class="empty">'+o.empty+'</div>';return}
+  const W=Math.max(280,el.clientWidth||760),Hh=(o.h||220)-(W<500?20:0),L=o.int?30:44,R=10,top=10,bot=Hh-24;const{s,tip}=frame(el,W,Hh);
+  const tot=b=>b.vals.reduce((a,c)=>a+c,0);
+  let max=niceMax(Math.max(...bars.map(tot),...(o.line||[]).map(p=>p.v),1)*1.08);if(o.int)max=Math.max(4,Math.ceil(Math.max(...bars.map(tot))/4)*4);
+  const n=bars.length,slot=(W-L-R)/n,bw=Math.max(2,Math.min(28,slot-2)),y=g=>bot-(bot-top)*g/max;
+  yAxis(s,W,top,bot,L,max,o.fmtY);
+  const every=Math.ceil(n/Math.min(o.maxLabels||8,Math.floor((W-L)/52)));
+  bars.forEach((b,i)=>{const cx=L+slot*(i+.5);let acc=0;const segs=b.vals.map((v,j)=>({v,j})).filter(z=>z.v>0);
+    segs.forEach((z,k)=>{const y0=y(acc),y1=y(acc+z.v);acc+=z.v;const h=Math.max(0,y0-y1-(k>0?2:0));if(h<=0)return;
+      const r=k==segs.length-1?Math.min(4,bw/2,h):0,x0=cx-bw/2,yt=y0-(k>0?2:0)-h;
+      add(s,'path',{d:`M${x0},${yt+h}V${yt+r}Q${x0},${yt} ${x0+r},${yt}H${x0+bw-r}Q${x0+bw},${yt} ${x0+bw},${yt+r}V${yt+h}Z`,fill:o.colors[z.j]})});
+    if(i%every==0)add(s,'text',{x:cx,y:Hh-6,'text-anchor':'middle'},b.label)});
+  if(o.line&&o.line.length>1){const idx=new Map(bars.map((b,i)=>[b.t,i]));
+    const d=o.line.filter(p=>idx.has(p.t)).map((p,k)=>(k?'L':'M')+(L+slot*(idx.get(p.t)+.5)).toFixed(1)+','+y(p.v).toFixed(1)).join('');
+    add(s,'path',{d,fill:'none',stroke:'var(--s1)','stroke-width':2,'stroke-linejoin':'round'})}
+  const hl=add(s,'rect',{y:top,height:bot-top,width:slot,fill:'var(--t1)',opacity:0});s.insertBefore(hl,s.children[0]);
+  hover(el,s,W,Hh,L,R,px=>{const i=Math.max(0,Math.min(n-1,Math.floor((px-L)/slot)));const b=bars[i];
+    hl.setAttribute('x',L+slot*i);hl.setAttribute('opacity',.06);showTip(el,tip,L+slot*(i+.5),y(tot(b)),o.tip(b,i))},()=>{tip.style.opacity=0;hl.setAttribute('opacity',0)});
+}
+
+// ---------- afgeleide cijfers ----------
+function usedDays(){return H.d.filter(r=>r[2]>=0)}
+function avgOf(rows){return rows.length?rows.reduce((a,r)=>a+r[2],0)/rows.length:null}
+function rolling(rows,k){return rows.map((r,i)=>{const w=rows.slice(Math.max(0,i-k+1),i+1);return{t:r[0],v:w.reduce((a,x)=>a+x[2],0)/w.length}})}
+function refills(){return E.e.filter(e=>e[1]==1)}
+function hourPattern(){const h=H.h.filter(r=>r[0]>now()-14*86400);const sum=new Array(24).fill(0);
+  for(let i=1;i<h.length;i++){const dt=h[i][0]-h[i-1][0],dg=h[i-1][1]-h[i][1];if(dt>4000||dg<=0||dg>800)continue;sum[d0(h[i][0]-1800).getHours()]+=dg}
+  const days=h.length>1?(h[h.length-1][0]-h[0][0])/86400:0;return days>=1?sum.map(x=>x/days):null}
+// katten herkennen aan hun gewicht
+function catGroups(){const ws=E.v.map(r=>r[2]/10).filter(w=>w<8.5).sort((a,b)=>a-b);
+  let split=null;if(ws.length>=4){let bg=0;for(let i=1;i<ws.length;i++){const g=ws[i]-ws[i-1];if(g>bg){bg=g;split=(ws[i]+ws[i-1])/2}}if(bg<.5)split=null}
+  return w=>w>=8.5?2:(split!=null&&w>split?1:0)}
+function catName(i,avgW){try{const n=localStorage.getItem('kat'+i);if(n)return n}catch(e){}return i==2?'Samen':'Kat '+(i+1)}
+function renameCat(i){const n=prompt('Naam voor deze kat:',catName(i));if(n!=null){try{localStorage.setItem('kat'+i,n.trim())}catch(e){}render()}}
+
+// ---------- tekenen ----------
+function setStatus(){let c='var(--good)',t='Alles in orde';
+  if(!A.sensorOk){c='var(--crit)';t='Sensor reageert niet'}
+  else if(!A.calibrated||!A.binSet){c='var(--warn)';t='Nog instellen'}
+  else if(A.state==1){c='var(--serious)';t='Ton staat eraf'}
+  else if(A.food<A.thr){c='var(--serious)';t='Bijna op'}
+  $('status').querySelector('i').style.background=c;$('status').querySelector('span').textContent=t}
+
+function render(){if(!A)return;setStatus();
+  const food=A.food,avg=A.avgDays>=3?A.avg:null;
+  $('food').innerHTML=(A.calibrated&&A.binSet?nf1.format(food/1000):'–')+'<small>kg</small>';
+  const top=Math.max(food,A.thr*1.5,...H.h.map(r=>r[1]),...H.d.map(r=>r[1]));
+  $('gfill').style.width=Math.min(100,100*food/top)+'%';$('gtick').style.left=(100*A.thr/top)+'%';
+  if(avg){const dl=food/avg,empty=now()+dl*86400;
+    $('left').textContent=`Nog ongeveer ${nf0.format(dl)} dagen · leeg rond ${fDate(empty)}`;
+    $('buy').textContent=food<=A.thr?'Tijd om nieuw voer te halen.':`Koop nieuw voer rond ${fDate(now()+(food-A.thr)/avg*86400)} (dan zit er nog ${kg(A.thr)} in).`}
+  else{$('left').textContent='Verbruik wordt nog geleerd';$('buy').textContent='Na 3 dagen zie je hier wanneer de ton leeg is.'}
+
+  // tegels
+  const ud=usedDays(),last7=ud.slice(-7),prev7=ud.slice(-14,-7),a7=avgOf(last7),p7=avgOf(prev7);
+  const rf=refills(),lastRf=rf[rf.length-1];
+  let bag='–',bagS='na 2 keer bijvullen';
+  if(rf.length>=2){const iv=[];for(let i=1;i<rf.length;i++)iv.push((rf[i][0]-rf[i-1][0])/86400);bag=nf0.format(iv.reduce((a,b)=>a+b,0)/iv.length)+' dagen';bagS='tussen twee keer bijvullen'}
+  else if(avg){bag='± '+nf0.format(12000/avg)+' dagen';bagS='per zak van 12 kg (geschat)'}
+  const month=a7!=null?a7*30.4:avg?avg*30.4:null;
+  const vs=E.v.filter(r=>r[0]>now()-7*86400).length;
+  const tiles=[
+    ['Verbruik per dag',a7!=null?nf0.format(a7)+' g':'–',a7!=null&&p7?trend(a7,p7):'gemiddelde van 7 dagen'],
+    ['Per maand',month!=null?kg(month):'–',month!=null&&A.price>0?'≈ '+eur.format(month/1000*A.price):'bij dit tempo'],
+    ['Gegeten sinds start',A.eaten>0?kg(A.eaten):'–',A.firstDay?'sinds '+fDate(A.firstDay):''],
+    ['Een zak gaat mee',bag,bagS],
+    ['Laatst bijgevuld',lastRf?fDate(lastRf[0]):'–',lastRf?ago(lastRf[0])+' · +'+nf1.format(lastRf[2]/10)+' kg':'nog niet gezien'],
+    ['Kattenbezoek',String(A.visitsToday??0)+' vandaag',nf1.format(vs/7)+' per dag deze week']];
+  $('tiles').innerHTML=tiles.map(t=>`<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
+
+  // niveau
+  const lv=lvlRange==14?H.h.filter(r=>r[0]>now()-14*86400):H.d.filter(r=>r[0]>now()-90*86400);
+  lineChart($('cLevel'),lv,{ref:A.thr,fmtY:g=>nf0.format(g/1000)+' kg',empty:'Na een paar uur verschijnt hier het verloop.',
+    tip:p=>`${lvlRange==14?fFull(p[0]):fDay(p[0])}<br><b>${kg(p[1])}</b>`});
+
+  // verbruik
+  const ur=ud.filter(r=>r[0]>now()-useRange*86400),roll=rolling(ud,7);
+  barChart($('cUse'),ur.map(r=>({t:r[0],label:fDate(r[0]),vals:[r[2]]})),{colors:['var(--accent)'],line:roll.filter(p=>p.t>now()-useRange*86400),
+    fmtY:g=>nf0.format(g)+' g',empty:'Na een paar dagen verschijnt hier het verbruik.',maxLabels:6,
+    tip:b=>{const r=roll.find(p=>p.t==b.t);return `${fDay(b.t)}<br><b>${nf0.format(b.vals[0])} g</b>${r?' · 7 dagen gem. '+nf0.format(r.v)+' g':''}`}});
+  $('tUse').innerHTML='<table><tr><th>Dag</th><th class="r">Verbruik</th><th class="r">Stand</th><th class="r">Bezoek</th></tr>'+
+    ud.slice(-useRange).reverse().map(r=>`<tr><td>${fDay(r[0])}</td><td class="r">${nf0.format(r[2])} g</td><td class="r">${kg(r[1])}</td><td class="r">${r[3]??''}</td></tr>`).join('')+'</table>';
+
+  // voermomenten
+  const hp=hourPattern();
+  barChart($('cHour'),hp?hp.map((g,h)=>({t:h,label:String(h).padStart(2,'0'),vals:[g]})):[],{colors:['var(--accent)'],h:200,maxLabels:8,
+    fmtY:g=>nf0.format(g)+' g',empty:'Na een dag verschijnt hier wanneer er gevoerd wordt.',
+    tip:b=>`${String(b.t).padStart(2,'0')}:00 – ${String(b.t+1).padStart(2,'0')}:00<br><b>${nf0.format(b.vals[0])} g</b> per dag`});
+
+  // katten
+  const grp=catGroups(),cols=['var(--s1)','var(--s2)','var(--s3)'],stats=[0,1,2].map(i=>({n:0,dur:0,w:0}));
+  E.v.forEach(r=>{const g=grp(r[2]/10);stats[g].n++;stats[g].dur+=r[1];stats[g].w+=r[2]/10});
+  const present=[0,1,2].filter(i=>stats[i].n>0);
+  $('cats').innerHTML=present.length?present.map(i=>{const st=stats[i];return `<div class="cat"><div class="n"><i style="background:${cols[i]}"></i>${esc(catName(i))}
+    ${i<2?`<button title="Naam geven" onclick="renameCat(${i})">✎</button>`:''}</div>
+    <div class="small muted">${i<2?'± '+nf1.format(st.w/st.n)+' kg · ':''}${st.n}× · gem. ${fmtDur(st.dur/st.n)}</div></div>`}).join(''):'';
+  const vb=[];const day0=new Date(now()*1000);day0.setHours(0,0,0,0);
+  for(let k=13;k>=0;k--){const a=day0.getTime()/1000-k*86400,b=a+86400;const vals=[0,0,0];
+    E.v.forEach(r=>{if(r[0]>=a&&r[0]<b)vals[grp(r[2]/10)]++});vb.push({t:a,label:fDate(a),vals})}
+  barChart($('cVisits'),E.v.length?vb:[],{colors:cols,h:180,int:true,maxLabels:7,fmtY:x=>nf0.format(x),empty:'Nog geen kattenbezoek gezien. Springt er een kat op de ton, dan zie je dat hier.',
+    tip:b=>fDay(b.t)+'<br>'+present.map(i=>`${esc(catName(i))}: <b>${b.vals[i]}</b>`).join('<br>')});
+  $('lVisits').innerHTML=present.length>1?present.map(i=>`<span><i style="background:${cols[i]}"></i>${esc(catName(i))}</span>`).join(''):'';
+
+  // logboek
+  const EVT={1:['🥫','var(--good)',v=>`Bijgevuld: +${nf1.format(v/10)} kg`],2:['⚠️','var(--serious)',v=>`Bijna op (nog ${nf1.format(v/10)} kg)`],
+    3:['🔔','var(--serious)',v=>`Herinnering: nog steeds bijna op`],4:['❗','var(--crit)',v=>`Waarschuwing: ${nf1.format(v/10)} kg meer zonder bijvullen`],
+    5:['❗','var(--crit)',v=>`Waarschuwing: ${nf1.format(v/10)} kg ineens verdwenen`],6:['🔌','var(--crit)',v=>'Waarschuwing: sensor reageerde niet'],
+    7:['↩️','var(--t2)',v=>'Correctie: toch niet bijgevuld'],8:['⚖️','var(--t2)',v=>`Nulpunt automatisch bijgesteld (${v>0?'+':''}${v} g)`],9:['⏻','var(--t2)',v=>'Weegschaal opgestart']};
+  $('log').innerHTML=E.e.length?E.e.slice().reverse().map(e=>{const d=EVT[e[1]]||['•','var(--t2)',()=>'Gebeurtenis'];
+    return `<li><span class="ic" style="color:${d[1]}">${d[0]}</span><span>${d[2](e[2])}</span><span class="when">${e[0]?fFull(e[0]):''}</span></li>`}).join(''):'<li class="muted">Nog geen gebeurtenissen.</li>';
+
+  // apparaat
+  const rz=E.e.filter(e=>e[1]==8),lastRz=rz[rz.length-1];
+  const up=A.uptime>86400?nf0.format(A.uptime/86400)+' dagen':nf0.format(A.uptime/3600)+' uur';
+  const dev=[['Sensor',A.sensorOk?'✓ werkt':'✗ reageert niet'],['Toestand',{0:'Ton staat erop',1:'Ton eraf',2:'Ton net teruggezet'}[A.state]],
+    ['Totaal op plateau',kg(A.total)],['Lege ton',A.binSet?kg(A.bin):'nog niet ingesteld'],
+    ['Nulpunt',lastRz?`bijgesteld ${ago(lastRz[0])} (${lastRz[2]>0?'+':''}${lastRz[2]} g drift)`:'nog niet automatisch bijgesteld'],
+    ['Wifi',A.rssi+' dBm '+(A.rssi>-67?'(goed)':A.rssi>-77?'(matig)':'(zwak)')],['Aan sinds',up],['Meldingen in wachtrij',A.queue]];
+  $('dev').innerHTML=dev.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
+}
+function trend(a,b){const p=(a-b)/b*100;if(Math.abs(p)<3)return 'gelijk aan vorige week';return `<span class="${p>0?'up':'down'}">${p>0?'▲':'▼'} ${nf0.format(Math.abs(p))}%</span> t.o.v. vorige week`}
+function fmtDur(s){return s<60?nf0.format(s)+' s':s<3600?nf0.format(s/60)+' min':nf1.format(s/3600)+' uur'}
+
+// ---------- gegevens ophalen ----------
+async function get(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw r.status;return r.json()}
+async function load(full){try{
+  if(DEMO){if(!A){const d=await get('demo.json');A=d.api;H=d.history;E=d.events}}
+  else{A=await get('/api');if(full){H=await get('/history');E=await get('/events')}}
+  if(first){first=false;$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;$('ver').textContent=A.version;
+    $('sublink').href='ntfy://ntfy.sh/'+A.topic;if(!A.calibrated||!A.binSet)$('setup').open=true;checkUpdate()}
+  render()}catch(e){$('status').querySelector('span').textContent='Geen verbinding';$('status').querySelector('i').style.background='var(--crit)'}}
+async function act(a,x=''){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
+  const r=await fetch('/act?do='+a+x,{method:'POST'});alert(await r.text());first=true;load(true)}
+async function checkUpdate(){if(DEMO){$('upd').innerHTML='';return}try{const r=await get(FW+'version.json');
+  $('upd').innerHTML=r.version&&r.version!==A.version?'· <button class="b" onclick="ota()">Bijwerken naar '+esc(r.version)+'</button>':'· <span class="muted small">up-to-date</span>'}catch(e){}}
+async function send(blob){$('upd').textContent='· Bezig met bijwerken… niet uitzetten';const fd=new FormData();fd.append('firmware',blob,'kattenvoer.bin');
+  const r=await fetch('/update',{method:'POST',body:fd});$('upd').textContent='· '+await r.text();if(r.ok)setTimeout(()=>location.reload(),15000)}
+async function ota(){if(!confirm('Nieuwe versie installeren? De weegschaal herstart daarna.'))return;
+  try{$('upd').textContent='· Downloaden…';const b=await (await fetch(FW+'kattenvoer-update.bin',{cache:'no-store'})).blob();await send(b)}catch(e){$('upd').textContent='· Mislukt: '+e}}
+function upload(){if(DEMO)return act();const f=$('fw').files[0];if(f)send(f)}
+function seg(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  [...$(id).children].forEach(x=>x.classList.toggle('on',x===b));cb(+b.dataset.v);render()})}
+seg('segLevel',v=>lvlRange=v);seg('segUse',v=>useRange=v);
+$('demo').hidden=!DEMO;
+let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(render,150)});
+load(true);if(!DEMO){setInterval(()=>load(false),5000);setInterval(()=>load(true),300000)}
+</script>
+</body>
+</html>
