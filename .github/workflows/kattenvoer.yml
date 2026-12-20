@@ -1,0 +1,82 @@
+name: Kattenvoer firmware bouwen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kattenvoer/kattenvoer/**'
+      - '.github/workflows/kattenvoer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kattenvoer-firmware
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: ESP32-core en bibliotheken installeren
+        env:
+          URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+        run: |
+          arduino-cli core update-index --additional-urls "$URL"
+          arduino-cli core install esp32:esp32 --additional-urls "$URL"
+          arduino-cli lib install "HX711 Arduino Library" "WiFiManager"
+
+      - name: Versienummer
+        run: |
+          VERSION="$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          printf '#pragma once\n#define FW_VERSION "%s"\n' "$VERSION" > kattenvoer/kattenvoer/version.h
+
+      - name: Compileren
+        run: |
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+            --export-binaries --output-dir build \
+            kattenvoer/kattenvoer
+          ls -la build
+
+      - name: Volledige image samenvoegen (indien nodig)
+        run: |
+          if [ ! -f build/kattenvoer.ino.merged.bin ]; then
+            pip install esptool
+            BOOT_APP0=$(find ~/.arduino15/packages/esp32/hardware -name boot_app0.bin | head -1)
+            python -m esptool --chip esp32 merge_bin -o build/kattenvoer.ino.merged.bin \
+              0x1000 build/kattenvoer.ino.bootloader.bin \
+              0x8000 build/kattenvoer.ino.partitions.bin \
+              0xe000 "$BOOT_APP0" \
+              0x10000 build/kattenvoer.ino.bin
+          fi
+
+      - name: Publiceren naar kattenvoer/firmware
+        run: |
+          git checkout -- kattenvoer/kattenvoer/version.h
+          mkdir -p kattenvoer/firmware
+          cp build/kattenvoer.ino.merged.bin kattenvoer/firmware/kattenvoer-volledig.bin
+          cp build/kattenvoer.ino.bin kattenvoer/firmware/kattenvoer-update.bin
+          printf '{"version":"%s"}\n' "$VERSION" > kattenvoer/firmware/version.json
+          cat > kattenvoer/firmware/manifest.json <<EOF
+          {
+            "name": "Kattenvoer-weegschaal",
+            "version": "$VERSION",
+            "new_install_prompt_erase": true,
+            "builds": [
+              { "chipFamily": "ESP32", "parts": [ { "path": "kattenvoer-volledig.bin", "offset": 0 } ] }
+            ]
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kattenvoer/firmware
+          git commit -m "Kattenvoer firmware $VERSION [skip ci]" || exit 0
+          git pull --rebase
+          git push

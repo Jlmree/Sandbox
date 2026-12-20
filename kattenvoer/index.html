@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kattenvoer-weegschaal installeren</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root { --a:#d98b3a; --bg:#faf7f2; --c:#fff; --t:#222; --m:#6b6b6b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1c1a17; --c:#2a2723; --t:#eee; --m:#aaa; } }
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; background: var(--bg); color: var(--t); line-height: 1.5; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  .lead { color: var(--m); margin-top: 0; }
+  .card { background: var(--c); border-radius: 14px; padding: 18px 20px; margin: 16px 0; box-shadow: 0 1px 3px #0002; }
+  .card h2 { font-size: 1.1em; margin: 0 0 8px; display: flex; gap: 10px; align-items: center; }
+  .n { background: var(--a); color: #fff; border-radius: 50%; width: 26px; height: 26px; display: inline-grid; place-items: center; font-size: .9em; flex: none; }
+  a { color: var(--a); }
+  code { background: #8882; padding: 1px 5px; border-radius: 4px; }
+  .muted { color: var(--m); font-size: .92em; }
+  esp-web-install-button button[slot="activate"] { font-size: 1.05em; padding: 12px 22px; border: 0; border-radius: 10px; background: var(--a); color: #fff; cursor: pointer; }
+  #ver { color: var(--m); font-size: .9em; }
+</style>
+</head>
+<body>
+  <h1>🐱 Kattenvoer-weegschaal</h1>
+  <p class="lead">Software op de ESP32 zetten, rechtstreeks vanuit je browser.</p>
+
+  <div class="card">
+    <h2><span class="n">1</span> ESP32 aansluiten</h2>
+    <p>Sluit de ESP32 met een USB-kabel aan op je computer. Gebruik <b>Chrome</b> of <b>Edge</b>; Firefox kan dit niet.</p>
+    <p class="muted">Op Linux (Mint): mag je browser de USB-poort niet gebruiken? Voer dan eenmalig <code>sudo usermod -aG dialout $USER</code> uit en log opnieuw in.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span> Installeren</h2>
+    <esp-web-install-button manifest="firmware/manifest.json">
+      <button slot="activate">Installeren</button>
+      <span slot="unsupported">Deze browser kan geen USB-apparaten aansturen. Open deze pagina in Chrome of Edge op een computer.</span>
+      <span slot="not-allowed">Open deze pagina via https.</span>
+    </esp-web-install-button>
+    <p class="muted">Kies de poort van de ESP32 (vaak <i>CP2102</i> of <i>CH340</i>). Bij de eerste installatie mag het apparaat gewist worden. <span id="ver"></span></p>
+    <p class="muted">Blijft het hangen op "Connecting"? Houd dan de <b>BOOT</b>-knop op de ESP32 ingedrukt tot het installeren begint.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span> Wifi instellen met je telefoon</h2>
+    <p>Verbind je telefoon met het wifi-netwerk <b>Kattenvoer-instellen</b>. Er opent vanzelf een pagina: kies je eigen wifi en vul het wachtwoord in.</p>
+    <p class="muted">Opent de pagina niet vanzelf? Ga dan naar <code>http://192.168.4.1</code>.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">4</span> Weegschaal instellen</h2>
+    <p>Open <a href="http://kattenvoer.local">http://kattenvoer.local</a> op je telefoon (zelfde wifi). Daar:</p>
+    <ul>
+      <li>abonneer je in de app <b>ntfy</b> op het onderwerp dat daar staat;</li>
+      <li>zet je het nulpunt, kalibreer je met een bekend gewicht en weeg je de lege ton.</li>
+    </ul>
+    <p class="muted">Nieuwe versies installeer je later gewoon via de knop <i>Bijwerken</i> op die pagina, zonder kabel.</p>
+  </div>
+
+  <p class="muted">Bouwinstructies, boodschappenlijst en aansluitschema: <a href="https://github.com/Jlmree/Sandbox/tree/main/kattenvoer">README op GitHub</a>.</p>
+
+<script>
+  fetch('firmware/version.json', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => { document.getElementById('ver').textContent = 'Versie: ' + j.version + '.'; })
+    .catch(() => { document.getElementById('ver').textContent = 'De software wordt nog gebouwd; probeer het over een paar minuten opnieuw.'; });
+</script>
+</body>
+</html>
