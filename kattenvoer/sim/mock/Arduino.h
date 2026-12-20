@@ -43,6 +43,7 @@ class String {
   }
   int indexOf(const String& x, unsigned int from = 0) const { size_t r = s.find(x.s, from); return r == std::string::npos ? -1 : (int)r; }
   int indexOf(char c, unsigned int from = 0) const { size_t r = s.find(c, from); return r == std::string::npos ? -1 : (int)r; }
+  String substring(unsigned int a) const { return a >= s.size() ? String() : String(s.substr(a)); }
   float toFloat() const { return (float)atof(s.c_str()); }
   String& operator+=(const String& o) { s += o.s; return *this; }
   String& operator+=(const char* o) { s += o; return *this; }

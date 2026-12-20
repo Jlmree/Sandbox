@@ -7,11 +7,11 @@
 <style>
 :root{color-scheme:light;
   --bg:#f6f3ee;--card:#fff;--t1:#1f1b16;--t2:#6b645b;--line:#e7e1d8;--grid:#0000000f;
-  --accent:#c9761f;--accent-soft:#c9761f22;--s1:#257de0;--s2:#f47230;--s3:#00b894;
+  --accent:#c9761f;--accent-soft:#c9761f22;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;
   --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;
   --bg:#141210;--card:#1f1c19;--t1:#efebe6;--t2:#a39b90;--line:#2f2a25;--grid:#ffffff12;
-  --accent:#e08b35;--accent-soft:#e08b3526;--s1:#338ced;--s2:#e76624;--s3:#00a888}}
+  --accent:#e08b35;--accent-soft:#e08b3526;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b}}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--t1)}
 main{max-width:1080px;margin:0 auto;padding:16px 14px 40px}
@@ -63,6 +63,7 @@ h2{font-size:1em;margin:0}
 .deal .tag{background:var(--good);color:#fff;font-size:.75em;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
 .deal .pr{margin-left:auto;text-align:right;white-space:nowrap}
 s.old{color:var(--t2);font-size:.85em;margin-right:4px}
+.catrow{margin:4px 0}.catrow .cn{width:150px}.catrow .cw{width:80px}.catrow .b{padding:5px 9px}
 .chips .b{padding:5px 10px;margin:3px 4px 3px 0}
 .cat .n{display:flex;align-items:center;gap:7px;font-weight:600}
 .cat .n i{width:10px;height:10px;border-radius:50%}
@@ -197,6 +198,10 @@ a{color:var(--accent)}
         <span class="muted small">of</span> <input id="binkg" type="number" step="0.01" min="0.1" placeholder="2,6"> kg <button class="b sec" onclick="act('bin','&g='+Math.round(parseFloat(v('binkg').replace(',','.'))*1000))">Opslaan</button></li>
       <li>Vul de ton. Klaar!</li>
     </ol>
+    <div id="catEdit" style="margin:10px 0"><b>Katten</b>
+      <div class="muted small">Naam en gewicht per kat (maximaal 4). Zo herkent de weegschaal wie er op de ton zit, en zie je het gemeten gewicht per kat.</div>
+      <div id="catRows" style="margin:6px 0"></div>
+      <button class="b sec" onclick="catRow()">Kat toevoegen</button> <button class="b" onclick="saveCats()">Katten opslaan</button></div>
     <div>Melding onder <input id="thr" type="number"> g <button class="b" onclick="act('thr','&g='+v('thr'))">Opslaan</button></div>
     <div>Prijs per kg € <input id="price" type="number" step="0.01" min="0"> <button class="b" onclick="act('price','&g='+v('price'))">Opslaan</button></div>
     <button class="b sec" onclick="if(confirm('Gemiddeld verbruik wissen?'))act('resetavg')">Verbruik wissen</button>
@@ -291,11 +296,28 @@ function hourPattern(){const h=H.h.filter(r=>r[0]>now()-14*86400);const sum=new 
   for(let i=1;i<h.length;i++){const dt=h[i][0]-h[i-1][0],dg=h[i-1][1]-h[i][1];if(dt>4000||dg<=0||dg>800)continue;sum[d0(h[i][0]-1800).getHours()]+=dg}
   const days=h.length>1?(h[h.length-1][0]-h[0][0])/86400:0;return days>=1?sum.map(x=>x/days):null}
 // katten herkennen aan hun gewicht
-function catGroups(){const ws=E.v.map(r=>r[2]/10).filter(w=>w<8.5).sort((a,b)=>a-b);
-  let split=null;if(ws.length>=4){let bg=0;for(let i=1;i<ws.length;i++){const g=ws[i]-ws[i-1];if(g>bg){bg=g;split=(ws[i]+ws[i-1])/2}}if(bg<.5)split=null}
-  return w=>w>=8.5?2:(split!=null&&w>split?1:0)}
-function catName(i,avgW){try{const n=localStorage.getItem('kat'+i);if(n)return n}catch(e){}return i==2?'Samen':'Kat '+(i+1)}
-function renameCat(i){const n=prompt('Naam voor deze kat:',catName(i));if(n!=null){try{localStorage.setItem('kat'+i,n.trim())}catch(e){}render()}}
+function catList(){return (A&&A.cats?A.cats.split(';'):[]).map(x=>{const i=x.lastIndexOf(':');return{name:x.slice(0,i),w:parseFloat(x.slice(i+1))}}).filter(c=>c.name&&c.w>0)}
+const SLOT=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--s5)'];
+function catGroups(){const cats=catList();
+  if(cats.length){const g=cats.map((c,i)=>({name:c.name,w:c.w,col:SLOT[i]}));
+    g.push({name:'Samen',col:SLOT[cats.length]});g.push({name:'Onbekend',col:'var(--t2)'});
+    const assign=w=>{let b=-1,bd=1e9;cats.forEach((c,i)=>{const d=Math.abs(w-c.w);if(d<bd){bd=d;b=i}});
+      if(b>=0&&bd<=Math.max(.8,cats[b].w*.15))return b;
+      for(let i=0;i<cats.length;i++)for(let j=i+1;j<cats.length;j++)if(Math.abs(w-cats[i].w-cats[j].w)<=1)return cats.length;
+      return cats.length+1};
+    return{g,assign,named:true}}
+  const ws=E.v.map(r=>r[2]/10).filter(w=>w<8.5).sort((a,b)=>a-b);
+  let split=null;if(ws.length>=4){let bg=0;for(let i=1;i<ws.length;i++){const d=ws[i]-ws[i-1];if(d>bg){bg=d;split=(ws[i]+ws[i-1])/2}}if(bg<.5)split=null}
+  return{g:[{name:'Kat 1',col:SLOT[0]},{name:'Kat 2',col:SLOT[1]},{name:'Samen',col:SLOT[2]}],assign:w=>w>=8.5?2:(split!=null&&w>split?1:0),named:false}}
+function median(a){if(!a.length)return null;const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function editCats(){$('setup').open=true;$('catEdit').scrollIntoView({behavior:'smooth',block:'center'})}
+function catRow(n='',w=''){const d=document.createElement('div');d.className='catrow';
+  d.innerHTML=`<input class="cn" placeholder="Naam" maxlength="20" value="${esc(n)}"> <input class="cw" type="number" step="0.1" min="0.5" max="15" placeholder="4,2" value="${w}"> kg <button class="b sec" onclick="this.parentNode.remove()" title="Verwijderen">✕</button>`;
+  $('catRows').appendChild(d)}
+function fillCatRows(){$('catRows').innerHTML='';const c=catList();c.forEach(x=>catRow(x.name,x.w));if(!c.length){catRow();catRow()}}
+function saveCats(){const parts=[];document.querySelectorAll('#catRows .catrow').forEach(r=>{const n=r.querySelector('.cn').value.replace(/[;:"\\]/g,'').trim(),w=parseFloat(r.querySelector('.cw').value.replace(',','.'));
+  if(n&&w>=.5&&w<=15)parts.push(n+':'+w.toFixed(1))});if(parts.length>4){alert('Maximaal 4 katten.');return}
+  act('cats','&c='+encodeURIComponent(parts.join(';')))}
 
 // ---------- tekenen ----------
 function setStatus(){let c='var(--good)',t='Alles in orde';
@@ -353,18 +375,21 @@ function render(){if(!A)return;setStatus();
     tip:b=>`${String(b.t).padStart(2,'0')}:00 – ${String(b.t+1).padStart(2,'0')}:00<br><b>${nf0.format(b.vals[0])} g</b> per dag`});
 
   // katten
-  const grp=catGroups(),cols=['var(--s1)','var(--s2)','var(--s3)'],stats=[0,1,2].map(i=>({n:0,dur:0,w:0}));
-  E.v.forEach(r=>{const g=grp(r[2]/10);stats[g].n++;stats[g].dur+=r[1];stats[g].w+=r[2]/10});
-  const present=[0,1,2].filter(i=>stats[i].n>0);
-  $('cats').innerHTML=present.length?present.map(i=>{const st=stats[i];return `<div class="cat"><div class="n"><i style="background:${cols[i]}"></i>${esc(catName(i))}
-    ${i<2?`<button title="Naam geven" onclick="renameCat(${i})">✎</button>`:''}</div>
-    <div class="small muted">${i<2?'± '+nf1.format(st.w/st.n)+' kg · ':''}${st.n}× · gem. ${fmtDur(st.dur/st.n)}</div></div>`}).join(''):'';
+  const CG=catGroups(),G=CG.g,stats=G.map(()=>({n:0,dur:0,ws:[]}));
+  E.v.forEach(r=>{const i=CG.assign(r[2]/10),st=stats[i];st.n++;st.dur+=r[1];if(r[0]>now()-30*86400)st.ws.push(r[2]/10)});
+  const present=G.map((x,i)=>i).filter(i=>stats[i].n>0||(CG.named&&G[i].w));
+  $('cats').innerHTML=(present.length?present.map(i=>{const st=stats[i],c=G[i],m=median(st.ws);
+    const wtxt=c.w?`ingevoerd ${nf1.format(c.w)} kg${m!=null?' · gemeten '+nf1.format(m)+' kg':''}<br>`:(m!=null&&c.name!='Samen'&&c.name!='Onbekend'?'± '+nf1.format(m)+' kg · ':'');
+    return `<div class="cat"><div class="n"><i style="background:${c.col}"></i>${esc(c.name)}</div>
+    <div class="small muted">${wtxt}${st.n}× op de ton${st.n?' · gem. '+fmtDur(st.dur/st.n):''}</div></div>`}).join(''):'')+
+    `<div class="cat" style="display:flex;align-items:center"><button class="b sec" onclick="editCats()">${CG.named?'Katten aanpassen':'Namen en gewicht invullen'}</button></div>`;
   const vb=[];const day0=new Date(now()*1000);day0.setHours(0,0,0,0);
-  for(let k=13;k>=0;k--){const a=day0.getTime()/1000-k*86400,b=a+86400;const vals=[0,0,0];
-    E.v.forEach(r=>{if(r[0]>=a&&r[0]<b)vals[grp(r[2]/10)]++});vb.push({t:a,label:fDate(a),vals})}
-  barChart($('cVisits'),E.v.length?vb:[],{colors:cols,h:180,int:true,maxLabels:7,fmtY:x=>nf0.format(x),empty:'Nog geen kattenbezoek gezien. Springt er een kat op de ton, dan zie je dat hier.',
-    tip:b=>fDay(b.t)+'<br>'+present.map(i=>`${esc(catName(i))}: <b>${b.vals[i]}</b>`).join('<br>')});
-  $('lVisits').innerHTML=present.length>1?present.map(i=>`<span><i style="background:${cols[i]}"></i>${esc(catName(i))}</span>`).join(''):'';
+  for(let k=13;k>=0;k--){const a=day0.getTime()/1000-k*86400,b=a+86400;const vals=G.map(()=>0);
+    E.v.forEach(r=>{if(r[0]>=a&&r[0]<b)vals[CG.assign(r[2]/10)]++});vb.push({t:a,label:fDate(a),vals})}
+  barChart($('cVisits'),E.v.length?vb:[],{colors:G.map(x=>x.col),h:180,int:true,maxLabels:7,fmtY:x=>nf0.format(x),empty:'Nog geen kattenbezoek gezien. Springt er een kat op de ton, dan zie je dat hier.',
+    tip:b=>fDay(b.t)+'<br>'+present.map(i=>`${esc(G[i].name)}: <b>${b.vals[i]}</b>`).join('<br>')});
+  const used=present.filter(i=>stats[i].n>0);
+  $('lVisits').innerHTML=used.length>1?used.map(i=>`<span><i style="background:${G[i].col}"></i>${esc(G[i].name)}</span>`).join(''):'';
 
   // logboek
   const EVT={1:['🥫','var(--good)',v=>`Bijgevuld: +${nf1.format(v/10)} kg`],2:['⚠️','var(--serious)',v=>`Bijna op (nog ${nf1.format(v/10)} kg)`],
@@ -412,7 +437,7 @@ async function get(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw r
 async function load(full){try{
   if(DEMO){if(!A){const d=await get('demo.json');A=d.api;H=d.history;E=d.events}}
   else{A=await get('/api');if(full){H=await get('/history');E=await get('/events')}}
-  if(first){first=false;$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;$('ver').textContent=A.version;
+  if(first){first=false;fillCatRows();$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;$('ver').textContent=A.version;
     $('sublink').href='ntfy://ntfy.sh/'+A.topic;if(!A.calibrated||!A.binSet)$('setup').open=true;checkUpdate()}
   render()}catch(e){$('status').querySelector('span').textContent='Geen verbinding';$('status').querySelector('i').style.background='var(--crit)'}}
 async function act(a,x=''){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}

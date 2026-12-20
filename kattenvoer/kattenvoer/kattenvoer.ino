@@ -71,6 +71,7 @@ struct Config {
   float  price      = 0;      // prijs per kg (euro), 0 = niet ingesteld
   long   firstDay   = 0;      // epoch van de eerste meting (voor "sinds")
   float  totalEaten = 0;      // totaal gegeten sinds firstDay (g)
+  String cats;                // katten: "Naam:4.3;Naam:5.2" (gewicht in kg)
   String topic;               // ntfy-onderwerp
 } cfg;
 
@@ -91,6 +92,7 @@ void saveCfg() {
   prefs.putFloat("price", cfg.price);
   prefs.putLong("first", cfg.firstDay);
   prefs.putFloat("eaten", cfg.totalEaten);
+  prefs.putString("cats", cfg.cats);
 }
 
 String randomTopic() {
@@ -127,6 +129,7 @@ void loadCfg() {
   cfg.price      = prefs.getFloat("price", 0);
   cfg.firstDay   = prefs.getLong("first", 0);
   cfg.totalEaten = prefs.getFloat("eaten", 0);
+  cfg.cats       = prefs.getString("cats", "");
   if (cfg.factor == 0) { cfg.factor = 1; cfg.calibrated = false; }
   if (cfg.topic.length() < 6) { cfg.topic = randomTopic(); prefs.putString("topic", cfg.topic); }
 }
@@ -609,6 +612,7 @@ void handleApi() {
   j += ",\"firstDay\":" + String(cfg.firstDay);
   j += ",\"eaten\":" + String(cfg.totalEaten, 0);
   j += ",\"price\":" + String(cfg.price, 2);
+  j += ",\"cats\":\"" + jsonEscape(cfg.cats) + "\"";
   j += ",\"visitsToday\":" + String(visitsToday);
   j += ",\"event\":\"" + jsonEscape(lastEvent) + "\"}";
   server.send(200, "application/json", j);
@@ -650,6 +654,29 @@ void handleEvents() {
   server.send(200, "application/json", j);
 }
 
+// Katten uit het dashboard: "Naam:4.3;Naam:5.2". Maximaal 4, gewicht 0,5 tot 15 kg.
+String cleanCats(const String& in) {
+  String out; int n = 0; unsigned int i = 0;
+  while (i <= in.length() && n < 4) {
+    int end = in.indexOf(';', i); if (end < 0) end = in.length();
+    String part = in.substring(i, end); i = end + 1;
+    int c = part.indexOf(':'); if (c < 0) continue;
+    String name, raw = part.substring(0, c);
+    for (unsigned int k = 0; k < raw.length() && name.length() < 20; k++) {
+      char ch = raw[k];
+      if (ch == '"' || ch == '\\' || ch == ';' || ch == ':' || (unsigned char)ch < 32) continue;
+      name += ch;
+    }
+    name.trim();
+    float kgw = part.substring(c + 1).toFloat();
+    if (name.length() == 0 || kgw < 0.5f || kgw > 15) continue;
+    if (n) out += ';';
+    out += name + ":" + String(kgw, 1); n++;
+    if (end >= (int)in.length()) break;
+  }
+  return out;
+}
+
 void handleAct() {
   String a = server.arg("do");
   float g = server.arg("g").toFloat();
@@ -683,6 +710,9 @@ void handleAct() {
   } else if (a == "test") {
     Msg m{"Testmelding", "De kattenvoer-weegschaal werkt. Nu: " + kg(foodG()) + ".", "cat", 3};
     server.send(200, "text/plain", ntfySend(m) ? "Verstuurd, kijk op je telefoon." : "Versturen mislukt. Is er internet?");
+  } else if (a == "cats") {
+    cfg.cats = cleanCats(server.arg("c")); saveCfg();
+    server.send(200, "text/plain", cfg.cats.length() ? String("Katten opgeslagen.") : String("Geen katten meer ingesteld."));
   } else if (a == "price") {
     if (g < 0 || g > 100) { server.send(400, "text/plain", "Ongeldige prijs."); return; }
     cfg.price = g; saveCfg();

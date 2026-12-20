@@ -235,6 +235,7 @@ int main(int argc, char** argv) {
   for (int i = 0; i < 8; i++) { food += 1000; runFor(10); }
   ev("Ton gevuld met restje van 8 kg (ton bleef staan)");
   fwAct("price", "g", "2.49");   // prijs per kg, voor de demo
+  fwAct("cats", "c", "Minoes:4.3;Tijger:5.2");
 
   // Vaste gebeurtenissen (dag, uur)
   auto at = [](double day, double hour) { return (day + hour / 24) * 86400; };

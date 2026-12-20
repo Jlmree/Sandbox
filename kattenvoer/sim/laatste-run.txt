@@ -1,4 +1,4 @@
-page.h: 33,288 bytes
+page.h: 35,931 bytes
 === GEBEURTENISSEN ===
 Mon 21-12 00:02  Nulpunt: Nulpunt gezet.
 Mon 21-12 00:03  Kalibreren met fles water (echt 5050 g, ingetypt 5000): Gekalibreerd.
@@ -71,5 +71,5 @@ Sun 20-06 10:00  [echt 10.6 kg, gemeten 10.6 kg]  Kattenvoer: weekoverzicht: Nog
 Meetfout (ton rustig, elke 10 min): gemiddeld 54 g; 99% van de tijd binnen 6.3% van de echte stand
 Geleerd verbruik: 100 g/dag (178 dagen), werkelijk ~110 g/dag
 Tijd zonder voer: 0.0 uur
-NVS-schrijfacties: 18288 (100 per dag)
+NVS-schrijfacties: 18499 (102 per dag)
 Eindstand: echt 10.57 kg, gemeten 10.50 kg
