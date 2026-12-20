@@ -1,0 +1,42 @@
+name: Kattenvoer – ander voer kiezen
+
+# Het dashboard opent een ingevuld GitHub-issue "Kattenvoer kiezen: ...".
+# Alleen als de eigenaar van de repo dat issue maakt, worden de instellingen aangepast.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  kies:
+    if: startsWith(github.event.issue.title, 'Kattenvoer kiezen') && github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instellingen bijwerken
+        id: kies
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: python3 kattenvoer/tools/kies_voer.py
+
+      - name: Opslaan
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kattenvoer/prijzen
+          git commit -m "Ander kattenvoer gekozen via dashboard [skip ci]" || exit 0
+          git pull --rebase
+          git push
+
+      - name: Issue sluiten
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ steps.kies.outputs.product }}
+          ZAK: ${{ steps.kies.outputs.zak }}
+        run: |
+          gh issue close "${{ github.event.issue.number }}" --repo "${{ github.repository }}" \
+            --comment "Gelukt: de prijswaakhond volgt nu **$PRODUCT ($ZAK)**. De eerste prijzen verschijnen na de volgende ochtendcontrole."

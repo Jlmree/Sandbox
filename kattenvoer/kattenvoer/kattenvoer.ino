@@ -667,8 +667,10 @@ void handleAct() {
     server.send(200, "text/plain", "Gekalibreerd.");
   } else if (a == "bin") {
     if (!cfg.calibrated) { server.send(400, "text/plain", "Eerst kalibreren."); return; }
-    cfg.bin = totalG; cfg.binSet = true; cfg.dayRef = -1; cfg.lowActive = false; levelRef = -1; clearBuckets(); saveCfg();
-    server.send(200, "text/plain", "Lege ton: " + kg(cfg.bin) + ". Vul hem nu maar.");
+    if (g > 0 && (g < 100 || g > 30000)) { server.send(400, "text/plain", "Vul een gewicht tussen 0,1 en 30 kg in."); return; }
+    bool typed = g > 0;
+    cfg.bin = typed ? g : totalG; cfg.binSet = true; cfg.dayRef = -1; cfg.lowActive = false; levelRef = -1; clearBuckets(); saveCfg();
+    server.send(200, "text/plain", "Lege ton: " + kg(cfg.bin) + (typed ? String(" (ingevuld).") : String(". Vul hem nu maar.")));
   } else if (a == "thr") {
     if (g < 100) { server.send(400, "text/plain", "Ongeldige waarde."); return; }
     cfg.thr = g; saveCfg();

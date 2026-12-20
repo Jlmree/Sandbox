@@ -63,6 +63,7 @@ h2{font-size:1em;margin:0}
 .deal .tag{background:var(--good);color:#fff;font-size:.75em;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
 .deal .pr{margin-left:auto;text-align:right;white-space:nowrap}
 s.old{color:var(--t2);font-size:.85em;margin-right:4px}
+.chips .b{padding:5px 10px;margin:3px 4px 3px 0}
 .cat .n{display:flex;align-items:center;gap:7px;font-weight:600}
 .cat .n i{width:10px;height:10px;border-radius:50%}
 .cat button{border:0;background:none;color:var(--t2);cursor:pointer;font-size:.9em;padding:0 2px}
@@ -117,6 +118,22 @@ a{color:var(--accent)}
   <section class="card" id="priceCard">
     <div class="head"><h2 id="pTitle">Prijs van je kattenvoer</h2><span class="muted small" id="pUpd"></span></div>
     <div id="pBody" class="muted small">Prijzen laden…</div>
+    <details id="kies"><summary>Ander kattenvoer kiezen</summary>
+      <div style="display:grid;gap:8px;margin-top:8px;max-width:520px">
+        <label class="small">Kattenvoer<br><input id="voer" class="w" list="voerlijst" placeholder="bijv. Royal Canin Indoor 27"></label>
+        <datalist id="voerlijst">
+          <option>Royal Canin Sterilised 37</option><option>Royal Canin Indoor 27</option><option>Royal Canin Fit 32</option>
+          <option>Royal Canin Sensible 33</option><option>Royal Canin Hair &amp; Skin Care</option><option>Royal Canin Light Weight Care</option>
+          <option>Royal Canin Urinary Care</option><option>Royal Canin Sterilised 7+</option><option>Hill's Science Plan Sterilised Cat Adult</option>
+          <option>Purina Pro Plan Sterilised Adult</option><option>Purina ONE Sterilcat</option><option>Perfect Fit Sterile 1+</option>
+          <option>Josera Catelux</option><option>Whiskas 1+ droogvoer</option>
+        </datalist>
+        <label class="small">Zak<br><input id="zak" class="w" list="zaklijst" placeholder="bijv. 10 kg"></label>
+        <datalist id="zaklijst"><option>2 kg</option><option>4 kg</option><option>7 kg</option><option>10 kg</option><option>12 kg</option><option>15 kg</option></datalist>
+        <div><button class="b" onclick="kiesVoer()">Opslaan via GitHub</button></div>
+        <div class="muted small">GitHub opent met een ingevuld bericht; tik daar op <b>Create</b>. Binnen een minuut staat het nieuwe voer in de instellingen, en de volgende ochtend worden de prijzen gezocht.</div>
+      </div>
+    </details>
   </section>
 
   <section class="card">
@@ -171,9 +188,13 @@ a{color:var(--accent)}
     <details id="setup"><summary style="font-size:1em;color:var(--t1);font-weight:600;margin:0">Weegschaal instellen</summary>
     <ol>
       <li>Plateau leeg (geen ton erop):<br><button class="b" onclick="act('tare')">Nulpunt zetten</button></li>
-      <li>Zet iets met een bekend gewicht erop (bijv. een fles met 5 liter water ≈ 5000 g):<br>
-        <input id="cal" type="number" value="5000"> g <button class="b" onclick="act('cal','&g='+v('cal'))">Kalibreren</button></li>
-      <li>Zet de <b>lege</b> ton erop:<br><button class="b" onclick="act('bin')">Dit is de lege ton</button></li>
+      <li>Zet iets met een bekend gewicht erop, zoals een pak suiker of een fles water. Kies of typ het gewicht:<br>
+        <span class="chips"><button class="b sec" onclick="$('cal').value=500">500 g</button><button class="b sec" onclick="$('cal').value=1000">1 kg</button><button class="b sec" onclick="$('cal').value=2000">2 kg</button><button class="b sec" onclick="$('cal').value=5000">5 kg</button></span><br>
+        <input id="cal" type="number" value="1000" min="100"> g <button class="b" onclick="act('cal','&g='+v('cal'))">Kalibreren</button>
+        <div class="muted small">Hoe zwaarder, hoe nauwkeuriger. Een fles van 5 liter weegt met de fles zelf zo'n 5050 g.</div></li>
+      <li>Gewicht van de lege ton. Zet hem leeg op de weegschaal, of vul het gewicht in als je het weet:<br>
+        <button class="b" onclick="act('bin')">Dit is de lege ton</button>
+        <span class="muted small">of</span> <input id="binkg" type="number" step="0.01" min="0.1" placeholder="2,6"> kg <button class="b sec" onclick="act('bin','&g='+Math.round(parseFloat(v('binkg').replace(',','.'))*1000))">Opslaan</button></li>
       <li>Vul de ton. Klaar!</li>
     </ol>
     <div>Melding onder <input id="thr" type="number"> g <button class="b" onclick="act('thr','&g='+v('thr'))">Opslaan</button></div>
@@ -378,7 +399,10 @@ function renderPrices(){const b=$('pBody');
   const w=(P.winkels||[]).slice().sort((x,y)=>(x.prijs||1e9)-(y.prijs||1e9));
   if(w.length)h+=`<details><summary>Alle winkels (${w.length})</summary><table><tr><th>Winkel</th><th class="r">Prijs</th><th class="r">Per kg</th></tr>`+
     w.map(x=>`<tr><td>${link(x.url,x.winkel)}${x.actie?' <span class="muted">· '+esc(x.actie)+'</span>':''}</td><td class="r">${money(x.prijs)}</td><td class="r">${money(x.per_kg)}</td></tr>`).join('')+'</table></details>';
-  b.innerHTML=h}
+  b.innerHTML=h;if(!$('voer').value){$('voer').value=(P.product||'').replace(/\s*\(.*\)\s*$/,'');$('zak').value=P.zak||''}}
+function kiesVoer(){const p=v('voer').trim(),z=v('zak').trim();if(!p||!z){alert('Vul het kattenvoer en de zak in.');return}
+  const body=`Voer: ${p}\nZak: ${z}\n\n(Dit bericht is gemaakt door het kattenvoer-dashboard. De instellingen worden automatisch bijgewerkt.)`;
+  open('https://github.com/Jlmree/Sandbox/issues/new?title='+encodeURIComponent('Kattenvoer kiezen: '+p+', '+z)+'&body='+encodeURIComponent(body),'_blank')}
 async function loadPrices(){try{P=await get(DEMO?'../prijzen/prijzen.json':PRICES);render()}catch(e){}}
 function trend(a,b){const p=(a-b)/b*100;if(Math.abs(p)<3)return 'gelijk aan vorige week';return `<span class="${p>0?'up':'down'}">${p>0?'▲':'▼'} ${nf0.format(Math.abs(p))}%</span> t.o.v. vorige week`}
 function fmtDur(s){return s<60?nf0.format(s)+' s':s<3600?nf0.format(s/60)+' min':nf1.format(s/3600)+' uur'}
