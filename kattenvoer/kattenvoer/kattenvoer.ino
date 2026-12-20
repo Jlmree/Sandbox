@@ -40,9 +40,11 @@ const int      STATUS_HOUR      = 10;     // ...om 10:00
 const int      LOW_REMIND_DAYS  = 3;
 const uint32_t SAMPLE_MS        = 5000;   // elke 5 s een meting
 const int      READS_PER_SAMPLE = 11;     // mediaan van 11 ruwe metingen
-const float    LIFT_G           = 400;    // minder dan dit op het plateau = ton eraf
+const float    LIFT_G           = 400;    // minder dan dit op het plateau = ton eraf (minstens; zie liftLimit())
 const float    REFILL_G         = 800;    // zoveel erbij na terugzetten = bijgevuld
-const int      LOW_SAMPLES      = 360;    // 30 min aanhoudend laag voor de melding
+const uint32_t BUCKET_MS        = 300000; // metingen per 5 minuten samenvatten (laagste stand)
+const int      NB               = 36;     // 36 x 5 min = 3 uur geschiedenis
+const int      LOW_BUCKETS      = 6;      // 30 min aanhoudend laag voor de melding
 const float    RISE_WARN_G      = 500;    // zoveel zwaarder zonder vullen = verdacht
 const char*    TZ_INFO          = "CET-1CEST,M3.5.0,M10.5.0/3";
 
@@ -61,6 +63,7 @@ struct Config {
   float  avgDaily   = 0;      // gemiddeld verbruik (g/dag)
   int    avgDays    = 0;
   float  dayRef     = -1;     // voerstand bij de vorige dagcheck
+  long   dayRefAt   = 0;      // epoch van die dagcheck
   bool   lowActive  = false;
   long   lowSentAt  = 0;      // epoch van laatste "bijna op"-melding
   String topic;               // ntfy-onderwerp
@@ -76,6 +79,7 @@ void saveCfg() {
   prefs.putFloat("avg", cfg.avgDaily);
   prefs.putInt("avgDays", cfg.avgDays);
   prefs.putFloat("dayRef", cfg.dayRef);
+  prefs.putLong("dayRefAt", cfg.dayRefAt);
   prefs.putBool("low", cfg.lowActive);
   prefs.putLong("lowAt", cfg.lowSentAt);
   prefs.putString("topic", cfg.topic);
@@ -108,6 +112,7 @@ void loadCfg() {
   cfg.avgDaily   = prefs.getFloat("avg", 0);
   cfg.avgDays    = prefs.getInt("avgDays", 0);
   cfg.dayRef     = prefs.getFloat("dayRef", -1);
+  cfg.dayRefAt   = prefs.getLong("dayRefAt", 0);
   cfg.lowActive  = prefs.getBool("low", false);
   cfg.lowSentAt  = prefs.getLong("lowAt", 0);
   cfg.topic      = prefs.getString("topic", "");
@@ -162,12 +167,18 @@ bool  sensorOk = false;
 int   sensorFails = 0;
 float ring[5]; int ringN = 0, ringPos = 0;
 float totalG = 0;               // mediaan van de laatste 5 metingen
-int   belowCount = 0, aboveCount = 0, settleCount = 0, lowCount = 0;
+int   belowCount = 0, aboveCount = 0, settleCount = 0;
 long  liftRaw[4]; float liftG[4]; int liftN = 0; bool rezeroDone = false;
 float foodBeforeLift = 0;
-bool  skipNextDaily = false;
-float hourMin = 1e9, lastHourMin = -1;
-uint32_t hourStart = 0, lastSample = 0, lastRetry = 0;
+float hourMin = 1e9;
+// Per 5 minuten de laagste stand. Een kat of iets anders op de ton maakt
+// hem alleen zwaarder, dus het minimum is de echte voerstand.
+float buckets[NB]; int bHead = 0, bCount = 0;
+float curBucketMin = 1e9, levelRef = -1, dayMin = 1e9;
+// Bijvullen zonder optillen herkennen we pas na 3 uur. Zakt het gewicht binnen
+// 3 dagen terug naar de oude stand, dan was het een kat of iets op het deksel.
+struct { bool active; float before; uint32_t at; float dayRef; long dayRefAt; bool lowActive; long lowSentAt; } guess = {};
+uint32_t hourStart = 0, bucketStart = 0, lastSample = 0, lastRetry = 0;
 int   lastDailyYday = -1, lastStatusYday = -1, lastSensorWarnYday = -1;
 long  lastSensorWarnMs = -1;
 bool  bootMsgSent = false;
@@ -175,6 +186,9 @@ float peakFood = 0;
 String lastEvent = "Opgestart";
 
 // ---------- Hulpfuncties ----------
+// Grens "ton eraf": de helft van de lege ton, zodat ook flinke drift geen verwarring geeft.
+float liftLimit() { return cfg.binSet ? std::max(LIFT_G, cfg.bin / 2) : LIFT_G; }
+
 float foodG() { return cfg.binSet ? std::max(0.0f, totalG - cfg.bin) : totalG; }
 
 String kg(float g) {
@@ -262,7 +276,7 @@ void pushRing(float g) {
   totalG = t[ringN / 2];
 }
 
-void sensorWarning(const String& why) {
+void sensorWarning(const String& body) {
   struct tm t;
   if (timeValid() && getLocalTime(&t, 10)) {
     if (t.tm_yday == lastSensorWarnYday) return;   // hoogstens 1x per dag
@@ -271,9 +285,7 @@ void sensorWarning(const String& why) {
     if (lastSensorWarnMs >= 0 && millis() - (uint32_t)lastSensorWarnMs < 86400000UL) return;
     lastSensorWarnMs = millis();
   }
-  notify("Weegschaal controleren",
-         why + " Kijk even in de ton. Til hem zo nodig een halve minuut van de weegschaal om het nulpunt opnieuw te zetten.",
-         "warning", 4);
+  notify("Weegschaal controleren", body, "warning", 4);
 }
 
 void handleLift(long raw, float g) {
@@ -282,7 +294,7 @@ void handleLift(long raw, float g) {
   if (rezeroDone || liftN < 4) return;
   float mn = 1e9, mx = -1e9; long long sum = 0;
   for (int i = 0; i < 4; i++) { mn = std::min(mn, liftG[i]); mx = std::max(mx, liftG[i]); sum += liftRaw[i]; }
-  if (mx - mn < 30 && fabs(g) < LIFT_G) {
+  if (mx - mn < 30 && fabs(g) < liftLimit()) {
     long newZero = (long)(sum / 4);
     float drift = (newZero - cfg.zero) / cfg.factor;
     cfg.zero = newZero; rezeroDone = true;
@@ -292,57 +304,96 @@ void handleLift(long raw, float g) {
   }
 }
 
+void clearBuckets() { bHead = 0; bCount = 0; curBucketMin = 1e9; }
+
+float lastBucket() { return bCount ? buckets[(bHead - 1 + NB) % NB] : foodG(); }
+
+void refillDetected(float before, float after, bool inPlace = false) {
+  guess = { inPlace, before, millis(), cfg.dayRef, cfg.dayRefAt, cfg.lowActive, cfg.lowSentAt };
+  cfg.lowActive = false;
+  cfg.dayRef = after; cfg.dayRefAt = timeValid() ? (long)time(nullptr) : 0;
+  dayMin = 1e9; levelRef = after;
+  saveCfg();
+  String body = "Er kwam " + kg(after - before) + " bij. Nu " + kg(after) + " in de ton.";
+  if (after - before > 16000) body += " Niet bijgevuld? Dan ligt er misschien iets op de ton.";
+  notify("Kattenvoer bijgevuld", body, "cat", 2);
+}
+
 void afterPutBack() {
   float food = foodG();
-  if (food - foodBeforeLift > REFILL_G) {
-    cfg.lowActive = false; cfg.dayRef = food; skipNextDaily = true; lowCount = 0;
-    hourMin = 1e9; lastHourMin = -1;   // oude, lage standen niet meer meetellen
-    saveCfg();
-    notify("Kattenvoer bijgevuld", "Er zit nu " + kg(food) + " in de ton.", "cat", 2);
-  } else {
-    lastEvent = "Ton teruggezet (" + kg(food) + ")";
-  }
+  clearBuckets();
+  if (food - foodBeforeLift > REFILL_G) refillDetected(foodBeforeLift, food);
+  else { levelRef = food; lastEvent = "Ton teruggezet (" + kg(food) + ")"; }
 }
 
 void checkLow() {
-  float food = foodG();
-  if (food < cfg.thr) { if (lowCount < LOW_SAMPLES) lowCount++; }
-  else lowCount = 0;
-  if (food > cfg.thr + REFILL_G && cfg.lowActive) { cfg.lowActive = false; saveCfg(); }
-
+  // Pas melden als de stand 30 minuten lang steeds onder de grens bleef.
+  if (bCount < LOW_BUCKETS) return;
+  for (int i = 1; i <= LOW_BUCKETS; i++) if (buckets[(bHead - i + NB) % NB] >= cfg.thr) return;
+  float food = lastBucket();
   long now = time(nullptr);
-  if (lowCount >= LOW_SAMPLES) {
-    bool first = !cfg.lowActive;
-    bool remind = cfg.lowActive && timeValid() && cfg.lowSentAt > 0 &&
-                  now - cfg.lowSentAt > (long)LOW_REMIND_DAYS * 86400;
-    if (first || remind) {
-      cfg.lowActive = true; cfg.lowSentAt = timeValid() ? now : 0; saveCfg();
-      notify(first ? "Kattenvoer bijna op" : "Kattenvoer nog steeds bijna op",
-             "Nog " + kg(food) + " in de ton" + daysText() + ". Tijd om nieuw voer te halen.",
-             "cat,shopping_cart", 4);
-    }
+  bool first = !cfg.lowActive;
+  bool remind = cfg.lowActive && timeValid() && cfg.lowSentAt > 0 &&
+                now - cfg.lowSentAt > (long)LOW_REMIND_DAYS * 86400;
+  if (first || remind) {
+    cfg.lowActive = true; cfg.lowSentAt = timeValid() ? now : 0; saveCfg();
+    notify(first ? "Kattenvoer bijna op" : "Kattenvoer nog steeds bijna op",
+           "Nog " + kg(food) + " in de ton" + daysText() + ". Tijd om nieuw voer te halen.",
+           "cat,shopping_cart", 4);
   }
 }
 
-void dailyCheck() {
-  if (lastHourMin < 0) return;
-  float day = lastHourMin;   // laagste stand van het afgelopen uur: een kat op de ton telt niet mee
-  float used = -1;
-  if (cfg.dayRef >= 0 && !skipNextDaily) {
-    float delta = cfg.dayRef - day;   // verbruik sinds gisteren
-    if (delta < -RISE_WARN_G) {
-      sensorWarning("De ton lijkt " + kg(-delta) + " zwaarder geworden zonder dat hij is bijgevuld.");
-    } else if (cfg.avgDays >= 3 && delta > std::max(3 * cfg.avgDaily, 400.0f)) {
-      sensorWarning("Er is in een dag " + kg(delta) + " verdwenen, veel meer dan normaal (" +
-                    String((int)cfg.avgDaily) + " g/dag).");
-    } else if (delta >= 0) {
-      cfg.avgDaily = cfg.avgDays == 0 ? delta : 0.7f * cfg.avgDaily + 0.3f * delta;
-      cfg.avgDays++;
-      used = delta;
+void closeBucket() {
+  // Elke 5 minuten: laagste stand opslaan en kijken of er voer bij kwam zonder optillen.
+  if (state != PRESENT || curBucketMin > 1e8 || !cfg.binSet) { curBucketMin = 1e9; return; }
+  buckets[bHead] = curBucketMin; bHead = (bHead + 1) % NB; if (bCount < NB) bCount++;
+  dayMin = std::min(dayMin, curBucketMin);
+  curBucketMin = 1e9;
+  if (bCount >= NB) {
+    float w = 1e9; for (int i = 0; i < NB; i++) w = std::min(w, buckets[i]);   // 3 uur lang minstens zoveel
+    if (levelRef < 0) levelRef = w;
+    else if (w > levelRef + REFILL_G) refillDetected(levelRef, w, true);
+    else if (w < levelRef) levelRef = w;
+  }
+  if (guess.active) {
+    float now = buckets[(bHead - 1 + NB) % NB];
+    if (millis() - guess.at > 3UL * 86400000UL) guess.active = false;      // het was echt bijvullen
+    else if (now < guess.before + REFILL_G) {                               // terug naar de oude stand
+      guess.active = false;
+      cfg.dayRef = guess.dayRef; cfg.dayRefAt = guess.dayRefAt;
+      cfg.lowActive = guess.lowActive; cfg.lowSentAt = guess.lowSentAt;
+      levelRef = now; dayMin = now;
+      saveCfg();
+      notify("Correctie: toch niet bijgevuld", "Het extra gewicht is weer weg; er zat of lag iets op de ton. Nu " +
+             kg(now) + " in de ton.", "cat", 2);
     }
   }
-  skipNextDaily = false;
-  cfg.dayRef = day;
+  checkLow();
+}
+
+void dailyCheck() {
+  if (dayMin > 1e8 || !timeValid()) return;
+  float day = dayMin;            // laagste stand sinds de vorige check
+  long now = time(nullptr);
+  float used = -1;
+  if (cfg.dayRef >= 0 && cfg.dayRefAt > 0) {
+    float days = (now - cfg.dayRefAt) / 86400.0f;
+    if (days < 0.5f) return;     // net bijgevuld of opgestart: morgen pas vergelijken
+    float delta = cfg.dayRef - day;
+    float rate = delta / days;   // verbruik per dag, ook als er een check is overgeslagen
+    if (delta < -RISE_WARN_G) {
+      sensorWarning("De weegschaal geeft " + kg(-delta) + " meer aan dan gisteren, zonder dat er voer bij kwam. "
+                    "Ligt er iets op de ton? Zo niet, til de ton een halve minuut op: dan ijkt hij zichzelf opnieuw.");
+    } else if (cfg.avgDays >= 3 && rate > std::max(3 * cfg.avgDaily, 700.0f)) {
+      sensorWarning("Er is " + kg(delta) + " voer verdwenen, veel meer dan normaal (" + String((int)cfg.avgDaily) +
+                    " g per dag). Gemorst of iets van de ton gehaald? Zo niet, til de ton een halve minuut op: dan ijkt hij zichzelf opnieuw.");
+    } else if (delta >= 0) {
+      cfg.avgDaily = cfg.avgDays == 0 ? rate : 0.7f * cfg.avgDaily + 0.3f * rate;
+      cfg.avgDays++;
+      used = rate;
+    }
+  }
+  cfg.dayRef = day; cfg.dayRefAt = now; dayMin = 1e9;
   saveCfg();
   addDay(day, used);
 }
@@ -366,7 +417,7 @@ void takeSample() {
   long raw;
   if (!readRawMedian(raw)) {
     sensorOk = false;
-    if (++sensorFails == 12) sensorWarning("De weegsensor (HX711) reageert al een minuut niet.");
+    if (++sensorFails == 12) sensorWarning("De weegsensor (HX711) reageert al een minuut niet. Controleer de draadjes tussen de weegcellen, de HX711 en de ESP32.");
     return;
   }
   sensorOk = true; sensorFails = 0;
@@ -377,22 +428,22 @@ void takeSample() {
   switch (state) {
     case PRESENT:
       pushRing(g);
-      if (g < LIFT_G) {
+      if (g < liftLimit()) {
         if (++belowCount >= 3) {
           state = LIFTED; liftN = 0; rezeroDone = false; aboveCount = 0;
+          foodBeforeLift = lastBucket();
           lastEvent = "Ton van de weegschaal getild";
         }
       } else {
         belowCount = 0;
-        foodBeforeLift = foodG();
+        curBucketMin = std::min(curBucketMin, foodG());
         hourMin = std::min(hourMin, foodG());
         peakFood = std::max(peakFood, foodG());
-        if (cfg.binSet) checkLow();
       }
       break;
 
     case LIFTED:
-      if (g > LIFT_G) {
+      if (g > liftLimit()) {
         if (++aboveCount >= 3) { state = SETTLING; settleCount = 0; }
       } else {
         aboveCount = 0;
@@ -401,7 +452,7 @@ void takeSample() {
       break;
 
     case SETTLING:   // 30 s laten uitslingeren na het terugzetten
-      if (g < LIFT_G) { state = LIFTED; aboveCount = 0; break; }
+      if (g < liftLimit()) { state = LIFTED; aboveCount = 0; break; }
       if (++settleCount >= 6) {
         resetRing(g); belowCount = 0; state = PRESENT;
         if (cfg.binSet) afterPutBack();
@@ -566,7 +617,7 @@ void handleAct() {
     server.send(200, "text/plain", "Gekalibreerd.");
   } else if (a == "bin") {
     if (!cfg.calibrated) { server.send(400, "text/plain", "Eerst kalibreren."); return; }
-    cfg.bin = totalG; cfg.binSet = true; cfg.dayRef = -1; cfg.lowActive = false; saveCfg();
+    cfg.bin = totalG; cfg.binSet = true; cfg.dayRef = -1; cfg.lowActive = false; levelRef = -1; clearBuckets(); saveCfg();
     server.send(200, "text/plain", "Lege ton: " + kg(cfg.bin) + ". Vul hem nu maar.");
   } else if (a == "thr") {
     if (g < 100) { server.send(400, "text/plain", "Ongeldige waarde."); return; }
@@ -680,8 +731,12 @@ void loop() {
   }
   if (now - hourStart >= 3600000UL) {
     hourStart = now;
-    if (hourMin < 1e8) { lastHourMin = hourMin; if (cfg.binSet) addHour(hourMin); }
+    if (hourMin < 1e8 && cfg.binSet) addHour(hourMin);
     hourMin = 1e9;
+  }
+  if (now - bucketStart >= BUCKET_MS) {
+    bucketStart = now;
+    closeBucket();
   }
   if (now - lastRetry >= 60000) {
     lastRetry = now;
