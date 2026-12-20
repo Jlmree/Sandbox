@@ -184,7 +184,7 @@ function ago(t){const s=now()-t;if(s<3600)return Math.max(1,Math.round(s/60))+' 
 const d=Math.round(s/86400);return d==1?'gisteren':d+' dagen geleden'}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 // ---------- grafieken (SVG, met hover) ----------
-function niceMax(m){if(m<=0)return 4;const q=m/4,p=Math.pow(10,Math.floor(Math.log10(q))),n=q/p;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p*4}
+function niceMax(m){if(m<=0)return 4;const q=m/4,p=Math.pow(10,Math.floor(Math.log10(q))),n=q/p;return[1,1.5,2,2.5,3,4,5,6,8,10].find(k=>n<=k)*p*4}
 function frame(el,W,H){el.innerHTML='';const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox',`0 0 ${W} ${H}`);
 el.appendChild(s);const tip=document.createElement('div');tip.className='tip';el.appendChild(tip);return{s,tip}}
 function add(s,tag,attrs,text){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;s.appendChild(e);return e}
