@@ -59,6 +59,12 @@ h2{font-size:1em;margin:0}
 .empty{color:var(--t2);font-size:.9em;padding:24px 0;text-align:center}
 .cats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .cat{flex:1;min-width:130px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.best{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+.best .p{font-size:2em;font-weight:750;letter-spacing:-.01em}
+.deal{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:12px;margin:6px 0}
+.deal .tag{background:var(--good);color:#fff;font-size:.75em;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.deal .pr{margin-left:auto;text-align:right;white-space:nowrap}
+s.old{color:var(--t2);font-size:.85em;margin-right:4px}
 .cat .n{display:flex;align-items:center;gap:7px;font-weight:600}
 .cat .n i{width:10px;height:10px;border-radius:50%}
 .cat button{border:0;background:none;color:var(--t2);cursor:pointer;font-size:.9em;padding:0 2px}
@@ -107,6 +113,10 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </div>
 </section>
 <div class="tiles" id="tiles"></div>
+<section class="card" id="priceCard">
+<div class="head"><h2 id="pTitle">Prijs van je kattenvoer</h2><span class="muted small" id="pUpd"></span></div>
+<div id="pBody" class="muted small">Prijzen laden…</div>
+</section>
 <section class="card">
 <div class="head"><h2>Voer in de ton</h2>
 <div class="seg" id="segLevel"><button data-v="14" class="on">14 dagen</button><button data-v="90">90 dagen</button></div></div>
@@ -167,9 +177,10 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </main>
 <script>
 const FW='https://jlmree.github.io/Sandbox/kattenvoer/firmware/';
+const PRICES='https://jlmree.github.io/Sandbox/kattenvoer/prijzen/prijzen.json';
 const DEMO=location.protocol!=='http:'||/[?&]demo/.test(location.search);
 const $=id=>document.getElementById(id),v=id=>$(id).value;
-let A=null,H={h:[],d:[]},E={e:[],v:[]},first=true,lvlRange=14,useRange=30;
+let A=null,H={h:[],d:[]},E={e:[],v:[]},P=null,first=true,lvlRange=14,useRange=30;
 // ---------- opmaak ----------
 const nf1=new Intl.NumberFormat('nl-NL',{minimumFractionDigits:1,maximumFractionDigits:1});
 const nf0=new Intl.NumberFormat('nl-NL',{maximumFractionDigits:0});
@@ -272,10 +283,11 @@ let bag='–',bagS='na 2 keer bijvullen';
 if(rf.length>=2){const iv=[];for(let i=1;i<rf.length;i++)iv.push((rf[i][0]-rf[i-1][0])/86400);bag=nf0.format(iv.reduce((a,b)=>a+b,0)/iv.length)+' dagen';bagS='tussen twee keer bijvullen'}
 else if(avg){bag='± '+nf0.format(12000/avg)+' dagen';bagS='per zak van 12 kg (geschat)'}
 const month=a7!=null?a7*30.4:avg?avg*30.4:null;
+const ppk=A.price>0?A.price:(P&&P.beste&&P.beste.per_kg)||0;
 const vs=E.v.filter(r=>r[0]>now()-7*86400).length;
 const tiles=[
 ['Verbruik per dag',a7!=null?nf0.format(a7)+' g':'–',a7!=null&&p7?trend(a7,p7):'gemiddelde van 7 dagen'],
-['Per maand',month!=null?kg(month):'–',month!=null&&A.price>0?'≈ '+eur.format(month/1000*A.price):'bij dit tempo'],
+['Per maand',month!=null?kg(month):'–',month!=null&&ppk>0?'≈ '+eur.format(month/1000*ppk)+(A.price>0?'':' (beste prijs nu)'):'bij dit tempo'],
 ['Gegeten sinds start',A.eaten>0?kg(A.eaten):'–',A.firstDay?'sinds '+fDate(A.firstDay):''],
 ['Een zak gaat mee',bag,bagS],
 ['Laatst bijgevuld',lastRf?fDate(lastRf[0]):'–',lastRf?ago(lastRf[0])+' · +'+nf1.format(lastRf[2]/10)+' kg':'nog niet gezien'],
@@ -314,9 +326,10 @@ $('lVisits').innerHTML=present.length>1?present.map(i=>`<span><i style="backgrou
 const EVT={1:['🥫','var(--good)',v=>`Bijgevuld: +${nf1.format(v/10)} kg`],2:['⚠️','var(--serious)',v=>`Bijna op (nog ${nf1.format(v/10)} kg)`],
 3:['🔔','var(--serious)',v=>`Herinnering: nog steeds bijna op`],4:['❗','var(--crit)',v=>`Waarschuwing: ${nf1.format(v/10)} kg meer zonder bijvullen`],
 5:['❗','var(--crit)',v=>`Waarschuwing: ${nf1.format(v/10)} kg ineens verdwenen`],6:['🔌','var(--crit)',v=>'Waarschuwing: sensor reageerde niet'],
-7:['↩️','var(--t2)',v=>'Correctie: toch niet bijgevuld'],8:['⚖️','var(--t2)',v=>`Nulpunt automatisch bijgesteld (${v>0?'+':''}${v} g)`],9:['⏻','var(--t2)',v=>'Weegschaal opgestart']};
+7:['↩️','var(--t2)',v=>'Correctie: toch niet bijgevuld'],10:['💶','var(--good)',v=>'Melding: kattenvoer in de aanbieding'],8:['⚖️','var(--t2)',v=>`Nulpunt automatisch bijgesteld (${v>0?'+':''}${v} g)`],9:['⏻','var(--t2)',v=>'Weegschaal opgestart']};
 $('log').innerHTML=E.e.length?E.e.slice().reverse().map(e=>{const d=EVT[e[1]]||['•','var(--t2)',()=>'Gebeurtenis'];
 return `<li><span class="ic" style="color:${d[1]}">${d[0]}</span><span>${d[2](e[2])}</span><span class="when">${e[0]?fFull(e[0]):''}</span></li>`}).join(''):'<li class="muted">Nog geen gebeurtenissen.</li>';
+renderPrices();
 // apparaat
 const rz=E.e.filter(e=>e[1]==8),lastRz=rz[rz.length-1];
 const up=A.uptime>86400?nf0.format(A.uptime/86400)+' dagen':nf0.format(A.uptime/3600)+' uur';
@@ -326,6 +339,22 @@ const dev=[['Sensor',A.sensorOk?'✓ werkt':'✗ reageert niet'],['Toestand',{0:
 ['Wifi',A.rssi+' dBm '+(A.rssi>-67?'(goed)':A.rssi>-77?'(matig)':'(zwak)')],['Aan sinds',up],['Meldingen in wachtrij',A.queue]];
 $('dev').innerHTML=dev.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
 }
+function money(x){return x!=null&&x!==''?eur.format(+x):''}
+function link(u,t){return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}
+function renderPrices(){const b=$('pBody');
+if(!P||!P.bijgewerkt){b.innerHTML='Nog geen prijzen. De prijswaakhond controleert elke ochtend de webshops.';$('pUpd').textContent='';return}
+$('pTitle').textContent='Prijs van '+(P.product||'je kattenvoer')+(P.zak?' ('+P.zak+')':'');
+const t=Date.parse(P.bijgewerkt)/1000;$('pUpd').textContent=t?'bijgewerkt '+ago(t):'';
+let h='';
+if(P.beste)h+=`<div class="best"><span class="p">${money(P.beste.prijs)}</span><span>${P.beste.per_kg?money(P.beste.per_kg)+' per kg · ':''}goedkoopst bij ${link(P.beste.url,P.beste.winkel)}${P.beste.actie?' · <b>'+esc(P.beste.actie)+'</b>':''}</span></div>`;
+const ad=P.aanbiedingen||[];
+h+=ad.length?ad.map(a=>`<div class="deal"><span class="tag">Actie</span><span>${link(a.url,a.winkel)}<br><span class="muted small">${esc(a.actie||'')}${a.geldig_tot?' · t/m '+esc(a.geldig_tot):''}</span></span>
+<span class="pr">${a.normaal?'<s class="old">'+money(a.normaal)+'</s>':''}<b>${money(a.prijs)}</b></span></div>`).join(''):'<div class="muted small">Op dit moment geen aanbiedingen gevonden.</div>';
+const w=(P.winkels||[]).slice().sort((x,y)=>(x.prijs||1e9)-(y.prijs||1e9));
+if(w.length)h+=`<details><summary>Alle winkels (${w.length})</summary><table><tr><th>Winkel</th><th class="r">Prijs</th><th class="r">Per kg</th></tr>`+
+w.map(x=>`<tr><td>${link(x.url,x.winkel)}${x.actie?' <span class="muted">· '+esc(x.actie)+'</span>':''}</td><td class="r">${money(x.prijs)}</td><td class="r">${money(x.per_kg)}</td></tr>`).join('')+'</table></details>';
+b.innerHTML=h}
+async function loadPrices(){try{P=await get(DEMO?'../prijzen/prijzen.json':PRICES);render()}catch(e){}}
 function trend(a,b){const p=(a-b)/b*100;if(Math.abs(p)<3)return 'gelijk aan vorige week';return `<span class="${p>0?'up':'down'}">${p>0?'▲':'▼'} ${nf0.format(Math.abs(p))}%</span> t.o.v. vorige week`}
 function fmtDur(s){return s<60?nf0.format(s)+' s':s<3600?nf0.format(s/60)+' min':nf1.format(s/3600)+' uur'}
 // ---------- gegevens ophalen ----------
@@ -350,7 +379,7 @@ function seg(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest(
 seg('segLevel',v=>lvlRange=v);seg('segUse',v=>useRange=v);
 $('demo').hidden=!DEMO;
 let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(render,150)});
-load(true);if(!DEMO){setInterval(()=>load(false),5000);setInterval(()=>load(true),300000)}
+load(true);loadPrices();setInterval(loadPrices,3600000);if(!DEMO){setInterval(()=>load(false),5000);setInterval(()=>load(true),300000)}
 </script>
 </body>
 </html>)HTML";

@@ -47,6 +47,8 @@ const int      NB               = 36;     // 36 x 5 min = 3 uur geschiedenis
 const int      LOW_BUCKETS      = 6;      // 30 min aanhoudend laag voor de melding
 const float    RISE_WARN_G      = 500;    // zoveel zwaarder zonder vullen = verdacht
 const char*    TZ_INFO          = "CET-1CEST,M3.5.0,M10.5.0/3";
+const char*    PRICES_URL       = "https://jlmree.github.io/Sandbox/kattenvoer/prijzen/prijzen.json";
+const uint32_t PRICE_EVERY_MS   = 3UL * 3600000UL;   // prijzen elke 3 uur ophalen
 
 HX711 scale;
 WebServer server(80);
@@ -217,7 +219,8 @@ float curBucketMin = 1e9, levelRef = -1, dayMin = 1e9;
 // Bijvullen zonder optillen herkennen we pas na 3 uur. Zakt het gewicht binnen
 // 3 dagen terug naar de oude stand, dan was het een kat of iets op het deksel.
 struct { bool active; float before; uint32_t at; float dayRef; long dayRefAt; bool lowActive; long lowSentAt; } guess = {};
-uint32_t hourStart = 0, bucketStart = 0, lastSample = 0, lastRetry = 0;
+uint32_t hourStart = 0, bucketStart = 0, lastSample = 0, lastRetry = 0, lastPriceCheck = 0;
+bool priceChecked = false;
 int   lastDailyYday = -1, lastStatusYday = -1, lastSensorWarnYday = -1;
 long  lastSensorWarnMs = -1;
 bool  bootMsgSent = false;
@@ -290,6 +293,48 @@ void flushQueue() {
     for (int i = 1; i < queueN; i++) queue[i - 1] = queue[i];
     queueN--;
   }
+}
+
+// ---------- Prijzen (gevonden door de dagelijkse prijstaak, via GitHub Pages) ----------
+String jsonField(const String& j, const char* key) {
+  String k = String("\"") + key + "\"";
+  int i = j.indexOf(k);
+  if (i < 0) return "";
+  i = j.indexOf(':', i + k.length());
+  if (i < 0) return "";
+  i++;
+  while (i < (int)j.length() && (j[i] == ' ' || j[i] == '\n' || j[i] == '\r' || j[i] == '\t')) i++;
+  if (i >= (int)j.length() || j[i] != '"') return "";
+  String out;
+  for (i++; i < (int)j.length(); i++) {
+    char c = j[i];
+    if (c == '"') break;
+    if (c == '\\' && i + 1 < (int)j.length()) {
+      char n = j[++i];
+      out += n == 'n' ? '\n' : n == 't' ? ' ' : n;
+    } else out += c;
+  }
+  return out;
+}
+
+void checkPrices() {
+  priceChecked = true;
+  if (WiFi.status() != WL_CONNECTED) return;
+  WiFiClientSecure client;
+  client.setCACert(GH_CA);
+  HTTPClient http;
+  if (!http.begin(client, PRICES_URL)) return;
+  http.setTimeout(8000);
+  int code = http.GET();
+  if (code != 200) { http.end(); return; }
+  String body = http.getString();
+  http.end();
+  String id = jsonField(body, "melding_id");
+  if (id.length() == 0 || id == prefs.getString("dealId", "")) return;
+  prefs.putString("dealId", id);
+  String titel = jsonField(body, "melding_titel");
+  logEvent(EV_DEAL, 0);
+  notify(titel.length() ? titel : String("Kattenvoer in de aanbieding"), jsonField(body, "melding_tekst"), "moneybag", 3);
 }
 
 // ---------- Meten ----------
@@ -747,6 +792,10 @@ void loop() {
   if (now - bucketStart >= BUCKET_MS) {
     bucketStart = now;
     closeBucket();
+  }
+  if ((!priceChecked && now > 120000) || now - lastPriceCheck >= PRICE_EVERY_MS) {
+    lastPriceCheck = now;
+    checkPrices();
   }
   if (now - lastRetry >= 60000) {
     lastRetry = now;

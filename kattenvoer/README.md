@@ -8,6 +8,7 @@ Een weegschaal onder de voerton die een pushbericht op je telefoon stuurt als he
 - **Bijna op:** stuurt een melding met de resterende kilo's en het geschatte aantal dagen. Is de ton na 3 dagen nog steeds niet bijgevuld, dan volgt een herinnering.
 - **Bijgevuld:** merkt dat de ton eraf is geweest en zwaarder terugkwam, en stuurt dan een bevestiging.
 - **Weekoverzicht:** elke zondag om 10:00 de stand en het gemiddelde verbruik.
+- **Aanbiedingen:** een dagelijkse prijswaakhond zoekt de prijs van je kattenvoer op bij Nederlandse webshops (zie [`prijzen/`](prijzen/)). Bij een nieuwe aanbieding stuurt de weegschaal een pushbericht.
 - **Tegen drift:**
   - Telkens als de ton van het plateau wordt getild, zet hij het nulpunt automatisch opnieuw.
   - Elke nacht controleert hij of het verbruik logisch is. Wordt de ton zwaarder zonder bijvullen, of verdwijnt er ineens veel meer dan normaal, dan krijg je de melding *Weegschaal controleren* in plaats van een vals alarm.

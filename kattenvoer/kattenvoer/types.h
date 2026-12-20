@@ -12,5 +12,5 @@ struct __attribute__((packed)) VisitRec { uint32_t t; uint16_t dur; uint8_t kg10
 // Soorten gebeurtenissen in het logboek
 enum EventType : uint8_t {
   EV_REFILL = 1, EV_LOW = 2, EV_REMIND = 3, EV_WARN_RISE = 4, EV_WARN_DROP = 5,
-  EV_WARN_SENSOR = 6, EV_CORRECTION = 7, EV_REZERO = 8, EV_BOOT = 9
+  EV_WARN_SENSOR = 6, EV_CORRECTION = 7, EV_REZERO = 8, EV_BOOT = 9, EV_DEAL = 10
 };
