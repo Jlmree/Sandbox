@@ -1,11 +1,352 @@
 {
-  "bijgewerkt": "",
-  "product": "Royal Canin Sterilised 37",
+  "bijgewerkt": "2026-12-20T13:33:46+01:00",
+  "product": "Royal Canin Sterilised 37 (droogvoer voor katten)",
   "zak": "10 kg",
-  "beste": null,
-  "winkels": [],
-  "aanbiedingen": [],
-  "melding_id": "",
-  "melding_titel": "",
-  "melding_tekst": ""
+  "beste": {
+    "winkel": "ranzijn.nl",
+    "prijs": 64.56,
+    "per_kg": 5.38,
+    "url": "https://www.folderz.nl/winkels/ranzijn/aanbiedingen/royal-canin-aanbieding-3066576/",
+    "actie": "Folderactie 15% korting op Royal Canin 12 kg (10+2 kg gratis), alle soorten; via folder (folderz.nl), winkelpagina niet te openen"
+  },
+  "winkels": [
+    {
+      "winkel": "ranzijn.nl",
+      "prijs": 64.56,
+      "normaal": 75.95,
+      "per_kg": 5.38,
+      "actie": "Folderactie 15% korting op Royal Canin 12 kg (10+2 kg gratis), alle soorten; via folder (folderz.nl), winkelpagina niet te openen",
+      "url": "https://www.folderz.nl/winkels/ranzijn/aanbiedingen/royal-canin-aanbieding-3066576/"
+    },
+    {
+      "winkel": "faunadiertotaal.nl",
+      "prijs": 65.41,
+      "normaal": 76.95,
+      "per_kg": 6.54,
+      "actie": "15% korting",
+      "url": "https://www.faunadiertotaal.nl/royal-canin-kattenvoer-sterilised-37-10-kg-1"
+    },
+    {
+      "winkel": "dierenwereldxl.nl",
+      "prijs": 65.41,
+      "normaal": 76.95,
+      "per_kg": 6.54,
+      "actie": "15% korting",
+      "url": "https://www.dierenwereldxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg"
+    },
+    {
+      "winkel": "deboerdierenruiter.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "per_kg": 6.71,
+      "actie": "15% korting",
+      "url": "https://www.deboerdierenruiter.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg"
+    },
+    {
+      "winkel": "zooveel.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "per_kg": 6.71,
+      "actie": "15% korting",
+      "url": "https://www.zooveel.nl/royal-canin-kattenvoer-sterilised-37-10-kg"
+    },
+    {
+      "winkel": "diebo.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "per_kg": 6.71,
+      "actie": "15% korting",
+      "url": "https://www.diebo.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg"
+    },
+    {
+      "winkel": "hoodiedierxl.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "per_kg": 6.71,
+      "actie": "15% korting",
+      "url": "https://www.hoodiedierxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg"
+    },
+    {
+      "winkel": "animalcenter.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "per_kg": 6.71,
+      "actie": "15% korting (niet op voorraad)",
+      "url": "https://www.animalcenter.nl/royal-canin-kattenvoer-sterilised-37-10-kg-1"
+    },
+    {
+      "winkel": "avodierenruiter.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "per_kg": 6.71,
+      "actie": "15% korting (niet op voorraad)",
+      "url": "https://www.avodierenruiter.nl/royal-canin-kattenvoer-sterilised-37-10-kg"
+    },
+    {
+      "winkel": "petfooddiscount.nl",
+      "prijs": 82.95,
+      "normaal": 116.69,
+      "per_kg": 6.91,
+      "actie": "10 kg + 2 kg gratis (bonusbag), van € 116,69 voor € 82,95",
+      "url": "https://www.petfooddiscount.nl/product/2229/royal-canin-sterilised-37-regular-10-kg-kattenvoer"
+    },
+    {
+      "winkel": "welkoop.nl",
+      "prijs": 69.66,
+      "normaal": 81.95,
+      "per_kg": 6.97,
+      "actie": "15% korting",
+      "url": "https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317"
+    },
+    {
+      "winkel": "de-welpenhoeve.nl",
+      "prijs": 73.0,
+      "normaal": null,
+      "per_kg": 7.3,
+      "actie": "",
+      "url": "https://www.de-welpenhoeve.nl/royal-canin-sterilised-37-10-kg-21308/"
+    },
+    {
+      "winkel": "petgamma.com",
+      "prijs": 88.99,
+      "normaal": null,
+      "per_kg": 7.42,
+      "actie": "12 kg (10 + 2 kg gratis)",
+      "url": "https://www.petgamma.com/nl/p/royal-canin-sterilised-10-2-kg-gratis"
+    },
+    {
+      "winkel": "zoomalia.nl",
+      "prijs": 76.99,
+      "normaal": null,
+      "per_kg": 7.7,
+      "actie": "",
+      "url": "https://www.zoomalia.nl/dierenwinkel/royal-canin-sterilised-37-voor-gesteriliseerde-volwassen-katten-van-1-tot-7-jaar-p-11582.html"
+    },
+    {
+      "winkel": "pharmapets.nl",
+      "prijs": 80.25,
+      "normaal": null,
+      "per_kg": 8.03,
+      "actie": "",
+      "url": "https://www.pharmapets.nl/royal-canin-sterilised-kattenvoer-10kg.html"
+    },
+    {
+      "winkel": "zooplus.nl",
+      "prijs": 80.99,
+      "normaal": null,
+      "per_kg": 8.1,
+      "actie": "",
+      "url": "https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin/royal_canin/50376"
+    },
+    {
+      "winkel": "bitiba.nl",
+      "prijs": 80.99,
+      "normaal": null,
+      "per_kg": 8.1,
+      "actie": "",
+      "url": "https://www.bitiba.nl/shop/katten/kattenvoer_droog/royal_canin/royal_canin/398263"
+    },
+    {
+      "winkel": "bol.com",
+      "prijs": 81.19,
+      "normaal": null,
+      "per_kg": 8.12,
+      "actie": "",
+      "url": "https://www.bol.com/nl/nl/f/royal-canin-sterilised-37/9200000011209276/"
+    },
+    {
+      "winkel": "amazon.nl",
+      "prijs": 83.99,
+      "normaal": null,
+      "per_kg": 8.4,
+      "actie": "",
+      "url": "https://www.vergelijk.nl/katten_voer/royal_canin/10_2kg_sterilised_37_kattenvoer_droog_25640872/ (prijs via vergelijk.nl, amazon.nl niet te openen)"
+    },
+    {
+      "winkel": "intratuin.nl",
+      "prijs": 84.99,
+      "normaal": null,
+      "per_kg": 8.5,
+      "actie": "",
+      "url": "https://www.intratuin.nl/royal-canin-kattenvoer-brokken-sterilised-37-10-kg.html"
+    },
+    {
+      "winkel": "medpets.nl",
+      "prijs": 85.95,
+      "normaal": null,
+      "per_kg": 8.6,
+      "actie": "",
+      "url": "https://www.medpets.nl/royal-canin-sterilised-37-kattenvoer"
+    },
+    {
+      "winkel": "catsclusive.nl",
+      "prijs": 113.95,
+      "normaal": null,
+      "per_kg": 11.39,
+      "actie": "",
+      "url": "https://www.catsclusive.nl/royal-canin-droogvoer/royal-canin-sterilised-37-10-kg"
+    }
+  ],
+  "gecontroleerd": [
+    "ah.nl",
+    "amazon.nl",
+    "animalcenter.nl",
+    "avodierenruiter.nl",
+    "bitiba.nl",
+    "boerenbond.nl",
+    "bol.com",
+    "brekz.nl",
+    "catsclusive.nl",
+    "de-welpenhoeve.nl",
+    "deboerdierenruiter.nl",
+    "diebo.nl",
+    "dierenspeciaalzaakhereba.nl",
+    "dierenwereldxl.nl",
+    "dierspecialist.nl",
+    "discus.nl",
+    "faunadiertotaal.nl",
+    "gamma.nl",
+    "groenrijk.nl",
+    "hoodiedierxl.nl",
+    "hornbach.nl",
+    "huisdieren.nl",
+    "huisdiervoordeelshop.nl",
+    "intratuin.nl",
+    "jumbo.com",
+    "karwei.nl",
+    "kaufland.nl",
+    "maxizoo.nl",
+    "medpets.nl",
+    "osdorp.nl",
+    "petfooddiscount.nl",
+    "petgamma.com",
+    "petsonic.com",
+    "petsplace.nl",
+    "pharmapets.nl",
+    "praxis.nl",
+    "ranzijn.nl",
+    "royalcanin.com/nl",
+    "saschadiertotaal.nl",
+    "supersales.nl",
+    "tuincentrum.nl",
+    "welkoop.nl",
+    "zoomalia.nl",
+    "zooplus.nl",
+    "zooveel.nl"
+  ],
+  "aanbiedingen": [
+    {
+      "id": "ranzijn.nl-64.56",
+      "winkel": "ranzijn.nl",
+      "prijs": 64.56,
+      "normaal": 75.95,
+      "actie": "Folderactie 15% korting op Royal Canin 12 kg (10+2 kg gratis), alle soorten; via folder (folderz.nl), winkelpagina niet te openen",
+      "geldig_tot": "2027-01-02",
+      "url": "https://www.folderz.nl/winkels/ranzijn/aanbiedingen/royal-canin-aanbieding-3066576/",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "faunadiertotaal.nl-65.41",
+      "winkel": "faunadiertotaal.nl",
+      "prijs": 65.41,
+      "normaal": 76.95,
+      "actie": "15% korting",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.faunadiertotaal.nl/royal-canin-kattenvoer-sterilised-37-10-kg-1",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "dierenwereldxl.nl-65.41",
+      "winkel": "dierenwereldxl.nl",
+      "prijs": 65.41,
+      "normaal": 76.95,
+      "actie": "15% korting",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.dierenwereldxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "deboerdierenruiter.nl-67.11",
+      "winkel": "deboerdierenruiter.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "actie": "15% korting",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.deboerdierenruiter.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "zooveel.nl-67.11",
+      "winkel": "zooveel.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "actie": "15% korting",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.zooveel.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "diebo.nl-67.11",
+      "winkel": "diebo.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "actie": "15% korting",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.diebo.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "hoodiedierxl.nl-67.11",
+      "winkel": "hoodiedierxl.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "actie": "15% korting",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.hoodiedierxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "animalcenter.nl-67.11",
+      "winkel": "animalcenter.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "actie": "15% korting (niet op voorraad)",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.animalcenter.nl/royal-canin-kattenvoer-sterilised-37-10-kg-1",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "avodierenruiter.nl-67.11",
+      "winkel": "avodierenruiter.nl",
+      "prijs": 67.11,
+      "normaal": 78.95,
+      "actie": "15% korting (niet op voorraad)",
+      "geldig_tot": "2027-01-05",
+      "url": "https://www.avodierenruiter.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "welkoop.nl-69.66",
+      "winkel": "welkoop.nl",
+      "prijs": 69.66,
+      "normaal": 81.95,
+      "actie": "15% korting",
+      "geldig_tot": "",
+      "url": "https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317",
+      "gevonden": "2026-12-20"
+    },
+    {
+      "id": "petfooddiscount.nl-82.95",
+      "winkel": "petfooddiscount.nl",
+      "prijs": 82.95,
+      "normaal": 116.69,
+      "actie": "10 kg + 2 kg gratis (bonusbag), van € 116,69 voor € 82,95",
+      "geldig_tot": "",
+      "url": "https://www.petfooddiscount.nl/product/2229/royal-canin-sterilised-37-regular-10-kg-kattenvoer",
+      "gevonden": "2026-12-20"
+    }
+  ],
+  "melding_id": "2026-12-20-ranzijn.nl-64.56+faunadiertotaal.nl-65.41+dierenwereldxl.nl-65.41+deboerdierenruiter.nl-67.11+zooveel.nl-67.11+diebo.nl-67.11+hoodiedierxl.nl-67.11+animalcenter.nl-67.11+avodierenruiter.nl-67.11+welkoop.nl-69.66+petfooddiscount.nl-82.95",
+  "melding_titel": "Kattenvoer in de aanbieding",
+  "melding_tekst": "ranzijn.nl: € 64,56 (normaal € 75,95) – Folderactie 15% korting op Royal Canin 12 kg (10+2 kg gratis), alle soorten, t/m 02-01\nfaunadiertotaal.nl: € 65,41 (normaal € 76,95) – 15% korting, t/m 05-01\ndierenwereldxl.nl: € 65,41 (normaal € 76,95) – 15% korting, t/m 05-01\n+ 8 andere aanbiedingen, o.a. welkoop.nl € 69,66"
 }
