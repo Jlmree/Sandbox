@@ -31,7 +31,7 @@
   .getallen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 4px 0 16px; }
   .getallen b { display: block; font-size: 1.7em; font-variant-numeric: tabular-nums; }
   .getallen span { color: var(--m); font-size: .9em; }
-  #melding { min-height: 3em; margin: 12px 0 0; }
+  #melding { min-height: 1.5em; margin: 0; }
 </style>
 </head>
 <body>
@@ -72,6 +72,7 @@
       <button id="drift" disabled>Drifttest (1 min)</button>
     </div>
     <div id="status" role="status">Niet verbonden.</div>
+    <p id="melding" role="status"></p>
     <canvas id="beeld" aria-label="Hoofd dat meebeweegt met de sensor, als in een spiegel"></canvas>
     <div class="getallen">
       <div><b id="y">–</b><span>links / rechts</span></div>
@@ -80,7 +81,6 @@
     </div>
     <p class="muted">Het hoofd beweegt als in een spiegel. Zit de sensor op je koptelefoon, kies dan één keer <b>Montage inleren</b>: kijk recht vooruit, klik, en knik omlaag. Daarna maakt het niet uit hoe hij gemonteerd zit.</p>
     <p class="muted">Op de ESP32 zelf: <b>BOOT</b> kort indrukken is centreren, 2 seconden vasthouden is montage inleren.</p>
-    <p id="melding" role="status"></p>
   </section>
 
   <p class="muted"><a href="https://github.com/Jlmree/Sandbox/tree/main/headtracker">Broncode en uitleg op GitHub</a></p>
