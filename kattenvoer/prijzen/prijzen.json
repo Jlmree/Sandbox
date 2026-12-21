@@ -115,28 +115,12 @@
       "url": "https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin"
     },
     {
-      "winkel": "petsplace.nl",
-      "prijs": 81.95,
-      "normaal": null,
-      "per_kg": 6.83,
-      "actie": "12 kg-zak voor dezelfde prijs als 10 kg (berekend uit de kiloprijs op de pagina)",
-      "url": "https://www.petsplace.nl/royal-canin-sterilised-37-kattenvoer-m-3182550737555-pps"
-    },
-    {
       "winkel": "petfooddiscount.nl",
       "prijs": 82.95,
       "normaal": 116.69,
       "per_kg": 6.91,
       "actie": "10 kg + 2 kg gratis (bonusbag), van € 116,69 voor € 82,95",
       "url": "https://www.petfooddiscount.nl/product/2229/royal-canin-sterilised-37-regular-10-kg-kattenvoer"
-    },
-    {
-      "winkel": "welkoop.nl",
-      "prijs": 69.66,
-      "normaal": 81.95,
-      "per_kg": 6.97,
-      "actie": "15% korting",
-      "url": "https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317"
     },
     {
       "winkel": "medpets.nl",
@@ -209,6 +193,22 @@
       "per_kg": 8.12,
       "actie": "",
       "url": "https://www.bol.com/nl/nl/f/royal-canin-sterilised-37/9200000011209276/"
+    },
+    {
+      "winkel": "petsplace.nl",
+      "prijs": 81.95,
+      "normaal": null,
+      "per_kg": 8.2,
+      "actie": "",
+      "url": "https://www.petsplace.nl/royal-canin-sterilised-37-kattenvoer-m-3182550737555-pps"
+    },
+    {
+      "winkel": "welkoop.nl",
+      "prijs": 81.95,
+      "normaal": null,
+      "per_kg": 8.2,
+      "actie": "",
+      "url": "https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317"
     },
     {
       "winkel": "amazon.nl",
@@ -431,16 +431,6 @@
       "actie": "10 kg + 2 kg gratis (bonusbag), van € 116,69 voor € 82,95",
       "geldig_tot": "",
       "url": "https://www.petfooddiscount.nl/product/2229/royal-canin-sterilised-37-regular-10-kg-kattenvoer",
-      "gevonden": "2026-12-20"
-    },
-    {
-      "id": "welkoop.nl-69.66",
-      "winkel": "welkoop.nl",
-      "prijs": 69.66,
-      "normaal": 81.95,
-      "actie": "15% korting",
-      "geldig_tot": "",
-      "url": "https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317",
       "gevonden": "2026-12-20"
     },
     {
