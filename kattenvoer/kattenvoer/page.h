@@ -237,7 +237,7 @@ const fDate=t=>d0(t).toLocaleDateString('nl-NL',{day:'numeric',month:'short'});
 const fDay=t=>d0(t).toLocaleDateString('nl-NL',{weekday:'short',day:'numeric',month:'short'});
 const fFull=t=>d0(t).toLocaleString('nl-NL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const now=()=>A&&A.now>1.7e9?A.now:Date.now()/1000;
-function ago(t){const s=now()-t;if(s<3600)return Math.max(1,Math.round(s/60))+' min geleden';if(s<86400)return Math.round(s/3600)+' uur geleden';
+function ago(t,real){const s=(real?Date.now()/1000:now())-t;if(s<3600)return Math.max(1,Math.round(s/60))+' min geleden';if(s<86400)return Math.round(s/3600)+' uur geleden';
 const d=Math.round(s/86400);return d==1?'gisteren':d+' dagen geleden'}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 // ---------- grafieken (SVG, met hover) ----------
@@ -419,7 +419,7 @@ function link(u,t){return u?`<a href="${esc(u)}" target="_blank" rel="noopener">
 function renderPrices(){const b=$('pBody');
 if(!P||!P.bijgewerkt){b.innerHTML='Nog geen prijzen. De prijswaakhond controleert elke ochtend de webshops.';$('pUpd').textContent='';return}
 $('pTitle').textContent='Prijs van '+(P.product||'je kattenvoer')+(P.zak?' ('+P.zak+')':'');
-const t=Date.parse(P.bijgewerkt)/1000,nc=(P.gecontroleerd||[]).length;$('pUpd').textContent=(nc?nc+' winkels bekeken · ':'')+(t?'bijgewerkt '+ago(t):'');
+const t=Date.parse(P.bijgewerkt)/1000,nc=(P.gecontroleerd||[]).length;$('pUpd').textContent=(nc?nc+' winkels bekeken · ':'')+(t?'bijgewerkt '+ago(t,true):'');
 let h='';
 if(P.beste)h+=`<div class="best"><span class="p">${money(P.beste.prijs)}</span><span>${P.beste.per_kg?money(P.beste.per_kg)+' per kg · ':''}goedkoopst bij ${link(P.beste.url,P.beste.winkel)}${P.beste.actie?' · <b>'+esc(P.beste.actie)+'</b>':''}</span></div>`;
 const ad=P.aanbiedingen||[];
