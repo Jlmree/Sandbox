@@ -61,10 +61,10 @@ cat > "$BIN/headtracker" <<'EOF'
 #!/usr/bin/env bash
 # Start het doorgeefprogramma en opentrack samen. Opties (--via usb, --via wifi, ...) gaan naar het doorgeefprogramma.
 M="$HOME/.local/share/headtracker"
-python3 "$M/brug.py" "$@" &
+/usr/bin/python3 "$M/brug.py" "$@" <&0 &
 BRUG=$!
 trap 'kill $BRUG 2>/dev/null' EXIT
-"$M/opentrack/bin/opentrack" 2>/dev/null
+"$M/opentrack/bin/opentrack" 2>/dev/null </dev/null
 EOF
 chmod +x "$BIN/headtracker"
 cat > "$MENU/headtracker.desktop" <<EOF

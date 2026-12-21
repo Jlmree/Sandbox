@@ -26,6 +26,7 @@ try:
     esp.sendto(b'{"t":"d","y":30.5,"p":-12.25,"r":4,"s":0,"k":0}\n', pc)
     pose = struct.unpack("<6d", ot.recv(48)); print("opentrack ontvangt:", pose)
     assert pose == (0, 0, 0, 30.5, -12.25, 4)
+    berichten = [esp.recv(16) for _ in range(2)]; print("ESP32 ontvangt:", berichten); assert b"HT?c" in berichten
 finally:
     p.terminate()
 print("Alles goed")

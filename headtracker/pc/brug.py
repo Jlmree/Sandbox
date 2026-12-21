@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Geeft de hoofdbeweging van de ESP32 (USB of wifi) door aan opentrack (UDP 127.0.0.1:4242)."""
-import argparse, json, math, socket, struct, sys, time
+import argparse, json, math, socket, struct, sys, threading, time
 
 OPENTRACK = ("127.0.0.1", 4242)
 ESP_POORT = 4243
@@ -55,6 +55,9 @@ class Usb:
         self.buf = self.buf[-2000:]
         return klaar
 
+    def centreer(self):
+        self.s.write(b"c")
+
     def sluit(self):
         self.s.close()
 
@@ -79,6 +82,9 @@ class Wifi:
             return self.s.recv(1024).split(b"\n")
         except socket.timeout:
             return []
+
+    def centreer(self):
+        self.s.sendto(b"HT?c", self.doel)
 
     def sluit(self):
         self.s.close()
@@ -111,6 +117,11 @@ def verbind(a, gemeld):
     return Wifi(a.adres)
 
 
+def luister_enter(wens):
+    for _ in sys.stdin:
+        wens.set()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--via", choices=["auto", "usb", "wifi"], default="auto", help="standaard: USB als die er is, anders wifi")
@@ -120,6 +131,9 @@ def main():
     a = ap.parse_args()
     uit = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     drift, gemeld = Drift(), {}
+    wens = threading.Event()  # centreren gevraagd
+    threading.Thread(target=luister_enter, args=(wens,), daemon=True).start()
+    eerste = True
     print("Headtracker zoeken…", flush=True)
     while True:
         bron = verbind(a, gemeld)
@@ -147,9 +161,15 @@ def main():
                     if not actief:
                         actief = True
                         gemeld.clear()
-                        print(f"Verbonden via {bron.naam}.", flush=True)
+                        print(f"Verbonden via {bron.naam}. Centreren: kijk vooruit en druk hier op Enter, of kort op BOOT.", flush=True)
+                        if eerste:
+                            eerste = False
+                            wens.set()
                     yaw = m["y"] if a.geen_driftcorrectie else drift.stap(m["y"], laatste)
                     uit.sendto(struct.pack("<6d", 0, 0, 0, yaw, m["p"], m["r"]), OPENTRACK)
+                if actief and wens.is_set():
+                    wens.clear()
+                    bron.centreer()
                 nu = time.monotonic()
                 if nu - laatste > 5:
                     if actief:
