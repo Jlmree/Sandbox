@@ -11,15 +11,12 @@ def walk(o,n=''):
         n=o.get('name') if isinstance(o.get('name'),str) else n
         if 'price' in o: print('  P',n,'|',{k:o.get(k) for k in('price','sku','gtin13','availability','priceValidUntil','@type','priceType','url') if o.get(k)})
         for k,v in o.items(): walk(v,n)
-def ctx(h,p,a,z,mx=3):
+def ctx(h,p,a,z,mx=6):
     for i,m in enumerate(re.finditer(p,h)):
         if i>=mx: break
         print('  C',re.sub(r'\s+',' ',h[max(0,m.start()-a):m.end()+z]))
-L={l['winkel']+str(l['kg']):l['url'] for l in json.load(open('kattenvoer/prijzen/links.json'))['links']}
-X={'faunadiertotaal.nl10':(r'76[,.]95|op voorraad',300,300),'animalcenter.nl10':(r'78[,.]95|(?i:op voorraad)',300,300),'willemsedierenvoeders.nl10':(r'(?i)af te halen|op voorraad',200,200),
-'zooplus.nl12':(r'97[,.]19|3182550773928',500,500),'zooplus.nl10':(r'"80\.99"|80[.,]99',300,300),'petsplace.nl12':(r'81[.,]95|"12 ?kg|10 ?kg"',300,400),
-'welkoop.nl10':(r'69[.,]66',500,300),'medpets.nl12':(r'85[.,]95|10\+2',300,300),'de-welpenhoeve.nl10':(r'73[.,]00|(?i:in stock|beschikbaar)',200,200),'bitiba.nl10':(r'80[.,]99',300,300),
-'brekz.nl10':(r'86[.,]59',200,300),'royalcanin.com/nl10':(r'(?i)"size":"?10|8[,.]42',300,400),'intratuin.nl10':(r'84[.,]99|old-price',200,200),'petfooddiscount.nl12':(r'(?i)op voorraad',200,200),'hornbach.nl10':(r'<body',0,1500)}
+L={'welkoop':'https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317','zooplus12':'https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin','zooplus10':'https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin/royal_canin/50376','bcc12':'https://www.bcc.nl/product/10-2-kg-gratis-12-kg-royal-canin-droogvoer-katten-sterilised-37-10-kg-2-kg','vergelijk10':'https://www.vergelijk.nl/katten_voer/royal_canin/10_2kg_sterilised_37_kattenvoer_droog_25640872/'}
+X={'welkoop':(r'81[.,]95|69[.,]66(?!\d)|15 ?%',250,350),'zooplus12':(r'97[,.]19|3182550773928',500,500),'zooplus10':(r'80[.,]99',300,300),'bcc12':(r'88[.,]99|91[.,]86',500,300),'vergelijk10':(r'81[.,]19|83[.,]99',500,300)}
 for k,(p,a,z) in X.items():
     print('\n#####',k)
     try: h=get(L[k])

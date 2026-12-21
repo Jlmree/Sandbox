@@ -11,3 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -u kattenvoer/tools/verken.py
+        continue-on-error: true
+      - run: python3 -u kattenvoer/tools/prijswaakhond.py --uit /tmp/proef.json
+      - run: cat /tmp/proef.json
