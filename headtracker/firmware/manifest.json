@@ -1,8 +1,13 @@
 {
   "name": "Headtracker",
-  "version": "2026.12.21-765e630",
+  "version": "2026.12.21-c151536",
   "new_install_prompt_erase": true,
   "builds": [
-    { "chipFamily": "ESP32", "parts": [ { "path": "headtracker.bin", "offset": 0 } ] }
+    { "chipFamily": "ESP32", "parts": [
+      { "path": "bootloader.bin", "offset": 4096 },
+      { "path": "partitions.bin", "offset": 32768 },
+      { "path": "boot_app0.bin", "offset": 57344 },
+      { "path": "headtracker.bin", "offset": 65536 }
+    ] }
   ]
 }
