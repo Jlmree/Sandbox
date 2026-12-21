@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Headtracker – testversie</title>
+<title>Headtracker</title>
 <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 <style>
   :root { --a:#1f6f9c; --bg:#f3f6f8; --c:#fff; --t:#1b2329; --m:#5d6a73; --l:#d5dde3; --goed:#1d7f4b; --fout:#b3382c; }
@@ -31,12 +31,16 @@
   .getallen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 4px 0 16px; }
   .getallen b { display: block; font-size: 1.7em; font-variant-numeric: tabular-nums; }
   .getallen span { color: var(--m); font-size: .9em; }
+  label { display: block; margin: 0 0 12px; }
+  input { display: block; width: 100%; max-width: 340px; font: inherit; padding: 9px 11px; margin-top: 4px; border: 1px solid var(--l); border-radius: 8px; background: var(--bg); color: var(--t); }
+  input:focus-visible { outline: 3px solid var(--a); outline-offset: 1px; }
+  pre { overflow-x: auto; background: #8882; padding: 12px 14px; border-radius: 8px; } pre code { background: none; padding: 0; }
   #melding { min-height: 1.5em; margin: 0; }
 </style>
 </head>
 <body>
   <h1>Headtracker</h1>
-  <p class="lead">Testversie: controleert de sensor en laat je hoofdbeweging live zien.</p>
+  <p class="lead">Je hoofdbeweging in je vliegsimulator, met een ESP32 en een bewegingssensor.</p>
 
   <section>
     <h2>1. Aansluiten</h2>
@@ -58,7 +62,7 @@
       <span slot="unsupported">Deze browser kan geen USB-apparaten aansturen. Open deze pagina in Chrome, Chromium of Edge op een computer.</span>
       <span slot="not-allowed">Open deze pagina via https.</span>
     </esp-web-install-button>
-    <p class="muted">Kies de poort met <i>CP2102</i>. Dit vervangt de software die nu op de ESP32 staat. <span id="ver"></span></p>
+    <p class="muted">Kies de poort met <i>CP2102</i>. Update je een bestaande headtracker, vink <i>Erase device</i> dan niet aan: je wifi en montage blijven dan bewaard. <span id="ver"></span></p>
     <p class="muted">Blijft het hangen op "Connecting"? Houd dan <b>BOOT</b> op de ESP32 ingedrukt tot het installeren begint.</p>
   </section>
 
@@ -81,6 +85,27 @@
     </div>
     <p class="muted">Het hoofd beweegt als in een spiegel. Zit de sensor op je koptelefoon, kies dan één keer <b>Montage inleren</b>: kijk recht vooruit, klik, en knik omlaag. Daarna maakt het niet uit hoe hij gemonteerd zit.</p>
     <p class="muted">Op de ESP32 zelf: <b>BOOT</b> kort indrukken is centreren, 2 seconden vasthouden is montage inleren.</p>
+  </section>
+
+  <section>
+    <h2>4. Wifi (niet verplicht)</h2>
+    <p>Met wifi hoeft de ESP32 niet aan je pc: een powerbank of USB-lader is genoeg. Verbind eerst via USB bij stap 3.</p>
+    <form id="wifi" autocomplete="off">
+      <label>Netwerknaam (2,4 GHz)<input id="ssid" maxlength="32" required></label>
+      <label>Wachtwoord<input id="pass" type="password" maxlength="63" autocomplete="off"></label>
+      <button id="wifiknop" disabled>Opslaan op de ESP32</button>
+    </form>
+    <p id="wifistatus" role="status" class="muted">Nog niet verbonden via USB.</p>
+    <p class="muted">Je wachtwoord gaat alleen over de USB-kabel naar de ESP32, niet naar deze website.</p>
+  </section>
+
+  <section>
+    <h2>5. Koppelen aan je spel (Linux Mint)</h2>
+    <p>Dit installeert opentrack en het programma dat je hoofdbeweging doorgeeft. Plak het in een terminal:</p>
+    <pre><code>wget -O /tmp/headtracker.sh https://raw.githubusercontent.com/Jlmree/Sandbox/main/headtracker/pc/installeer.sh
+bash /tmp/headtracker.sh</code></pre>
+    <p>Open daarna <b>Headtracker</b> in het menu en klik in opentrack op <b>Start</b>. Een USB-kabel gaat voor; zonder kabel zoekt hij de ESP32 via wifi.</p>
+    <p class="muted">Kies hierboven eerst <b>Verbreken</b>: de browser en opentrack kunnen de USB-poort niet tegelijk gebruiken.</p>
   </section>
 
   <p class="muted"><a href="https://github.com/Jlmree/Sandbox/tree/main/headtracker">Broncode en uitleg op GitHub</a></p>
@@ -138,6 +163,7 @@ async function lees() {
     $('verbind').textContent = 'Verbinden';
     knoppen.forEach(k => $(k).disabled = true);
     status('Niet verbonden.');
+    $('wifiknop').disabled = true; $('wifistatus').textContent = 'Nog niet verbonden via USB.';
   }
 }
 async function sluit() { if (reader) await reader.cancel().catch(() => {}); }
@@ -164,6 +190,10 @@ function verwerk(regel) {
 }
 
 function toonInfo() {
+  const kan = 'wifi' in info;
+  $('wifiknop').disabled = !kan;
+  $('wifistatus').textContent = !kan ? 'Installeer eerst de nieuwste versie (stap 2).' :
+    ['Wifi is nog niet ingesteld.', 'Verbinden met wifi… Duurt het lang? Controleer naam en wachtwoord.', `Wifi werkt (${info.ip}). De USB-kabel naar je pc mag eruit.`][info.wifi];
   knoppen.forEach(k => $(k).disabled = !(info.sensor && info.gekal) || (k === 'drift' && drift));
   if (!info.sensor) return status('De ESP32 werkt, maar vindt de sensor niet. Controleer de vier draden (stap 1).', 'fout');
   if (!info.gekal) return status('Sensor gevonden. Leg hem een paar seconden stil neer.');
@@ -191,6 +221,11 @@ $('verbind').onclick = verbind;
 $('centreer').onclick = () => stuur('c');
 $('knik').onclick = () => stuur('k');
 $('drift').onclick = startDrift;
+$('wifi').onsubmit = e => {
+  e.preventDefault();
+  stuur('w' + $('ssid').value + '\t' + $('pass').value + '\n');
+  $('pass').value = ''; $('wifistatus').textContent = 'Opgeslagen, verbinden…';
+};
 
 // ---------- 3D-hoofd: x = rechts, y = vooruit, z = omhoog ----------
 const vlakken = [];

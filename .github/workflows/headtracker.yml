@@ -6,6 +6,7 @@ on:
     paths:
       - 'headtracker/headtracker/**'
       - 'headtracker/test/**'
+      - 'headtracker/pc/**'
       - '.github/workflows/headtracker.yml'
   workflow_dispatch:
 
@@ -23,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Rekenwerk testen
-        run: g++ -std=c++17 -O2 headtracker/test/test.cpp -o /tmp/test && /tmp/test
+        run: g++ -std=c++17 -O2 headtracker/test/test.cpp -o /tmp/test && /tmp/test && python3 headtracker/pc/test_brug.py
 
       - uses: arduino/setup-arduino-cli@v2
 
@@ -41,13 +42,17 @@ jobs:
           printf '#pragma once\n#define FW_VERSION "%s"\n' "$VERSION" > headtracker/headtracker/version.h
           arduino-cli compile --fqbn esp32:esp32:esp32 --export-binaries --output-dir build headtracker/headtracker
           ls -la build
-          test -f build/headtracker.ino.merged.bin
+          cp "$(find ~/.arduino15/packages/esp32/hardware -name boot_app0.bin | head -1)" build/boot_app0.bin
 
       - name: Publiceren naar headtracker/firmware
         run: |
           git checkout -- headtracker/headtracker/version.h
           mkdir -p headtracker/firmware
-          cp build/headtracker.ino.merged.bin headtracker/firmware/headtracker.bin
+          rm -f headtracker/firmware/*.bin
+          cp build/headtracker.ino.bootloader.bin headtracker/firmware/bootloader.bin
+          cp build/headtracker.ino.partitions.bin headtracker/firmware/partitions.bin
+          cp build/boot_app0.bin headtracker/firmware/boot_app0.bin
+          cp build/headtracker.ino.bin headtracker/firmware/headtracker.bin
           printf '{"version":"%s"}\n' "$VERSION" > headtracker/firmware/version.json
           cat > headtracker/firmware/manifest.json <<EOF
           {
@@ -55,7 +60,12 @@ jobs:
             "version": "$VERSION",
             "new_install_prompt_erase": true,
             "builds": [
-              { "chipFamily": "ESP32", "parts": [ { "path": "headtracker.bin", "offset": 0 } ] }
+              { "chipFamily": "ESP32", "parts": [
+                { "path": "bootloader.bin", "offset": 4096 },
+                { "path": "partitions.bin", "offset": 32768 },
+                { "path": "boot_app0.bin", "offset": 57344 },
+                { "path": "headtracker.bin", "offset": 65536 }
+              ] }
             ]
           }
           EOF

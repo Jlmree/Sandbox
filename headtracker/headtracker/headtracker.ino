@@ -1,13 +1,24 @@
-// Headtracker – testversie: ESP32 + MPU-6050 (GY-521), houding als JSON-regels via USB (115200 baud).
-// VCC=3V3, GND=GND, SCL=G22, SDA=G21. Opdrachten via USB: c = centreren, k = montage inleren.
+// Headtracker: ESP32 + MPU-6050 (GY-521), houding als JSON-regels via USB (115200 baud) en wifi (UDP).
+// VCC=3V3, GND=GND, SCL=G22, SDA=G21.
+// Opdrachten: c = centreren, k = montage inleren. Alleen via USB: w<netwerk><tab><wachtwoord><enter> = wifi instellen.
+// Wifi: de pc roept elke seconde "HT?" op UDP-poort 4243 (broadcast); wie roept, krijgt de metingen terug.
 #include <Wire.h>
 #include <Preferences.h>
+#include <WiFi.h>
+#include <WiFiUdp.h>
 #include "houding.h"
 #include "version.h"
 
 const int KNOP = 0;  // BOOT
+const int UDP_POORT = 4243;
 Houding hoofd;
 Preferences geheugen;
+WiFiUDP udp;
+IPAddress pcAdres;
+uint16_t pcPoort = 0;       // 0 = er luistert geen pc
+uint32_t pcGezien = 0;
+String wifiNaam, invoer;
+bool leestWifi = false, udpOpen = false;
 
 int adres = 0, sda = 21, scl = 22, chip = -1, fouten = 0;
 uint32_t vorigeMeting = 0, vorigeRegel = 0, vorigeInfo = 0, vorigePoging = 0, knopSinds = 0, hzSinds = 0;
@@ -57,24 +68,96 @@ bool probeer(int pinSda, int pinScl) {
 // Ook met SDA en SCL omgewisseld proberen: dat is de meest gemaakte fout.
 bool zoekSensor() { return probeer(21, 22) || probeer(22, 21); }
 
-void stuurInfo() {
-  Serial.printf("{\"t\":\"info\",\"fw\":\"%s\",\"sensor\":%s,\"adres\":%d,\"chip\":%d,\"sda\":%d,\"scl\":%d,"
-                "\"hz\":%d,\"gekal\":%s,\"bias\":[%.2f,%.2f,%.2f]}\n",
-                FW_VERSION, adres ? "true" : "false", adres, chip, sda, scl, hz,
-                hoofd.gekalibreerd ? "true" : "false", hoofd.bias.x, hoofd.bias.y, hoofd.bias.z);
+// Dezelfde regel naar USB en, als er een pc luistert, via wifi.
+void stuur(const char *regel, int n) {
+  if (Serial.availableForWrite() >= n) Serial.write((const uint8_t *)regel, n);
+  if (pcPoort && udp.beginPacket(pcAdres, pcPoort)) {
+    udp.write((const uint8_t *)regel, n);
+    udp.endPacket();
+  }
 }
 
-void meld(const char *wat) { Serial.printf("{\"t\":\"ok\",\"wat\":\"%s\"}\n", wat); }
+void stuurInfo() {
+  char b[320];
+  bool verbonden = WiFi.status() == WL_CONNECTED;
+  int n = snprintf(b, sizeof b,
+                   "{\"t\":\"info\",\"fw\":\"%s\",\"sensor\":%s,\"adres\":%d,\"chip\":%d,\"sda\":%d,\"scl\":%d,"
+                   "\"hz\":%d,\"gekal\":%s,\"wifi\":%d,\"ip\":\"%s\"}\n",
+                   FW_VERSION, adres ? "true" : "false", adres, chip, sda, scl, hz,
+                   hoofd.gekalibreerd ? "true" : "false", wifiNaam.isEmpty() ? 0 : verbonden ? 2 : 1,
+                   verbonden ? WiFi.localIP().toString().c_str() : "");
+  if (n > 0 && n < (int)sizeof b) stuur(b, n);
+}
+
+void meld(const char *wat) {
+  char b[64];
+  stuur(b, snprintf(b, sizeof b, "{\"t\":\"ok\",\"wat\":\"%s\"}\n", wat));
+}
+
+void startWifi() {
+  wifiNaam = geheugen.getString("ssid", "");
+  if (wifiNaam.isEmpty()) { WiFi.disconnect(true); WiFi.mode(WIFI_OFF); return; }
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname("headtracker");
+  WiFi.setSleep(false);  // lagere vertraging
+  WiFi.setAutoReconnect(true);
+  WiFi.begin(wifiNaam.c_str(), geheugen.getString("pass", "").c_str());
+}
+
+void bewaarWifi(const String &regel) {
+  int tab = regel.indexOf('\t');
+  geheugen.putString("ssid", tab < 0 ? regel : regel.substring(0, tab));
+  geheugen.putString("pass", tab < 0 ? String("") : regel.substring(tab + 1));
+  pcPoort = 0;
+  WiFi.disconnect();
+  startWifi();
+  meld("wifi");
+}
 
 void centreer() { hoofd.centreer(); meld("centreer"); }
 void leerMontage() { hoofd.startKnik(); meld("knik"); }
 
+void opdracht(int c) {
+  if (c == 'c') centreer();
+  if (c == 'k') leerMontage();
+}
+
+void leesUsb() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (!leestWifi) {
+      if (c == 'w') { leestWifi = true; invoer = ""; }
+      else opdracht(c);
+    } else if (c == '\n') { leestWifi = false; bewaarWifi(invoer); }
+    else if (invoer.length() < 100) invoer += c;
+  }
+}
+
+void leesWifi(uint32_t nu) {
+  if (WiFi.status() != WL_CONNECTED) {
+    pcPoort = 0;
+    if (udpOpen) { udp.stop(); udpOpen = false; }
+    return;
+  }
+  if (!udpOpen) udpOpen = udp.begin(UDP_POORT);
+  while (udp.parsePacket() > 0) {
+    char b[8] = {0};
+    int n = udp.read(b, sizeof b - 1);
+    if (n < 3 || strncmp(b, "HT?", 3) != 0) continue;
+    pcAdres = udp.remoteIP(); pcPoort = udp.remotePort(); pcGezien = nu;
+    if (n > 3) opdracht(b[3]);
+  }
+  if (pcPoort && nu - pcGezien > 5000) pcPoort = 0;
+}
+
 void setup() {
+  Serial.setTxBufferSize(1024);
   Serial.begin(115200);
   pinMode(KNOP, INPUT_PULLUP);
   geheugen.begin("headtracker", false);
   Vec r{geheugen.getFloat("rx", 1), geheugen.getFloat("ry", 0), geheugen.getFloat("rz", 0)};
   if (lengte(r) > 0.9f && lengte(r) < 1.1f) hoofd.rechtsSensor = r;
+  startWifi();
   delay(200);
   zoekSensor();
   vorigeMeting = micros();
@@ -120,17 +203,15 @@ void loop() {
   }
   knopWas = knop;
 
-  while (Serial.available()) {
-    int c = Serial.read();
-    if (c == 'c') centreer();
-    if (c == 'k') leerMontage();
-  }
+  leesUsb();
+  leesWifi(nu);
 
   if (nu - hzSinds >= 1000) { hz = metingen * 1000 / (nu - hzSinds); metingen = 0; hzSinds = nu; }
   if (nu - vorigeInfo >= 2000) { vorigeInfo = nu; stuurInfo(); }
   if (adres && nu - vorigeRegel >= 20) {
     vorigeRegel = nu;
-    Serial.printf("{\"t\":\"d\",\"y\":%.2f,\"p\":%.2f,\"r\":%.2f,\"s\":%d,\"k\":%d}\n",
-                  hoofd.yaw, hoofd.pitch, hoofd.roll, hoofd.stil, hoofd.wachtOpKnik);
+    char b[96];
+    stuur(b, snprintf(b, sizeof b, "{\"t\":\"d\",\"y\":%.2f,\"p\":%.2f,\"r\":%.2f,\"s\":%d,\"k\":%d}\n",
+                      hoofd.yaw, hoofd.pitch, hoofd.roll, hoofd.stil, hoofd.wachtOpKnik));
   }
 }
