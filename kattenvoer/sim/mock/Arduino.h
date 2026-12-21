@@ -43,6 +43,9 @@ class String {
   }
   int indexOf(const String& x, unsigned int from = 0) const { size_t r = s.find(x.s, from); return r == std::string::npos ? -1 : (int)r; }
   int indexOf(char c, unsigned int from = 0) const { size_t r = s.find(c, from); return r == std::string::npos ? -1 : (int)r; }
+  bool startsWith(const String& x) const { return s.compare(0, x.s.size(), x.s) == 0; }
+  void replace(const String& a, const String& b) { if (a.s.empty()) return; size_t p = 0; while ((p = s.find(a.s, p)) != std::string::npos) { s.replace(p, a.s.size(), b.s); p += b.s.size(); } }
+  void toLowerCase() { for (auto& c : s) c = tolower((unsigned char)c); }
   String substring(unsigned int a) const { return a >= s.size() ? String() : String(s.substr(a)); }
   float toFloat() const { return (float)atof(s.c_str()); }
   String& operator+=(const String& o) { s += o.s; return *this; }

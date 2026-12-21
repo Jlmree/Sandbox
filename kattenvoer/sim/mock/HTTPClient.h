@@ -9,5 +9,6 @@ struct HTTPClient {
   void setTimeout(int) {}
   int GET() { return 404; }   // simulatie: geen prijsgegevens
   String getString() { return String(); }
+  void setReuse(bool) {}
   void end() {}
 };

@@ -3,7 +3,8 @@
 // voordat hij automatisch functieprototypes toevoegt.
 #include <Arduino.h>
 
-struct Msg { String title, body, tags; int prio; };
+// todo: bit 0 = nog naar ntfy, bit 1 = nog naar Telegram
+struct Msg { String title, body, tags; int prio; uint8_t todo; };
 struct __attribute__((packed)) HourRec  { uint32_t t; uint16_t g; };
 struct __attribute__((packed)) DayRec   { uint32_t t; uint16_t g; int16_t used; uint8_t visits; };
 struct __attribute__((packed)) EventRec { uint32_t t; uint8_t type; int16_t val; };

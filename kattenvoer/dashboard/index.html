@@ -185,6 +185,27 @@ a{color:var(--accent)}
     <button class="b sec" onclick="act('test')">Testmelding sturen</button>
   </section>
 
+  <section class="card half" id="tgCard">
+    <div class="head"><h2>Telegram-bot</h2><span class="muted small" id="tgBot"></span></div>
+    <div id="tgOff" class="small">
+      <p style="margin:0 0 6px">Krijg de meldingen ook in Telegram, voor jou en je partner, en vraag de weegschaal zelf iets: <b>/voer</b>, <b>/katten</b> of <b>/prijs</b>.</p>
+      <ol style="margin:0 0 8px;padding-left:18px">
+        <li>Open in Telegram <b>@BotFather</b>, stuur <b>/newbot</b> en kies een naam.</li>
+        <li>Kopieer de sleutel die je krijgt (zoiets als <span class="muted">123456789:AAH…</span>) en plak hem hieronder.</li>
+        <li>Stuur je nieuwe bot daarna <b>/start</b>. Je partner doet hetzelfde, of je maakt een groep met jullie twee en de bot.</li>
+      </ol>
+      <input id="tgTok" class="w" type="password" autocomplete="off" placeholder="Sleutel van @BotFather" style="margin-bottom:6px">
+      <button class="b" onclick="tgSave()">Bot instellen</button>
+    </div>
+    <div id="tgOn" class="small" hidden>
+      <div id="tgPair" style="margin-bottom:6px"></div>
+      <div id="tgChats"></div>
+      <div style="margin-top:8px"><button class="b" onclick="act('tgpair')">Chat koppelen</button>
+      <button class="b sec" onclick="act('test')">Testmelding</button>
+      <button class="b sec" onclick="if(confirm('Bot loskoppelen? Alle gekoppelde chats worden gewist.'))tgSave(true)">Bot verwijderen</button></div>
+    </div>
+  </section>
+
   <section class="card half">
     <details id="setup"><summary style="font-size:1em;color:var(--t1);font-weight:600;margin:0">Weegschaal instellen</summary>
     <ol>
@@ -327,7 +348,16 @@ function setStatus(){let c='var(--good)',t='Alles in orde';
   else if(A.food<A.thr){c='var(--serious)';t='Bijna op'}
   $('status').querySelector('i').style.background=c;$('status').querySelector('span').textContent=t}
 
-function render(){if(!A)return;setStatus();
+function renderTg(){const t=A.tg||{set:false,bot:'',pair:0,chats:[]};
+  $('tgOff').hidden=t.set;$('tgOn').hidden=!t.set;$('tgBot').textContent=t.bot?'@'+t.bot:'';
+  $('tgPair').innerHTML=t.pair>0?'<b>Koppelen staat aan</b> (nog '+Math.ceil(t.pair/60)+' min): stuur <b>/start</b> naar <a href="https://t.me/'+encodeURIComponent(t.bot)+'">@'+esc(t.bot)+'</a> of in je groep.':'';
+  $('tgChats').innerHTML=t.chats.length?'Gekoppeld:<br>'+t.chats.map(c=>'<span style="display:inline-flex;gap:6px;align-items:center;margin:3px 6px 0 0;padding:2px 8px;border:1px solid var(--line,#ccc);border-radius:12px">'+
+    (c[0].startsWith('-')?'👥 ':'👤 ')+esc(c[1])+' <a href="#" title="Loskoppelen" onclick="if(confirm(\'Chat loskoppelen?\'))act(\'tgdel\',\'&id=\'+encodeURIComponent(\''+esc(c[0])+'\'));return false">✕</a></span>').join(''):
+    '<span class="muted">Nog geen chat gekoppeld. Druk op Chat koppelen en stuur de bot /start.</span>'}
+async function tgSave(clear){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
+  const t=clear?'':v('tgTok').trim();if(!clear&&!t){alert('Plak eerst de sleutel van @BotFather.');return}
+  const r=await fetch('/act?do=tgtoken',{method:'POST',body:new URLSearchParams({t})});alert(await r.text());$('tgTok').value='';first=true;load(true)}
+function render(){if(!A)return;setStatus();renderTg();
   const food=A.food,avg=A.avgDays>=3?A.avg:null;
   $('food').innerHTML=(A.calibrated&&A.binSet?nf1.format(food/1000):'–')+'<small>kg</small>';
   const top=Math.max(food,A.thr*1.5,...H.h.map(r=>r[1]),...H.d.map(r=>r[1]));

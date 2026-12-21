@@ -1,4 +1,23 @@
-page.h: 35,931 bytes
+page.h: 38,584 bytes
+OK   oude berichten overgeslagen, offset 11
+OK   vreemde chat niet gekoppeld, krijgt uitleg
+OK   vreemde chat ziet geen voerstand
+OK   eigen chat en groep (groot negatief id) gekoppeld
+OK   bevestiging naar beide
+     chats: 111:Jelmer;-1001234567890:Thuis 🐱
+OK   /voer geeft 6.3 kg en verbruik
+OK   /katten in de groep
+OK   gewone tekst krijgt geen antwoord
+OK   offset loopt door
+OK   /voer als de ton eraf is
+OK   melding naar ntfy + 2 chats
+OK   HTML-tekens worden ontsnapt
+OK   groep losgekoppeld, eigen chat blijft
+OK   chatlijst voor het dashboard
+OK   rare tekens in naam veilig opgeslagen
+     chats: 111:Jelmer;222:abcd
+
+Alles goed.
 === GEBEURTENISSEN ===
 Mon 21-12 00:02  Nulpunt: Nulpunt gezet.
 Mon 21-12 00:03  Kalibreren met fles water (echt 5050 g, ingetypt 5000): Gekalibreerd.

@@ -32,6 +32,13 @@ jobs:
           arduino-cli core install esp32:esp32 --additional-urls "$URL"
           arduino-cli lib install "HX711 Arduino Library" "WiFiManager"
 
+      - name: Telegram-certificaat controleren
+        run: |
+          python3 -c "s=open('kattenvoer/kattenvoer/certs.h').read();print(s.split('TG_CA = R\"PEM(')[1].split(')PEM')[0])" > tg.pem
+          echo | openssl s_client -connect api.telegram.org:443 -servername api.telegram.org \
+            -CAfile tg.pem -verify_return_error 2>&1 | tee tg.log | grep -E "^(depth|verify)" || true
+          grep -q "Verify return code: 0 (ok)" tg.log
+
       - name: Dashboard in de firmware zetten
         run: python3 kattenvoer/tools/maak_pagina.py
 
