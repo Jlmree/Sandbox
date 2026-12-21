@@ -31,7 +31,7 @@ Sun 27-12 10:00  [echt 7.3 kg, gemeten 7.2 kg]  Kattenvoer: weekoverzicht: Nog 7
 Sun 03-01 10:00  [echt 6.5 kg, gemeten 6.5 kg]  Kattenvoer: weekoverzicht: Nog 6.5 kg in de ton (ongeveer 57 dagen). Verbruik: 113 g per dag.
 Sun 10-01 10:00  [echt 5.8 kg, gemeten 5.7 kg]  Kattenvoer: weekoverzicht: Nog 5.7 kg in de ton (ongeveer 54 dagen). Verbruik: 105 g per dag.
 Sun 17-01 10:00  [echt 5.0 kg, gemeten 4.9 kg]  Kattenvoer: weekoverzicht: Nog 4.9 kg in de ton (ongeveer 43 dagen). Verbruik: 114 g per dag.
-Sun 24-01 10:00  [echt 4.2 kg, gemeten 4.2 kg]  Kattenvoer: weekoverzicht: Nog 4.2 kg in de ton (ongeveer 36 dagen). Verbruik: 114 g per dag.
+Sun 24-01 10:00  [echt 4.2 kg, gemeten 4.2 kg]  Kattenvoer: weekoverzicht: Nog 4.1 kg in de ton (ongeveer 36 dagen). Verbruik: 114 g per dag.
 Sat 30-01 04:45  [echt 3.6 kg, gemeten 7.8 kg]  Kattenvoer bijgevuld: Er kwam 4.3 kg bij. Nu 7.8 kg in de ton.
 Sat 30-01 05:15  [echt 3.6 kg, gemeten 3.5 kg]  Correctie: toch niet bijgevuld: Het extra gewicht is weer weg; er zat of lag iets op de ton. Nu 3.5 kg in de ton.
 Sun 31-01 10:00  [echt 3.4 kg, gemeten 3.4 kg]  Kattenvoer: weekoverzicht: Nog 3.4 kg in de ton (ongeveer 33 dagen). Verbruik: 102 g per dag.

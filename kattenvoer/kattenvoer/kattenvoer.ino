@@ -499,9 +499,11 @@ void timedTasks() {
     lastDailyYday = t.tm_yday;
     dailyCheck();
   }
-  if (t.tm_wday == STATUS_WEEKDAY && t.tm_hour == STATUS_HOUR && t.tm_yday != lastStatusYday) {
+  if (t.tm_wday == STATUS_WEEKDAY && t.tm_hour == STATUS_HOUR && t.tm_yday != lastStatusYday &&
+      cfg.calibrated && cfg.binSet && state == PRESENT) {
     lastStatusYday = t.tm_yday;
-    String body = "Nog " + kg(foodG()) + " in de ton" + daysText() + ".";
+    // laagste stand van de laatste 5 minuten: een kat op de ton telt niet mee
+    String body = "Nog " + kg(lastBucket()) + " in de ton" + daysText() + ".";
     if (cfg.avgDays >= 3) body += " Verbruik: " + String((int)cfg.avgDaily) + " g per dag.";
     notify("Kattenvoer: weekoverzicht", body, "cat", 2);
   }
@@ -741,7 +743,7 @@ void handleUpdateDone() {
 void handleUpdateUpload() {
   HTTPUpload& up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
-    Update.begin(UPDATE_SIZE_UNKNOWN);
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Serial.println("Update kan niet starten");
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (Update.write(up.buf, up.currentSize) != up.currentSize) Update.abort();
   } else if (up.status == UPLOAD_FILE_END) {
