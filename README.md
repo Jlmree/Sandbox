@@ -6,3 +6,4 @@ Aparte repo voor probeersels zonder elke keer een bieuwe repo te maken voor klei
 - [`px4i/`](px4i/) – Printpagina voor de Intermec PX6i/PX4i labelprinter (Chrome op Android, via USB-OTG). Live: https://jlmree.github.io/Sandbox/px4i/
 - [`leerwiel/`](leerwiel/) – Nederlandstalig leertraject over Claude met lessen, herhaalkaartjes en toetsen. Live: https://jlmree.github.io/Sandbox/leerwiel/
 - [`kattenvoer/`](kattenvoer/) – ESP32-weegschaal onder de kattenvoerton: pushbericht via ntfy als het voer bijna op is, met automatische nulpuntcorrectie tegen drift. Installeren: https://jlmree.github.io/Sandbox/kattenvoer/
+- [`headtracker/`](headtracker/) – ESP32 met bewegingssensor als headtracker voor vliegsimulators (testversie met live 3D-weergave). Live: https://jlmree.github.io/Sandbox/headtracker/

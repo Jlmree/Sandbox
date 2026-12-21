@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Headtracker – testversie</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root { --a:#1f6f9c; --bg:#f3f6f8; --c:#fff; --t:#1b2329; --m:#5d6a73; --l:#d5dde3; --goed:#1d7f4b; --fout:#b3382c; }
+  @media (prefers-color-scheme: dark) { :root { --a:#5fb4e0; --bg:#12181c; --c:#1c252b; --t:#e8eef2; --m:#9fadb7; --l:#33404a; --goed:#5cc78d; --fout:#f08a7e; } }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; background: var(--bg); color: var(--t); line-height: 1.5; }
+  h1 { font-size: 1.7em; margin: 0 0 4px; }
+  h2 { font-size: 1.15em; margin: 0 0 8px; }
+  .lead, .muted { color: var(--m); }
+  .lead { margin-top: 0; }
+  .muted { font-size: .92em; }
+  section { background: var(--c); border-radius: 12px; padding: 18px 20px; margin: 16px 0; }
+  code { background: #8882; padding: 1px 5px; border-radius: 4px; }
+  a { color: var(--a); }
+  table { border-collapse: collapse; margin: 8px 0; }
+  td, th { text-align: left; padding: 4px 20px 4px 0; border-bottom: 1px solid var(--l); }
+  button { font: inherit; padding: 10px 16px; border: 1px solid var(--l); border-radius: 9px; background: transparent; color: var(--t); cursor: pointer; }
+  button.hoofd { background: var(--a); border-color: var(--a); color: var(--c); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--a); outline-offset: 2px; }
+  .knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
+  #status { margin: 12px 0; font-weight: 600; min-height: 1.5em; }
+  .goed { color: var(--goed); } .fout { color: var(--fout); }
+  canvas { width: 100%; aspect-ratio: 16/9; display: block; }
+  .getallen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 4px 0 16px; }
+  .getallen b { display: block; font-size: 1.7em; font-variant-numeric: tabular-nums; }
+  .getallen span { color: var(--m); font-size: .9em; }
+  #melding { min-height: 3em; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+  <h1>Headtracker</h1>
+  <p class="lead">Testversie: controleert de sensor en laat je hoofdbeweging live zien.</p>
+
+  <section>
+    <h2>1. Aansluiten</h2>
+    <table>
+      <tr><th>Sensor (GY-521)</th><th>ESP32</th></tr>
+      <tr><td>VCC</td><td>3V3</td></tr>
+      <tr><td>GND</td><td>GND</td></tr>
+      <tr><td>SCL</td><td>G22</td></tr>
+      <tr><td>SDA</td><td>G21</td></tr>
+    </table>
+    <p>Sluit de ESP32 met USB aan en open deze pagina in <b>Chrome</b>, <b>Chromium</b> of <b>Edge</b> op je computer.</p>
+    <p class="muted">Linux: mag de browser niet bij de poort? Voer eenmalig <code>sudo usermod -aG dialout $USER</code> uit en log opnieuw in.</p>
+  </section>
+
+  <section>
+    <h2>2. Installeren</h2>
+    <esp-web-install-button manifest="firmware/manifest.json">
+      <button slot="activate" class="hoofd">Installeren</button>
+      <span slot="unsupported">Deze browser kan geen USB-apparaten aansturen. Open deze pagina in Chrome, Chromium of Edge op een computer.</span>
+      <span slot="not-allowed">Open deze pagina via https.</span>
+    </esp-web-install-button>
+    <p class="muted">Kies de poort met <i>CP2102</i>. Dit vervangt de software die nu op de ESP32 staat. <span id="ver"></span></p>
+    <p class="muted">Blijft het hangen op "Connecting"? Houd dan <b>BOOT</b> op de ESP32 ingedrukt tot het installeren begint.</p>
+  </section>
+
+  <section>
+    <h2>3. Testen</h2>
+    <p>Sluit eerst het installatievenster. Leg de sensor stil neer en verbind.</p>
+    <div class="knoppen">
+      <button id="verbind" class="hoofd">Verbinden</button>
+      <button id="centreer" disabled>Centreren</button>
+      <button id="knik" disabled>Montage inleren</button>
+      <button id="drift" disabled>Drifttest (1 min)</button>
+    </div>
+    <div id="status" role="status">Niet verbonden.</div>
+    <canvas id="beeld" aria-label="Hoofd dat meebeweegt met de sensor, als in een spiegel"></canvas>
+    <div class="getallen">
+      <div><b id="y">–</b><span>links / rechts</span></div>
+      <div><b id="p">–</b><span>omlaag / omhoog</span></div>
+      <div><b id="r">–</b><span>kantelen</span></div>
+    </div>
+    <p class="muted">Het hoofd beweegt als in een spiegel. Zit de sensor op je koptelefoon, kies dan één keer <b>Montage inleren</b>: kijk recht vooruit, klik, en knik omlaag. Daarna maakt het niet uit hoe hij gemonteerd zit.</p>
+    <p class="muted">Op de ESP32 zelf: <b>BOOT</b> kort indrukken is centreren, 2 seconden vasthouden is montage inleren.</p>
+    <p id="melding" role="status"></p>
+  </section>
+
+  <p class="muted"><a href="https://github.com/Jlmree/Sandbox/tree/main/headtracker">Broncode en uitleg op GitHub</a></p>
+
+<script>
+const $ = id => document.getElementById(id);
+fetch('firmware/version.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject())
+  .then(j => $('ver').textContent = 'Versie: ' + j.version + '.')
+  .catch(() => $('ver').textContent = 'De software wordt nog gebouwd; probeer het over een paar minuten opnieuw.');
+
+// ---------- verbinding ----------
+let port = null, reader = null, info = null, d = { y: 0, p: 0, r: 0 }, laatste = 0, drift = null, begin = 0;
+const knoppen = ['centreer', 'knik', 'drift'];
+
+function status(tekst, soort = '') { $('status').textContent = tekst; $('status').className = soort; }
+
+async function verbind() {
+  if (port) return sluit();
+  if (!('serial' in navigator)) return status('Deze browser kan niet bij USB. Gebruik Chrome, Chromium of Edge op een computer.', 'fout');
+  let p;
+  try { p = await navigator.serial.requestPort(); } catch { return; }
+  try {
+    await p.open({ baudRate: 115200 });
+    await p.setSignals({ dataTerminalReady: false, requestToSend: false });
+  } catch (e) {
+    try { await p.close(); } catch {}
+    return status('De poort gaat niet open. Sluit het installatievenster en andere programma\'s die de ESP32 gebruiken. Op Linux: controleer de groep dialout (stap 1).', 'fout');
+  }
+  port = p; info = null; laatste = 0; begin = Date.now();
+  $('verbind').textContent = 'Verbreken';
+  status('Verbonden, wacht op de ESP32…');
+  lees();
+}
+
+async function lees() {
+  const dec = new TextDecoder(); let buf = '', weg = false;
+  try {
+    while (port?.readable) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) { weg = true; break; }
+          buf += dec.decode(value, { stream: true });
+          const regels = buf.split('\n'); buf = regels.pop().slice(-2000);
+          regels.forEach(verwerk);
+        }
+      } catch (e) { if (e.name === 'NetworkError') weg = true; }
+      finally { reader.releaseLock(); reader = null; }
+      if (weg) break;
+    }
+  } finally {
+    const p = port; port = null; info = null; drift = null;
+    try { await p?.close(); } catch {}
+    $('verbind').textContent = 'Verbinden';
+    knoppen.forEach(k => $(k).disabled = true);
+    status('Niet verbonden.');
+  }
+}
+async function sluit() { if (reader) await reader.cancel().catch(() => {}); }
+
+async function stuur(teken) {
+  if (!port?.writable) return;
+  const w = port.writable.getWriter();
+  try { await w.write(new TextEncoder().encode(teken)); } finally { w.releaseLock(); }
+}
+
+function verwerk(regel) {
+  let m; try { m = JSON.parse(regel); } catch { return; }
+  if (m.t === 'info') { info = m; toonInfo(); }
+  if (m.t === 'd') {
+    d = m; laatste = Date.now();
+    for (const k of ['y', 'p', 'r']) $(k).textContent = (Math.round(m[k]) || 0) + '°';
+  }
+  if (m.t === 'ok') {
+    if (m.wat === 'centreer') $('melding').textContent = 'Gecentreerd.';
+    if (m.wat === 'knik') $('melding').textContent = 'Knik nu omlaag, alsof je naar je toetsenbord kijkt.';
+    if (m.wat === 'montage') $('melding').textContent = 'Montage ingeleerd en opgeslagen. Kijk weer vooruit en kies Centreren.';
+    if (m.wat === 'centreer' && drift) stopDrift('Drifttest afgebroken omdat je centreerde.');
+  }
+}
+
+function toonInfo() {
+  knoppen.forEach(k => $(k).disabled = !(info.sensor && info.gekal) || (k === 'drift' && drift));
+  if (!info.sensor) return status('De ESP32 werkt, maar vindt de sensor niet. Controleer de vier draden (stap 1).', 'fout');
+  if (!info.gekal) return status('Sensor gevonden. Leg hem een paar seconden stil neer.');
+  const om = info.sda === 22 ? ' SDA en SCL zitten omgewisseld; dat vangt de software op.' : '';
+  status(`Sensor werkt (${info.hz} metingen per seconde).${om}`, 'goed');
+}
+setInterval(() => {
+  if (port && !info && Date.now() - begin > 6000) status('Geen gegevens ontvangen. Is de software geïnstalleerd (stap 2)? Druk anders op RST op de ESP32.', 'fout');
+}, 1000);
+
+// ---------- drifttest ----------
+function stopDrift(tekst) { clearInterval(drift?.timer); drift = null; $('drift').disabled = false; $('melding').textContent = tekst; }
+function startDrift() {
+  const van = d.y, t0 = Date.now();
+  $('drift').disabled = true;
+  drift = { timer: setInterval(() => {
+    if (!port) return clearInterval(drift?.timer);
+    const s = Math.round((Date.now() - t0) / 1000);
+    if (s < 60) return $('melding').textContent = `Laat de sensor stil liggen: nog ${60 - s} seconden.`;
+    let v = Math.abs(d.y - van); if (v > 180) v = 360 - v;
+    stopDrift(`Verloop na 1 minuut: ${v.toFixed(1).replace('.', ',')}°. ` + (v < 1 ? 'Dat is heel goed.' : v < 4 ? 'Bruikbaar; af en toe centreren.' : 'Dat is veel. Lag de sensor echt stil? Probeer het nog eens.'));
+  }, 500) };
+}
+$('verbind').onclick = verbind;
+$('centreer').onclick = () => stuur('c');
+$('knik').onclick = () => stuur('k');
+$('drift').onclick = startDrift;
+
+// ---------- 3D-hoofd: x = rechts, y = vooruit, z = omhoog ----------
+const vlakken = [];
+function bol(cx, cy, cz, rx, ry, rz, kleur, n = 14, m = 20) {
+  const pt = (i, j) => { const a = Math.PI * i / n, b = 2 * Math.PI * j / m;
+    return [cx + rx * Math.sin(a) * Math.cos(b), cy + ry * Math.sin(a) * Math.sin(b), cz + rz * Math.cos(a)]; };
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+    const a = Math.PI * (i + .5) / n, b = 2 * Math.PI * (j + .5) / m;
+    const nv = [Math.sin(a) * Math.cos(b) / rx, Math.sin(a) * Math.sin(b) / ry, Math.cos(a) / rz], l = Math.hypot(...nv);
+    vlakken.push({ p: [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], n: nv.map(v => v / l), kleur });
+  }
+}
+const huid = [222, 178, 146], donker = [52, 62, 72], accent = [47, 140, 190];
+bol(0, 0, 0, .74, .86, 1, huid);
+bol(0, .9, -.08, .13, .2, .2, [208, 158, 126], 8, 10);
+for (const s of [-1, 1]) {
+  bol(s * .28, .76, .18, .1, .08, .1, [250, 250, 250], 8, 10);
+  bol(s * .28, .83, .18, .05, .04, .05, [35, 45, 55], 6, 8);
+  bol(s * .8, 0, 0, .16, .32, .36, donker, 10, 14);
+  bol(s * .93, 0, 0, .06, .2, .23, accent, 8, 12);
+}
+bol(0, .8, -.42, .22, .06, .035, [165, 88, 80], 6, 10);
+for (let i = 0; i <= 16; i++) { const a = Math.PI * i / 16; bol(.86 * Math.cos(a), 0, 1.1 * Math.sin(a), .09, .13, .09, donker, 5, 7); }
+
+const cv = $('beeld'), cx = cv.getContext('2d');
+
+function teken() {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const v = d;
+  const R = Math.PI / 180, cy = Math.cos(-v.y * R), sy = Math.sin(-v.y * R), cp = Math.cos(v.p * R), sp = Math.sin(v.p * R), cr = Math.cos(v.r * R), sr = Math.sin(v.r * R);
+  const draai = ([x, y, z]) => { // roll om y, pitch om x, yaw om z
+    [x, z] = [x * cr + z * sr, -x * sr + z * cr];
+    [y, z] = [y * cp - z * sp, y * sp + z * cp];
+    return [x * cy - y * sy, x * sy + y * cy, z];
+  };
+  const s = h * .36, D = 5, lijst = [];
+  for (const f of vlakken) {
+    const n = draai(f.n), p = f.p.map(draai);
+    const m = p.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]);
+    if (n[0] * -m[0] + n[1] * (D - m[1]) + n[2] * -m[2] <= 0) continue;
+    lijst.push({ z: m[1], p, k: f.kleur, l: .45 + .55 * Math.max(0, n[0] * -.35 + n[1] * .7 + n[2] * .62) });
+  }
+  lijst.sort((a, b) => a.z - b.z);
+  for (const f of lijst) {
+    cx.beginPath();
+    for (const q of f.p) { const k = s * D / (D - q[1]); cx.lineTo(w / 2 + q[0] * k, h / 2 + h * .03 - q[2] * k); }
+    cx.closePath();
+    cx.fillStyle = cx.strokeStyle = `rgb(${f.k.map(c => Math.round(c * f.l)).join()})`;
+    cx.fill(); cx.stroke();
+  }
+  requestAnimationFrame(teken);
+}
+teken();
+</script>
+</body>
+</html>
