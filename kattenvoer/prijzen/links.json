@@ -9,77 +9,29 @@
       "herken": "Sterilised"
     },
     {
+      "winkel": "zooplus.nl",
+      "url": "https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin",
+      "kg": 12,
+      "kies": "209911?activeVariant=209911.3",
+      "herken": "Royal Canin"
+    },
+    {
       "winkel": "dierenwereldxl.nl",
       "url": "https://www.dierenwereldxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
       "kg": 10,
       "herken": "Sterilised"
     },
     {
-      "winkel": "deboerdierenruiter.nl",
-      "url": "https://www.deboerdierenruiter.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "zooveel.nl",
-      "url": "https://www.zooveel.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "diebo.nl",
-      "url": "https://www.diebo.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "hoodiedierxl.nl",
-      "url": "https://www.hoodiedierxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "vantoldierxl.nl",
-      "url": "https://www.vantoldierxl.nl/kat/kattenbrokken/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "willemsedierenvoeders.nl",
-      "url": "https://www.willemsedierenvoeders.nl/kat/kattenbrokken/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "animalcenter.nl",
-      "url": "https://www.animalcenter.nl/royal-canin-kattenvoer-sterilised-37-10-kg-1",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "avodierenruiter.nl",
-      "url": "https://www.avodierenruiter.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "dier-enzo.com",
-      "url": "https://www.dier-enzo.com/kat/droogvoer/royal-canin-kattenvoer-sterilised-37-10-kg",
-      "kg": 10,
-      "herken": "Sterilised"
-    },
-    {
-      "winkel": "zooplus.nl",
-      "url": "https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin",
-      "kg": 12,
-      "kies": "10 kg + 2 kg",
-      "herken": "Royal Canin"
-    },
-    {
       "winkel": "petsplace.nl",
       "url": "https://www.petsplace.nl/royal-canin-sterilised-37-kattenvoer-m-3182550737555-pps",
       "kg": 12,
       "kies": "3182550773928",
+      "herken": "Sterilised"
+    },
+    {
+      "winkel": "deboerdierenruiter.nl",
+      "url": "https://www.deboerdierenruiter.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "kg": 10,
       "herken": "Sterilised"
     },
     {
@@ -90,8 +42,20 @@
       "herken": "Sterilised"
     },
     {
+      "winkel": "zooveel.nl",
+      "url": "https://www.zooveel.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
       "winkel": "welkoop.nl",
       "url": "https://www.welkoop.nl/royal-canin-sterilised-37-kattenvoer-10kg_1167317",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
+      "winkel": "diebo.nl",
+      "url": "https://www.diebo.nl/kat/voeding/royal-canin-kattenvoer-sterilised-37-10-kg",
       "kg": 10,
       "herken": "Sterilised"
     },
@@ -103,10 +67,22 @@
       "herken": "Sterilised"
     },
     {
+      "winkel": "hoodiedierxl.nl",
+      "url": "https://www.hoodiedierxl.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
       "winkel": "de-welpenhoeve.nl",
       "url": "https://www.de-welpenhoeve.nl/royal-canin-sterilised-37-10-kg-21308/",
       "kg": 10,
       "regex": "price_incl_tax\" data-amount=\"([\\d.]+)\"",
+      "herken": "Sterilised"
+    },
+    {
+      "winkel": "vantoldierxl.nl",
+      "url": "https://www.vantoldierxl.nl/kat/kattenbrokken/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "kg": 10,
       "herken": "Sterilised"
     },
     {
@@ -116,8 +92,20 @@
       "herken": "Sterilised"
     },
     {
+      "winkel": "willemsedierenvoeders.nl",
+      "url": "https://www.willemsedierenvoeders.nl/kat/kattenbrokken/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
       "winkel": "zoomalia.nl",
       "url": "https://www.zoomalia.nl/dierenwinkel/royal-canin-sterilised-37-voor-gesteriliseerde-volwassen-katten-van-1-tot-7-jaar-p-11582.html",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
+      "winkel": "animalcenter.nl",
+      "url": "https://www.animalcenter.nl/royal-canin-kattenvoer-sterilised-37-10-kg-1",
       "kg": 10,
       "herken": "Sterilised"
     },
@@ -128,8 +116,20 @@
       "herken": "Sterilised"
     },
     {
+      "winkel": "avodierenruiter.nl",
+      "url": "https://www.avodierenruiter.nl/royal-canin-kattenvoer-sterilised-37-10-kg",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
       "winkel": "pharmapets.nl",
       "url": "https://www.pharmapets.nl/royal-canin-sterilised-kattenvoer-10kg.html",
+      "kg": 10,
+      "herken": "Sterilised"
+    },
+    {
+      "winkel": "dier-enzo.com",
+      "url": "https://www.dier-enzo.com/kat/droogvoer/royal-canin-kattenvoer-sterilised-37-10-kg",
       "kg": 10,
       "herken": "Sterilised"
     },
@@ -137,7 +137,8 @@
       "winkel": "bitiba.nl",
       "url": "https://www.bitiba.nl/shop/katten/kattenvoer_droog/royal_canin/royal_canin/398263",
       "kg": 10,
-      "herken": "Sterilised"
+      "herken": "Sterilised",
+      "kies": "Sterilised 37 10 kg"
     },
     {
       "winkel": "bol.com",

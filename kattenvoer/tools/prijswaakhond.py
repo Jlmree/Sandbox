@@ -21,7 +21,7 @@ PRIJS = r"\d{1,3}(?:\.\d{3})*,\d{2}|\d+\.\d{2}"
 def haal(url):
     req = urllib.request.Request(url, headers={
         "User-Agent": UA, "Accept": "text/html,*/*;q=0.8", "Accept-Language": "nl-NL,nl", "Accept-Encoding": "gzip"})
-    with urllib.request.urlopen(req, timeout=30) as f:
+    with urllib.request.urlopen(req, timeout=15) as f:
         b = f.read()
         if f.headers.get("Content-Encoding") == "gzip":
             b = gzip.decompress(b)
@@ -77,7 +77,7 @@ def lees(h, link):
     titel = html.unescape("".join(re.findall(r"<title[^>]*>(.*?)</title>", h, re.S)[:1]))
     if link["herken"].lower() not in titel.lower():
         raise ValueError(f"ander product? titel: {titel.strip()[:60]!r}")
-    kies, prijs, voorraad, tot = link.get("kies"), None, None, ""
+    kies, prijs, van, voorraad, tot = link.get("kies"), None, None, None, ""
     if link.get("regex"):
         m = re.search(link["regex"], h, re.S)
         prijs = getal(m.group(1)) if m else None
@@ -100,11 +100,16 @@ def lees(h, link):
                 str(o.get("availability", "")).rsplit("/", 1)[-1].lower())
             if re.fullmatch(r"\d{4}-\d\d-\d\d", str(o.get("priceValidUntil", ""))):
                 tot = o["priceValidUntil"]
+            if kies:  # de adviesprijs of losse prijs die sommige winkels meesturen
+                spec = o.get("priceSpecification")
+                for x in spec if isinstance(spec, list) else []:
+                    if str(x.get("priceType", "")).endswith("ListPrice") and getal(x["price"]) > prijs:
+                        van = getal(x["price"])
     if not prijs:
         raise ValueError("geen prijs gevonden")
 
     # Doorgestreepte prijs telt alleen als direct daarna precies onze prijs staat.
-    normaal = None
+    normaal = van
     if not kies:
         for m in re.finditer(r'<del\b|class="[^"]*(?:line-through|old[-_]price|strike)[^"]*"', h):
             p = [getal(x) for x in re.findall(PRIJS, re.sub(r"\s*,\s*", ",", tekst("<i " + h[m.start():m.start() + 1200])))[:2]]
@@ -112,7 +117,7 @@ def lees(h, link):
                 normaal = p[0]
                 break
     # De winkels van dit platform melden 'inStock' in de data, ook als het label iets anders zegt.
-    m = re.search(r'class="label-stock"[^>]*>(.*?)</div>', h, re.S)
+    m = re.search(r'class="label-stock[^"]*"[^>]*>(.*?)</div>', h, re.S)
     if m:
         voorraad = "niet op voorraad" not in tekst(m.group(1)).lower()
     m = re.search(r"Actie geldig t/m\s*:?\s*(\d\d)-(\d\d)-(\d{4})", h)
@@ -152,14 +157,21 @@ def main():
     vandaag = nu.date()
 
     gelezen, bekeken = [], set(vorige.get("gecontroleerd", []))
-    for l in links["links"]:
+    rij = [(l, 1) for l in links["links"]]
+    while rij:
+        l, poging = rij.pop(0)
         bekeken.add(l["winkel"])
+        time.sleep(3)  # veel winkels delen dezelfde servers: rustig aan
         try:
             if not mag(l["url"]):
                 raise ValueError("robots.txt staat het niet toe")
             r = lees(haal(l["url"]), l)
         except Exception as e:
-            print(f"OVERGESLAGEN {l['winkel']} ({l['kg']} kg): {e}")
+            traag = isinstance(e, OSError) and not isinstance(e, urllib.error.HTTPError)
+            if traag and poging == 1:
+                rij.append((l, 2))  # geen antwoord: aan het eind nog één keer
+            else:
+                print(f"OVERGESLAGEN {l['winkel']} ({l['kg']} kg): {e}")
             continue
         delen = []
         if l["kg"] == 12:
@@ -173,7 +185,6 @@ def main():
                             actie=actie, url=l["url"], gezien=vandaag.isoformat(),
                             _deal=bool(delen), _tot=r["geldig_tot"], _op=r["voorraad"] is False))
         print(f"OK {l['winkel']} ({l['kg']} kg): {r}")
-        time.sleep(1)
 
     if len(gelezen) < 8:
         sys.exit(f"Maar {len(gelezen)} winkels gelezen: waarschijnlijk een storing. Er is niets gewijzigd.")
