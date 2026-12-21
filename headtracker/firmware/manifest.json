@@ -1,6 +1,6 @@
 {
   "name": "Headtracker",
-  "version": "2026.12.21-c151536",
+  "version": "2026.12.21-ca61d0a",
   "new_install_prompt_erase": true,
   "builds": [
     { "chipFamily": "ESP32", "parts": [
