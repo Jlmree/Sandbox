@@ -1,0 +1,37 @@
+name: Kattenvoer – prijzen controleren
+
+# Proefperiode: schrijft naar proef.json, zodat de weegschaal en het dashboard er niets van merken.
+# Definitief maken: zet UIT hieronder op kattenvoer/prijzen/prijzen.json.
+on:
+  schedule:
+    - cron: '23 4 * * *'   # 05:23 in de winter, 06:23 in de zomer
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kattenvoer-prijzen
+  cancel-in-progress: false
+
+env:
+  UIT: kattenvoer/prijzen/proef.json
+
+jobs:
+  prijzen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prijzen ophalen
+        run: python3 -u kattenvoer/tools/prijswaakhond.py --uit "$UIT"
+
+      - name: Opslaan
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$UIT"
+          git commit -m "Prijzen kattenvoer (script) $(TZ=Europe/Amsterdam date +%F)" || exit 0
+          git pull --rebase
+          git push

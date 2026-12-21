@@ -10,6 +10,15 @@ Een dagelijkse geplande taak van Claude zoekt de prijs van het kattenvoer uit `i
 
 De lijst `winkels` in `instellingen.json` is het minimum: elke winkel wordt apart gezocht. Daarnaast kijkt de taak op prijsvergelijkers (`vergelijkers`) en folder-sites (`folders`) om winkels te vinden die nog niet op de lijst staan. Een winkel toevoegen? Zet hem in de lijst.
 
+## Script zonder AI (proefperiode)
+
+`tools/prijswaakhond.py` leest elke ochtend via GitHub Actions (`prijswaakhond.yml`) de vaste productpagina's uit `links.json` en schrijft voorlopig naar `proef.json`; de weegschaal en het dashboard gebruiken dat bestand niet.
+
+- **Definitief maken:** zet `UIT` in de workflow op `kattenvoer/prijzen/prijzen.json`.
+- **Winkel toevoegen:** zet een regel in `links.json` met `winkel`, `url`, `kg` en `herken` (woord dat in de paginatitel moet staan). Staan er meer zakken op de pagina, geef dan met `kies` een tekst die alleen bij de juiste zak hoort (EAN, variantnummer of naam).
+- **Winkel niet te lezen:** de laatst bekende prijs blijft maximaal 8 dagen staan, met de datum erbij. Winkels die automatische bezoekers weigeren worden niet omzeild.
+- **Ander voer gekozen:** `links.json` hoort bij één product en zak. Klopt dat niet met `instellingen.json`, dan stopt het script zonder iets te wijzigen.
+
 ## Ander voer of andere zak?
 
 Pas `product` en `zak` aan in `instellingen.json` (kan ook in de GitHub-app op je telefoon), of vraag het aan Claude. De volgende dagelijkse controle gebruikt dan het nieuwe voer.
