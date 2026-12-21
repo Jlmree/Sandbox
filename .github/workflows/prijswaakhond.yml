@@ -1,0 +1,13 @@
+name: Prijswaakhond test
+on:
+  push:
+    branches: [claude/prijswaakhond-script]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u kattenvoer/tools/verken.py
