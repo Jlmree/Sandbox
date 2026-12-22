@@ -83,6 +83,7 @@ td,th{padding:4px 8px 4px 0;text-align:left;border-bottom:1px solid var(--line)}
 th{color:var(--t2);font-weight:600}
 td.r,th.r{text-align:right}
 details summary{cursor:pointer;color:var(--t2);font-size:.88em;margin-top:8px}
+#pMore>summary{color:var(--t1);font-size:.92em;margin-top:10px;padding:6px 0;border-top:1px solid var(--line)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:.92em}
 dt{color:var(--t2)}dd{margin:0}
 button.b{font:inherit;font-size:.9em;padding:8px 13px;border:0;border-radius:3px;background:var(--t1);color:var(--card);cursor:pointer;margin:3px 0;letter-spacing:.04em}
@@ -128,7 +129,9 @@ a{color:var(--t1);text-decoration-thickness:1px}
 
   <section class="card" id="priceCard">
     <div class="head"><h2 id="pTitle">Prijs van je kattenvoer</h2><span class="muted small" id="pUpd"></span></div>
-    <div id="pBody" class="muted small">Prijzen laden…</div>
+    <div id="pSum" class="small">Prijzen laden…</div>
+    <details id="pMore"><summary id="pMoreSum">Alle prijzen en aanbiedingen</summary>
+    <div id="pBody" class="muted small" style="margin-top:10px"></div>
     <details id="kies"><summary>Ander kattenvoer kiezen</summary>
       <div style="display:grid;gap:8px;margin-top:8px;max-width:520px">
         <label class="small">Kattenvoer<br><input id="voer" class="w" list="voerlijst" placeholder="bijv. Royal Canin Indoor 27"></label>
@@ -144,6 +147,7 @@ a{color:var(--t1);text-decoration-thickness:1px}
         <div><button class="b" onclick="kiesVoer()">Opslaan via GitHub</button></div>
         <div class="muted small">GitHub opent met een ingevuld bericht; tik daar op <b>Create</b>. Binnen een minuut staat het nieuwe voer in de instellingen, en de volgende ochtend worden de prijzen gezocht.</div>
       </div>
+    </details>
     </details>
   </section>
 
@@ -455,8 +459,11 @@ function render(){if(!A)return;setStatus();renderTg();
 function money(x){return x!=null&&x!==''?eur.format(+x):''}
 function link(u,t){return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}
 function renderPrices(){const b=$('pBody');
-  if(!P||!P.bijgewerkt){b.innerHTML='Nog geen prijzen. De prijswaakhond controleert elke ochtend de webshops.';$('pUpd').textContent='';return}
-  $('pTitle').textContent='Prijs van '+(P.product||'je kattenvoer')+(P.zak?' ('+P.zak+')':'');
+  if(!P||!P.bijgewerkt){$('pSum').textContent='Nog geen prijzen. De prijswaakhond controleert elke ochtend de webshops.';b.innerHTML='';$('pUpd').textContent='';return}
+  const nad=(P.aanbiedingen||[]).length;
+  $('pSum').innerHTML=P.beste?`Goedkoopst nu <b>${money(P.beste.prijs)}</b> bij ${link(P.beste.url,P.beste.winkel)}${nad?' · '+nad+(nad==1?' aanbieding':' aanbiedingen'):''}`:'Nog geen beste prijs gevonden.';
+  $('pMoreSum').textContent=nad?`Alle prijzen en ${nad} aanbiedingen`:'Alle prijzen';
+  $('pTitle').textContent='Prijs van '+((P.product||'').replace(/\s*\(.*\)\s*$/,'')||'je kattenvoer')+(P.zak?' · '+P.zak:'');
   const t=Date.parse(P.bijgewerkt)/1000,nc=(P.gecontroleerd||[]).length;$('pUpd').textContent=(nc?nc+' winkels bekeken · ':'')+(t?'bijgewerkt '+ago(t,true):'');
   let h='';
   if(P.beste)h+=`<div class="best"><span class="p">${money(P.beste.prijs)}</span><span>${P.beste.per_kg?money(P.beste.per_kg)+' per kg · ':''}goedkoopst bij ${link(P.beste.url,P.beste.winkel)}${P.beste.actie?' · <b>'+esc(P.beste.actie)+'</b>':''}</span></div>`;
@@ -470,6 +477,7 @@ function renderPrices(){const b=$('pBody');
 function kiesVoer(){const p=v('voer').trim(),z=v('zak').trim();if(!p||!z){alert('Vul het kattenvoer en de zak in.');return}
   const body=`Voer: ${p}\nZak: ${z}\n\n(Dit bericht is gemaakt door het kattenvoer-dashboard. De instellingen worden automatisch bijgewerkt.)`;
   open('https://github.com/Jlmree/Sandbox/issues/new?title='+encodeURIComponent('Kattenvoer kiezen: '+p+', '+z)+'&body='+encodeURIComponent(body),'_blank')}
+try{const d=$('pMore');d.open=localStorage.getItem('kv-prijzen-open')==='1';d.addEventListener('toggle',()=>{try{localStorage.setItem('kv-prijzen-open',d.open?'1':'0')}catch(e){}})}catch(e){}
 async function loadPrices(){try{P=await get(DEMO?'../prijzen/prijzen.json':PRICES);render()}catch(e){}}
 function trend(a,b){const p=(a-b)/b*100;if(Math.abs(p)<3)return 'gelijk aan vorige week';return `<span class="${p>0?'up':'down'}">${p>0?'▲':'▼'} ${nf0.format(Math.abs(p))}%</span> t.o.v. vorige week`}
 function fmtDur(s){return s<60?nf0.format(s)+' s':s<3600?nf0.format(s/60)+' min':nf1.format(s/3600)+' uur'}
