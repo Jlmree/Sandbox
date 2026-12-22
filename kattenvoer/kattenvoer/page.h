@@ -184,11 +184,16 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </section>
 <section class="card half">
 <div class="head"><h2>Meldingen op je telefoon</h2></div>
+<div id="ntfyOnBox">
 <div class="small">Installeer de app <b>ntfy</b> en abonneer je op dit onderwerp:</div>
 <input id="topic" class="w" style="margin:6px 0">
 <a id="sublink" href="#" class="small">Abonneren in de ntfy-app</a><br>
 <button class="b" onclick="act('topic','&t='+encodeURIComponent(v('topic')))">Onderwerp opslaan</button>
 <button class="b sec" onclick="act('test')">Testmelding sturen</button>
+</div>
+<div id="ntfyOffBox" class="small" hidden>ntfy staat uit: meldingen komen alleen via Telegram.</div>
+<div style="margin-top:10px"><button class="b sec" id="ntfyBtn" onclick="ntfyToggle()"></button>
+<div class="muted small" id="ntfyHint"></div></div>
 </section>
 <section class="card half" id="tgCard">
 <div class="head"><h2>Telegram-bot</h2><span class="muted small" id="tgBot"></span></div>
@@ -360,7 +365,11 @@ $('tgChats').innerHTML=t.chats.length?'Gekoppeld:<br>'+t.chats.map(c=>'<span sty
 async function tgSave(clear){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
 const t=clear?'':v('tgTok').trim();if(!clear&&!t){alert('Plak eerst de sleutel van @BotFather.');return}
 const r=await post('/act?do=tgtoken',{body:new URLSearchParams({t})});alert(await r.text());$('tgTok').value='';first=true;load(true)}
-function render(){if(!A)return;setStatus();renderTg();
+function renderNtfy(){const on=A.ntfyOn!==false;$('ntfyOnBox').hidden=!on;$('ntfyOffBox').hidden=on;
+$('ntfyBtn').textContent=on?'ntfy uitzetten':'ntfy weer aanzetten';
+$('ntfyHint').textContent=on?(A.tg&&A.tg.chats&&A.tg.chats.length?'Gebruik je alleen Telegram? Dan kun je ntfy uitzetten.':'Uitzetten kan zodra de Telegram-bot een gekoppelde chat heeft.'):''}
+async function ntfyToggle(){const on=A.ntfyOn!==false;if(on&&!confirm('ntfy uitzetten? Meldingen komen dan alleen nog via Telegram.'))return;act('ntfy','&on='+(on?0:1))}
+function render(){if(!A)return;setStatus();renderTg();renderNtfy();
 const food=A.food,avg=A.avgDays>=3?A.avg:null;
 $('food').innerHTML=(A.calibrated&&A.binSet?nf1.format(food/1000):'–')+'<small>kg</small>';
 const top=Math.max(food,A.thr*1.5,...H.h.map(r=>r[1]),...H.d.map(r=>r[1]));

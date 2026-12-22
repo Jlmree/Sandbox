@@ -1,4 +1,4 @@
-page.h: 42,822 bytes
+page.h: 43,792 bytes
 OK   oude berichten overgeslagen, offset 11
 OK   vreemde chat niet gekoppeld, krijgt uitleg
 OK   vreemde chat ziet geen voerstand
@@ -42,6 +42,11 @@ OK   /stil uit stuurt de wachtende meldingen
 OK   /stil zonder getal = 4 uur
 OK   menu met opdrachten (zonder /katten)
 OK   hulplijstje noemt /gekocht en /stil
+OK   ntfy aan laten mag altijd
+OK   ntfy uit (Telegram is gekoppeld)
+OK   met ntfy uit alleen via Telegram
+OK   zonder Telegram-chat toch via ntfy (nooit niets)
+OK   ntfy uitzetten zonder Telegram geweigerd
 
 Alles goed.
 === GEBEURTENISSEN ===
@@ -116,5 +121,5 @@ Sun 20-06 10:00  [echt 10.6 kg, gemeten 10.6 kg]  Kattenvoer: weekoverzicht: Nog
 Meetfout (ton rustig, elke 10 min): gemiddeld 54 g; 99% van de tijd binnen 6.3% van de echte stand
 Geleerd verbruik: 100 g/dag (178 dagen), werkelijk ~110 g/dag
 Tijd zonder voer: 0.0 uur
-NVS-schrijfacties: 18886 (104 per dag)
+NVS-schrijfacties: 19081 (105 per dag)
 Eindstand: echt 10.57 kg, gemeten 10.50 kg

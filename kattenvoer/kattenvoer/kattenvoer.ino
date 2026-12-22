@@ -72,6 +72,7 @@ struct Config {
   bool   lowActive  = false;
   long   lowSentAt  = 0;      // epoch van laatste "bijna op"-melding
   long   boughtAt   = 0;      // epoch: iemand meldde via Telegram "gekocht" (0 = niet)
+  bool   ntfyOn     = true;   // uit: meldingen alleen via Telegram
   float  price      = 0;      // prijs per kg (euro), 0 = niet ingesteld
   long   firstDay   = 0;      // epoch van de eerste meting (voor "sinds")
   float  totalEaten = 0;      // totaal gegeten sinds firstDay (g)
@@ -97,6 +98,7 @@ void saveCfg() {
   prefs.putBool("low", cfg.lowActive);
   prefs.putLong("lowAt", cfg.lowSentAt);
   prefs.putLong("bought", cfg.boughtAt);
+  prefs.putBool("ntfyOn", cfg.ntfyOn);
   prefs.putLong("later", laterAt);
   prefs.putString("topic", cfg.topic);
   prefs.putFloat("price", cfg.price);
@@ -136,6 +138,7 @@ void loadCfg() {
   cfg.lowActive  = prefs.getBool("low", false);
   cfg.lowSentAt  = prefs.getLong("lowAt", 0);
   cfg.boughtAt   = prefs.getLong("bought", 0);
+  cfg.ntfyOn     = prefs.getBool("ntfyOn", true);
   laterAt        = prefs.getLong("later", 0);
   cfg.topic      = prefs.getString("topic", "");
   cfg.price      = prefs.getFloat("price", 0);
@@ -320,7 +323,9 @@ bool deliver(Msg& m) {
 
 void notify(const String& title, const String& body, const char* tags, int prio = 3, uint8_t kind = 0) {
   lastEvent = title;
-  Msg m{title, body, String(tags), prio, (uint8_t)(1 | (tgReady() ? 2 : 0)), kind};
+  // ntfy uit maar Telegram (nog) niet klaar? Dan toch via ntfy, zodat er nooit niets aankomt.
+  bool viaNtfy = cfg.ntfyOn || !tgReady();
+  Msg m{title, body, String(tags), prio, (uint8_t)((viaNtfy ? 1 : 0) | (tgReady() ? 2 : 0)), kind};
   if (!muted() && deliver(m)) return;
   if (queueN < 6) queue[queueN++] = m;
   else { for (int i = 1; i < 6; i++) queue[i - 1] = queue[i]; queue[5] = m; }   // vol: oudste eruit
@@ -1024,6 +1029,7 @@ void handleApi() {
   j += ",\"pin\":" + String(pinCode.length() ? "true" : "false");
   j += ",\"stil\":" + String(muted() ? (int32_t)(muteUntil - millis()) / 1000 : 0);
   j += ",\"bought\":" + String(cfg.boughtAt ? "true" : "false");
+  j += ",\"ntfyOn\":" + String(cfg.ntfyOn ? "true" : "false");
   j += ",\"ip\":\"" + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("")) + "\"";
   j += ",\"version\":\"" FW_VERSION "\"";
   j += ",\"now\":" + String(nowEpoch());
@@ -1182,15 +1188,21 @@ void handleAct() {
     if (t.length() < 6) { server.send(400, "text/plain", "Gebruik minstens 6 tekens (letters, cijfers, - of _)."); return; }
     cfg.topic = t; saveCfg();
     server.send(200, "text/plain", "Onderwerp opgeslagen: " + t);
+  } else if (a == "ntfy") {
+    bool on = server.arg("on") != "0";
+    if (!on && !tgReady()) { server.send(400, "text/plain", "Stel eerst de Telegram-bot in en koppel een chat. Anders krijg je geen meldingen meer."); return; }
+    cfg.ntfyOn = on; saveCfg();
+    server.send(200, "text/plain", on ? "ntfy staat weer aan." : "ntfy staat uit. Meldingen komen nu alleen via Telegram.");
   } else if (a == "test") {
     Msg m{"Testmelding", "De kattenvoer-weegschaal werkt. Nu: " + kg(foodG()) + ".", "cat", 3, 1};
-    String r = ntfySend(m) ? "ntfy: verstuurd." : "ntfy: mislukt. Is er internet?";
+    String r = !cfg.ntfyOn ? String("ntfy: staat uit.") : ntfySend(m) ? String("ntfy: verstuurd.") : String("ntfy: mislukt. Is er internet?");
     if (tgReady()) r += tgSendAll(tgText(m), "") ? " Telegram: verstuurd." : " Telegram: mislukt.";
     server.send(200, "text/plain", r);
   } else if (a == "tgtoken") {
     String t = server.arg("t"); t.trim();
     if (t.length() == 0) {
       tgToken = ""; tgBot = ""; tgChats = ""; tgPairUntil = 0;
+      if (!cfg.ntfyOn) { cfg.ntfyOn = true; saveCfg(); }   // anders komt er geen enkele melding meer
       prefs.putString("tgTok", ""); prefs.putString("tgBot", ""); tgSaveChats();
       server.send(200, "text/plain", "Telegram-bot verwijderd."); return;
     }

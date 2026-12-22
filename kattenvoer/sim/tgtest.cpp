@@ -179,6 +179,21 @@ int main() {
   sent.clear(); tgCmdsSet = false; tgSetCommands();
   check(has("\"command\":\"gekocht\"") && has("\"command\":\"stil\"") && !has("\"command\":\"katten\""), "menu met opdrachten (zonder /katten)");
   check(tgHelp().indexOf("/gekocht") >= 0 && tgHelp().indexOf("/stil") >= 0, "hulplijstje noemt /gekocht en /stil");
+
+  // ---------- ntfy uit ----------
+  auto ntfyCount = [&]() { int n = 0; for (auto& x : sent) if (x.find("\"topic\"") != std::string::npos) n++; return n; };
+  check(act("ntfy", nullptr, nullptr) == 200, "ntfy aan laten mag altijd");
+  server.args.clear(); server.headers.clear(); server.args["do"] = "ntfy"; server.args["on"] = "0"; handleAct();
+  check(server.lastCode == 200 && !cfg.ntfyOn, "ntfy uit (Telegram is gekoppeld)");
+  sent.clear(); notify("Kattenvoer bijgevuld", "x", "cat", 2);
+  check(ntfyCount() == 0 && has("Kattenvoer bijgevuld"), "met ntfy uit alleen via Telegram");
+  String chatsBak = tgChats; tgChats = "";
+  sent.clear(); notify("Kattenvoer bijgevuld", "y", "cat", 2);
+  check(ntfyCount() == 1, "zonder Telegram-chat toch via ntfy (nooit niets)");
+  server.args.clear(); server.args["do"] = "ntfy"; server.args["on"] = "1"; handleAct();
+  server.args["on"] = "0"; handleAct();
+  check(server.lastCode == 400 && cfg.ntfyOn, "ntfy uitzetten zonder Telegram geweigerd");
+  tgChats = chatsBak;
   printf(fails ? "\n%d FOUT(EN)\n" : "\nAlles goed.\n", fails);
   return fails != 0;
 }
