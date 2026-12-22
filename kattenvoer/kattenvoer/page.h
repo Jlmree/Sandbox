@@ -105,6 +105,7 @@ a{color:var(--t1);text-decoration-thickness:1px}
 <main>
 <header>
 <h1>Kattenvoer</h1>
+<a class="pill" id="manual" href="https://jlmree.github.io/Sandbox/kattenvoer/handleiding/" target="_blank" rel="noopener" style="text-decoration:none">Handleiding</a>
 <span class="pill" id="status"><i></i><span>Laden…</span></span>
 </header>
 <div class="demo" id="demo" hidden>
