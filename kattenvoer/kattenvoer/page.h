@@ -93,6 +93,10 @@ input{font:inherit;padding:7px 9px;border:1px solid var(--t1);border-radius:3px;
 input.w{width:100%}
 ol{padding-left:20px;margin:8px 0}ol li{margin:8px 0}
 a{color:var(--t1);text-decoration-thickness:1px}
+/* Katten (bezoek op de ton, voermomenten) staat voorlopig uit: TOON_KATTEN in het script */
+.katten-uit [data-katten]{display:none!important}
+.katten-uit #useCard{grid-column:span 12}
+@media(min-width:1000px){.katten-uit .tiles{grid-template-columns:repeat(5,1fr)}}
 .card a{color:var(--t1)}
 </style>
 </head>
@@ -146,19 +150,19 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <div class="seg" id="segLevel"><button data-v="14" class="on">14 dagen</button><button data-v="90">90 dagen</button></div></div>
 <div class="chart" id="cLevel"></div>
 </section>
-<section class="card half">
+<section class="card half" id="useCard">
 <div class="head"><h2>Verbruik per dag</h2>
 <div class="seg" id="segUse"><button data-v="30" class="on">30 dagen</button><button data-v="90">90 dagen</button></div></div>
 <div class="chart" id="cUse"></div>
 <div class="legend"><span><i style="background:var(--accent)"></i>Per dag</span><span><i class="ln" style="background:var(--avg)"></i>Gemiddelde van 7 dagen</span></div>
 <details><summary>Als tabel</summary><div id="tUse"></div></details>
 </section>
-<section class="card half">
+<section class="card half" data-katten>
 <div class="head"><h2>Wanneer wordt er gevoerd?</h2></div>
 <div class="chart" id="cHour"></div>
 <div class="muted small" style="margin-top:6px">Gemiddeld aantal gram per uur van de dag, over de afgelopen 14 dagen.</div>
 </section>
-<section class="card">
+<section class="card" data-katten>
 <div class="head"><h2>Kattenbezoek op de ton</h2></div>
 <div class="cats" id="cats"></div>
 <div class="chart" id="cVisits"></div>
@@ -185,7 +189,7 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <section class="card half" id="tgCard">
 <div class="head"><h2>Telegram-bot</h2><span class="muted small" id="tgBot"></span></div>
 <div id="tgOff" class="small">
-<p style="margin:0 0 6px">Krijg de meldingen ook in Telegram, voor jou en je partner, en vraag de weegschaal zelf iets: <b>/voer</b>, <b>/katten</b> of <b>/prijs</b>.</p>
+<p style="margin:0 0 6px">Krijg de meldingen ook in Telegram, voor jou en je partner, en vraag de weegschaal zelf iets: <b>/voer</b> of <b>/prijs</b>.</p>
 <ol style="margin:0 0 8px;padding-left:18px">
 <li>Open in Telegram <b>@BotFather</b>, stuur <b>/newbot</b> en kies een naam.</li>
 <li>Kopieer de sleutel die je krijgt (zoiets als <span class="muted">123456789:AAH…</span>) en plak hem hieronder.</li>
@@ -215,7 +219,7 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <span class="muted small">of</span> <input id="binkg" type="number" step="0.01" min="0.1" placeholder="2,6"> kg <button class="b sec" onclick="act('bin','&g='+Math.round(parseFloat(v('binkg').replace(',','.'))*1000))">Opslaan</button></li>
 <li>Vul de ton. Klaar!</li>
 </ol>
-<div id="catEdit" style="margin:10px 0"><b>Katten</b>
+<div id="catEdit" data-katten style="margin:10px 0"><b>Katten</b>
 <div class="muted small">Naam en gewicht per kat (maximaal 4). Zo herkent de weegschaal wie er op de ton zit, en zie je het gemeten gewicht per kat.</div>
 <div id="catRows" style="margin:6px 0"></div>
 <button class="b sec" onclick="catRow()">Kat toevoegen</button> <button class="b" onclick="saveCats()">Katten opslaan</button></div>
@@ -228,6 +232,8 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </div>
 </main>
 <script>
+const TOON_KATTEN=false;   // voorlopig uit: wanneer en hoe vaak de katten eten is niet goed te zien
+if(!TOON_KATTEN)document.body.classList.add('katten-uit');
 const FW='https://jlmree.github.io/Sandbox/kattenvoer/firmware/';
 const PRICES='https://jlmree.github.io/Sandbox/kattenvoer/prijzen/prijzen.json';
 const DEMO=location.protocol!=='http:'||/[?&]demo/.test(location.search);
@@ -369,7 +375,7 @@ const tiles=[
 ['Gegeten sinds start',A.eaten>0?kg(A.eaten):'–',A.firstDay?'sinds '+fDate(A.firstDay):''],
 ['Een zak gaat mee',bag,bagS],
 ['Laatst bijgevuld',lastRf?fDate(lastRf[0]):'–',lastRf?ago(lastRf[0])+' · +'+nf1.format(lastRf[2]/10)+' kg':'nog niet gezien'],
-['Kattenbezoek',String(A.visitsToday??0)+' vandaag',nf1.format(vs/7)+' per dag deze week']];
+['Kattenbezoek',String(A.visitsToday??0)+' vandaag',nf1.format(vs/7)+' per dag deze week']].slice(0,TOON_KATTEN?6:5);
 $('tiles').innerHTML=tiles.map(t=>`<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('');
 // niveau
 const lv=lvlRange==14?H.h.filter(r=>r[0]>now()-14*86400):H.d.filter(r=>r[0]>now()-90*86400);
@@ -380,8 +386,8 @@ const ur=ud.filter(r=>r[0]>now()-useRange*86400),roll=rolling(ud,7);
 barChart($('cUse'),ur.map(r=>({t:r[0],label:fDate(r[0]),vals:[r[2]]})),{colors:['var(--accent)'],line:roll.filter(p=>p.t>now()-useRange*86400),
 fmtY:g=>nf0.format(g)+' g',empty:'Na een paar dagen verschijnt hier het verbruik.',maxLabels:6,
 tip:b=>{const r=roll.find(p=>p.t==b.t);return `${fDay(b.t)}<br><b>${nf0.format(b.vals[0])} g</b>${r?' · 7 dagen gem. '+nf0.format(r.v)+' g':''}`}});
-$('tUse').innerHTML='<table><tr><th>Dag</th><th class="r">Verbruik</th><th class="r">Stand</th><th class="r">Bezoek</th></tr>'+
-ud.slice(-useRange).reverse().map(r=>`<tr><td>${fDay(r[0])}</td><td class="r">${nf0.format(r[2])} g</td><td class="r">${kg(r[1])}</td><td class="r">${r[3]??''}</td></tr>`).join('')+'</table>';
+$('tUse').innerHTML='<table><tr><th>Dag</th><th class="r">Verbruik</th><th class="r">Stand</th>'+(TOON_KATTEN?'<th class="r">Bezoek</th>':'')+'</tr>'+
+ud.slice(-useRange).reverse().map(r=>`<tr><td>${fDay(r[0])}</td><td class="r">${nf0.format(r[2])} g</td><td class="r">${kg(r[1])}</td>${TOON_KATTEN?`<td class="r">${r[3]??''}</td>`:''}</tr>`).join('')+'</table>';
 // voermomenten
 const hp=hourPattern();
 barChart($('cHour'),hp?hp.map((g,h)=>({t:h,label:String(h).padStart(2,'0'),vals:[g]})):[],{colors:['var(--accent)'],h:200,maxLabels:8,

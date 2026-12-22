@@ -89,7 +89,7 @@ De eerste 3 dagen leert hij het normale verbruik. Daarna krijg je ook een schatt
 
 1. Maak in Telegram een bot via **@BotFather** (`/newbot`) en plak de sleutel op het dashboard bij *Telegram-bot*.
 2. Stuur de bot binnen 5 minuten `/start`. Meer chats (partner, of een groep met de bot erin): *Chat koppelen* en dan `/start`.
-3. Meldingen gaan dan naar ntfy én naar alle gekoppelde chats (maximaal 5). Vragen: `/voer`, `/katten`, `/prijs`.
+3. Meldingen gaan dan naar ntfy én naar alle gekoppelde chats (maximaal 5). Vragen: `/voer` en `/prijs` (`/katten` staat voorlopig uit).
 
 Alleen gekoppelde chats krijgen antwoord, en koppelen kan alleen in de 5 minuten na de knop. De sleutel blijft op de ESP32 en wordt nooit teruggestuurd naar de webpagina. De test `sim/tgtest.cpp` controleert het koppelen, de antwoorden en de meldingen zonder internet.
 

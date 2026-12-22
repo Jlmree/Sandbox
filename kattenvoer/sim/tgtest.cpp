@@ -65,7 +65,8 @@ int main() {
   sent.clear();
   tgProcess(wrap({upd(14, "111", "Jelmer", "/voer"), upd(15, "-1001234567890", "Thuis", "/katten@KattenvoerBot", true), upd(16, "111", "Jelmer", "Hoi")}), true);
   check(sentHas("111", "6.3 kg") && sentHas("111", "105 g per dag"), "/voer geeft 6.3 kg en verbruik");
-  check(sentHas("-1001234567890", "3 bezoekjes") && sentHas("-1001234567890", "Minoes 4.3"), "/katten in de groep");
+  // /katten staat voorlopig uit (TOON_KATTEN = false): de groep krijgt het hulplijstje
+  check(TOON_KATTEN ? sentHas("-1001234567890", "3 bezoekjes") : (sentHas("-1001234567890", "/prijs") && !sentHas("-1001234567890", "bezoekjes")), "/katten in de groep");
   check(sent.size() == 2, "gewone tekst krijgt geen antwoord");
   check(tgOffset == "17", "offset loopt door");
 

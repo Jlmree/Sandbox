@@ -14,7 +14,7 @@
 //  - meldingen pas na 30 minuten aanhoudend laag (een kat op de ton telt niet).
 //
 // Meldingen gaan naar ntfy en, als je een bot instelt, ook naar Telegram.
-// In Telegram kun je de bot ook iets vragen: /voer, /katten, /prijs.
+// In Telegram kun je de bot ook iets vragen: /voer en /prijs.
 
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -528,12 +528,22 @@ String tgPrijsText() {
   return t;
 }
 
-const char* TG_HELP =
+// Kattenbezoek (/katten) staat voorlopig uit: wanneer en hoe vaak de katten eten
+// is niet goed te zien. Zet op true om het terug te zetten.
+const bool TOON_KATTEN = false;
+
+const char* TG_HELP_KATTEN =
   "Ik ben de kattenvoer-weegschaal. Je kunt me vragen:\n"
   "/voer – hoeveel voer er nog is\n"
   "/katten – bezoekjes van vandaag\n"
   "/prijs – waar het voer nu het goedkoopst is\n"
   "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
+const char* TG_HELP_GEWOON =
+  "Ik ben de kattenvoer-weegschaal. Je kunt me vragen:\n"
+  "/voer – hoeveel voer er nog is\n"
+  "/prijs – waar het voer nu het goedkoopst is\n"
+  "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
+const char* TG_HELP = TOON_KATTEN ? TG_HELP_KATTEN : TG_HELP_GEWOON;
 
 void tgHandle(const String& chat, const String& name, String text) {
   text.trim();
@@ -551,7 +561,7 @@ void tgHandle(const String& chat, const String& name, String text) {
     return;
   }
   if (text == "/voer" || text == "voer" || text == "/status") tgSend(chat, tgVoerText());
-  else if (text == "/katten" || text == "katten") tgSend(chat, tgKattenText());
+  else if (TOON_KATTEN && (text == "/katten" || text == "katten")) tgSend(chat, tgKattenText());
   else if (text == "/prijs" || text == "prijs") tgSend(chat, tgPrijsText());
   else if (text == "/start" || text == "/help" || text.startsWith("/")) tgSend(chat, TG_HELP);
 }
