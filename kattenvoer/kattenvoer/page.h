@@ -234,6 +234,10 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <button class="b sec" onclick="catRow()">Kat toevoegen</button> <button class="b" onclick="saveCats()">Katten opslaan</button></div>
 <div>Melding onder <input id="thr" type="number"> g <button class="b" onclick="act('thr','&g='+v('thr'))">Opslaan</button></div>
 <div>Prijs per kg € <input id="price" type="number" step="0.01" min="0"> <button class="b" onclick="act('price','&g='+v('price'))">Opslaan</button></div>
+<div style="margin:8px 0"><label><input type="checkbox" id="qOn" style="width:auto"> Nachtrust</label>
+van <input id="qFrom" type="time" style="width:auto"> tot <input id="qTo" type="time" style="width:auto">
+<button class="b" onclick="saveQuiet()">Opslaan</button>
+<div class="muted small">Meldingen in die tijd wachten tot de ochtend. De startmelding en "gekocht" komen altijd meteen.</div></div>
 <button class="b sec" onclick="if(confirm('Gemiddeld verbruik wissen?'))act('resetavg')">Verbruik wissen</button>
 <button class="b sec" onclick="if(confirm('Wifi-instellingen wissen? De weegschaal start daarna het netwerk Kattenvoer-instellen.'))act('wifireset')">Wifi opnieuw instellen</button>
 <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><b>Pincode</b> <span id="pinState" class="small"></span>
@@ -368,6 +372,8 @@ const r=await post('/act?do=tgtoken',{body:new URLSearchParams({t})});alert(awai
 function renderNtfy(){const on=A.ntfyOn!==false;$('ntfyOnBox').hidden=!on;$('ntfyOffBox').hidden=on;
 $('ntfyBtn').textContent=on?'ntfy uitzetten':'ntfy weer aanzetten';
 $('ntfyHint').textContent=on?(A.tg&&A.tg.chats&&A.tg.chats.length?'Gebruik je alleen Telegram? Dan kun je ntfy uitzetten.':'Uitzetten kan zodra de Telegram-bot een gekoppelde chat heeft.'):''}
+function saveQuiet(){const mm=x=>{const[h,m]=(x||'0:0').split(':').map(Number);return h*60+m};
+act('quiet','&on='+($('qOn').checked?1:0)+'&from='+mm(v('qFrom'))+'&to='+mm(v('qTo')))}
 async function ntfyToggle(){const on=A.ntfyOn!==false;if(on&&!confirm('ntfy uitzetten? Meldingen komen dan alleen nog via Telegram.'))return;act('ntfy','&on='+(on?0:1))}
 function render(){if(!A)return;setStatus();renderTg();renderNtfy();
 const food=A.food,avg=A.avgDays>=3?A.avg:null;
@@ -442,7 +448,7 @@ const dev=[['Sensor',A.sensorOk?'✓ werkt':'✗ reageert niet'],['Toestand',{0:
 ['Totaal op plateau',kg(A.total)],['Lege ton',A.binSet?kg(A.bin):'nog niet ingesteld'],
 ['Nulpunt',lastRz?`bijgesteld ${ago(lastRz[0])} (${lastRz[2]>0?'+':''}${lastRz[2]} g drift)`:'nog niet automatisch bijgesteld'],
 ['Wifi',A.rssi+' dBm '+(A.rssi>-67?'(goed)':A.rssi>-77?'(matig)':'(zwak)')],['Aan sinds',up],['Meldingen in wachtrij',A.queue],
-...(A.ip?[['Adres','http://'+A.ip]]:[]),...(A.stil>0?[['Meldingen','stil (via Telegram), nog '+Math.ceil(A.stil/60)+' min']]:[]),...(A.bought?[['Voer','gekocht, wacht op bijvullen']]:[]),['Pincode',A.pin?'aan':'uit: iedereen op je wifi kan instellingen veranderen']];
+...(A.ip?[['Adres','http://'+A.ip]]:[]),...(A.stil>0?[['Meldingen','stil (via Telegram), nog '+Math.ceil(A.stil/60)+' min']]:A.quiet&&A.quiet.now?[['Meldingen','nachtrust: wachten tot de ochtend']]:[]),...(A.bought?[['Voer','gekocht, wacht op bijvullen']]:[]),['Pincode',A.pin?'aan':'uit: iedereen op je wifi kan instellingen veranderen']];
 $('dev').innerHTML=dev.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
 $('pinState').innerHTML=A.pin?'· staat aan':'· <span style="color:var(--serious)">staat uit</span>';$('pinOff').hidden=!A.pin;
 }
@@ -476,7 +482,7 @@ async function get(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw r
 async function load(full){try{
 if(DEMO){if(!A){const d=await get('demo.json');A=d.api;H=d.history;E=d.events}}
 else{A=await get('/api');if(full){H=await get('/history');E=await get('/events')}}
-if(first){first=false;fillCatRows();$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;$('ver').textContent=A.version;
+if(first){first=false;fillCatRows();$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;if(A.quiet){const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('qOn').checked=A.quiet.on;$('qFrom').value=hm(A.quiet.from);$('qTo').value=hm(A.quiet.to)}$('ver').textContent=A.version;
 $('sublink').href='ntfy://ntfy.sh/'+A.topic;if(!A.calibrated||!A.binSet)$('setup').open=true;checkUpdate()}
 render()}catch(e){$('status').querySelector('span').textContent='Geen verbinding';$('status').querySelector('i').style.background='var(--crit)'}}
 // Pincode: dit toestel onthoudt hem en stuurt hem mee; bij 401 vraagt het erom.

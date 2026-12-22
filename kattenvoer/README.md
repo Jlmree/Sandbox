@@ -85,6 +85,10 @@ Open `http://kattenvoer.local` op je telefoon. Werkt dat niet, gebruik dan het I
 
 De eerste 3 dagen leert hij het normale verbruik. Daarna krijg je ook een schatting van het aantal dagen dat het voer nog meegaat.
 
+## Nachtrust
+
+Meldingen tussen 22:00 en 7:30 wachten tot de ochtend (instelbaar of uit te zetten bij *Weegschaal instellen*). De startmelding en "gekocht" komen altijd meteen. Telegram-antwoorden op /voer enz. komen ook 's nachts gewoon.
+
 ## Pincode
 
 Kijken op het dashboard mag iedereen op je wifi; iets veranderen (instellingen, Telegram, wifi, updates) vraagt een pincode zodra je die instelt bij *Weegschaal instellen*. Het toestel onthoudt hem. Na 5 keer fout gaat het 5 minuten op slot. Vergeten? Houd de BOOT-knop op de ESP32 5 seconden ingedrukt.

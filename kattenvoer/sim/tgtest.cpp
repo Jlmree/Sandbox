@@ -13,7 +13,8 @@ bool HX711::wait_ready_timeout(unsigned long) { return true; }
 long HX711::read() { return 0; }
 uint32_t T = 1000;
 uint32_t millis() { return T; }
-time_t sim_time(time_t* p) { time_t t = 1797900000; if (p) *p = t; return t; }
+time_t CLOCK = 1797900000 + 11 * 3600;   // 22-12-2026 11:40 (UTC in de test)
+time_t sim_time(time_t* p) { time_t t = CLOCK; if (p) *p = t; return t; }
 bool getLocalTime(struct tm* t, uint32_t) { time_t x = sim_time(nullptr); localtime_r(&x, t); return true; }
 void configTzTime(const char*, const char*, const char*, const char*) {}
 uint32_t esp_random() { return 4; }
@@ -194,6 +195,27 @@ int main() {
   server.args["on"] = "0"; handleAct();
   check(server.lastCode == 400 && cfg.ntfyOn, "ntfy uitzetten zonder Telegram geweigerd");
   tgChats = chatsBak;
+
+  // ---------- nachtrust ----------
+  cfg.ntfyOn = true; cfg.quietOn = true; cfg.quietFrom = 22 * 60; cfg.quietTo = 7 * 60 + 30;
+  CLOCK = 1797900000 + 22 * 3600 + 20 * 60;   // 23:00
+  check(inQuiet(), "23:00 valt in de nachtrust");
+  sent.clear(); queueN = 0;
+  notify("Kattenvoer bijna op", "Nog 1.9 kg", "cat", 4, 1);
+  check(sent.empty() && queueN == 1, "bijna op wacht 's nachts");
+  notify("Weegschaal gestart", "x", "cat", 1, 3);
+  check(has("Weegschaal gestart") && queueN == 1, "startmelding komt ook 's nachts");
+  flushQueue();
+  check(queueN == 1, "wachtrij blijft 's nachts staan");
+  CLOCK = 1797900000 + 31 * 3600;   // volgende dag 07:40
+  check(!inQuiet(), "07:40 is geen nachtrust meer");
+  sent.clear(); flushQueue();
+  check(queueN == 0 && has("Kattenvoer bijna op") && has("callback_data"), "'s ochtends komt de melding alsnog, met knoppen");
+  server.args.clear(); server.headers.clear(); server.args["do"] = "quiet"; server.args["on"] = "1"; server.args["from"] = "1380"; server.args["to"] = "360"; handleAct();
+  check(server.lastCode == 200 && cfg.quietFrom == 1380 && cfg.quietTo == 360, "nachtrust instelbaar via dashboard");
+  server.args["from"] = "2000"; handleAct();
+  check(server.lastCode == 400, "ongeldige tijd geweigerd");
+  CLOCK = 1797900000 + 11 * 3600;
   printf(fails ? "\n%d FOUT(EN)\n" : "\nAlles goed.\n", fails);
   return fails != 0;
 }

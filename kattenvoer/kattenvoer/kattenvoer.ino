@@ -73,6 +73,9 @@ struct Config {
   long   lowSentAt  = 0;      // epoch van laatste "bijna op"-melding
   long   boughtAt   = 0;      // epoch: iemand meldde via Telegram "gekocht" (0 = niet)
   bool   ntfyOn     = true;   // uit: meldingen alleen via Telegram
+  bool   quietOn    = true;   // nachtrust
+  int    quietFrom  = 22 * 60;       // 22:00
+  int    quietTo    = 7 * 60 + 30;   // 07:30
   float  price      = 0;      // prijs per kg (euro), 0 = niet ingesteld
   long   firstDay   = 0;      // epoch van de eerste meting (voor "sinds")
   float  totalEaten = 0;      // totaal gegeten sinds firstDay (g)
@@ -99,6 +102,9 @@ void saveCfg() {
   prefs.putLong("lowAt", cfg.lowSentAt);
   prefs.putLong("bought", cfg.boughtAt);
   prefs.putBool("ntfyOn", cfg.ntfyOn);
+  prefs.putBool("qOn", cfg.quietOn);
+  prefs.putInt("qFrom", cfg.quietFrom);
+  prefs.putInt("qTo", cfg.quietTo);
   prefs.putLong("later", laterAt);
   prefs.putString("topic", cfg.topic);
   prefs.putFloat("price", cfg.price);
@@ -139,6 +145,9 @@ void loadCfg() {
   cfg.lowSentAt  = prefs.getLong("lowAt", 0);
   cfg.boughtAt   = prefs.getLong("bought", 0);
   cfg.ntfyOn     = prefs.getBool("ntfyOn", true);
+  cfg.quietOn    = prefs.getBool("qOn", true);
+  cfg.quietFrom  = prefs.getInt("qFrom", 22 * 60);
+  cfg.quietTo    = prefs.getInt("qTo", 7 * 60 + 30);
   laterAt        = prefs.getLong("later", 0);
   cfg.topic      = prefs.getString("topic", "");
   cfg.price      = prefs.getFloat("price", 0);
@@ -282,7 +291,8 @@ String jsonEscape(const String& s) {
 }
 
 // ---------- ntfy, met een kleine wachtrij als wifi even weg is ----------
-Msg queue[6]; int queueN = 0;
+const int QMAX = 10;
+Msg queue[QMAX]; int queueN = 0;
 
 bool ntfySend(const Msg& m) {
   if (WiFi.status() != WL_CONNECTED) return false;
@@ -312,6 +322,17 @@ String tgText(const Msg& m) { return "<b>" + htmlEscape(m.title) + "</b>\n" + ht
 
 // Stil (via Telegram /stil): meldingen wachten in de wachtrij tot de stille tijd voorbij is.
 uint32_t muteUntil = 0;
+
+// Nachtrust: tussen quietFrom en quietTo (minuten na middernacht) wachten meldingen tot de ochtend.
+bool timeValid();
+bool inQuiet() {
+  if (!cfg.quietOn || !timeValid()) return false;
+  struct tm t; if (!getLocalTime(&t, 10)) return false;
+  int m = t.tm_hour * 60 + t.tm_min;
+  if (cfg.quietFrom == cfg.quietTo) return false;
+  return cfg.quietFrom < cfg.quietTo ? (m >= cfg.quietFrom && m < cfg.quietTo)
+                                     : (m >= cfg.quietFrom || m < cfg.quietTo);
+}
 bool muted() { return muteUntil && (int32_t)(muteUntil - millis()) > 0; }
 
 // Probeert elk kanaal dat nog moet; geeft true als alles weg is.
@@ -326,13 +347,14 @@ void notify(const String& title, const String& body, const char* tags, int prio 
   // ntfy uit maar Telegram (nog) niet klaar? Dan toch via ntfy, zodat er nooit niets aankomt.
   bool viaNtfy = cfg.ntfyOn || !tgReady();
   Msg m{title, body, String(tags), prio, (uint8_t)((viaNtfy ? 1 : 0) | (tgReady() ? 2 : 0)), kind};
-  if (!muted() && deliver(m)) return;
-  if (queueN < 6) queue[queueN++] = m;
-  else { for (int i = 1; i < 6; i++) queue[i - 1] = queue[i]; queue[5] = m; }   // vol: oudste eruit
+  bool hold = muted() || (inQuiet() && kind != 3);   // kind 3: altijd direct (start, pincode, gekocht)
+  if (!hold && deliver(m)) return;
+  if (queueN < QMAX) queue[queueN++] = m;
+  else { for (int i = 1; i < QMAX; i++) queue[i - 1] = queue[i]; queue[QMAX - 1] = m; }   // vol: oudste eruit
 }
 
 void flushQueue() {
-  if (muted()) return;
+  if (muted() || inQuiet()) return;
   while (queueN > 0) {
     if (!deliver(queue[0])) return;
     for (int i = 1; i < queueN; i++) queue[i - 1] = queue[i];
@@ -645,7 +667,7 @@ void tgBought(const String& name) {
   laterAt = 0;
   saveCfg();
   logEvent(EV_BOUGHT, 0);
-  notify("Voer gekocht", boughtBy + " heeft nieuw voer gekocht. Herinneringen staan uit tot de ton is bijgevuld.", "shopping_cart", 2);
+  notify("Voer gekocht", boughtBy + " heeft nieuw voer gekocht. Herinneringen staan uit tot de ton is bijgevuld.", "shopping_cart", 2, 3);
 }
 
 void tgLater(const String& chat) {
@@ -1030,6 +1052,8 @@ void handleApi() {
   j += ",\"stil\":" + String(muted() ? (int32_t)(muteUntil - millis()) / 1000 : 0);
   j += ",\"bought\":" + String(cfg.boughtAt ? "true" : "false");
   j += ",\"ntfyOn\":" + String(cfg.ntfyOn ? "true" : "false");
+  j += ",\"quiet\":{\"on\":" + String(cfg.quietOn ? "true" : "false") + ",\"from\":" + String(cfg.quietFrom) +
+       ",\"to\":" + String(cfg.quietTo) + ",\"now\":" + String(inQuiet() ? "true" : "false") + "}";
   j += ",\"ip\":\"" + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("")) + "\"";
   j += ",\"version\":\"" FW_VERSION "\"";
   j += ",\"now\":" + String(nowEpoch());
@@ -1148,7 +1172,7 @@ void pinButtonLoop() {
       pinCode = ""; prefs.putString("pin", "");
       pinLockUntil = 0; pinFails = 0;
       lastEvent = "Pincode gewist met de BOOT-knop";
-      notify("Pincode gewist", "De pincode is gewist met de knop op de weegschaal. Stel op het dashboard een nieuwe in.", "lock", 3);
+      notify("Pincode gewist", "De pincode is gewist met de knop op de weegschaal. Stel op het dashboard een nieuwe in.", "lock", 3, 3);
     }
   } else bootDownSince = 0;
 }
@@ -1188,6 +1212,14 @@ void handleAct() {
     if (t.length() < 6) { server.send(400, "text/plain", "Gebruik minstens 6 tekens (letters, cijfers, - of _)."); return; }
     cfg.topic = t; saveCfg();
     server.send(200, "text/plain", "Onderwerp opgeslagen: " + t);
+  } else if (a == "quiet") {
+    int f = server.arg("from").toInt(), t = server.arg("to").toInt();
+    if (f < 0 || f >= 1440 || t < 0 || t >= 1440) { server.send(400, "text/plain", "Ongeldige tijd."); return; }
+    cfg.quietOn = server.arg("on") != "0"; cfg.quietFrom = f; cfg.quietTo = t; saveCfg();
+    char b[80];
+    snprintf(b, sizeof b, "Nachtrust %s: %02d:%02d tot %02d:%02d.", cfg.quietOn ? "aan" : "uit", f / 60, f % 60, t / 60, t % 60);
+    server.send(200, "text/plain", cfg.quietOn ? String(b) + " Meldingen in die tijd komen 's ochtends." : String("Nachtrust uit: meldingen komen meteen, ook 's nachts."));
+    flushQueue();
   } else if (a == "ntfy") {
     bool on = server.arg("on") != "0";
     if (!on && !tgReady()) { server.send(400, "text/plain", "Stel eerst de Telegram-bot in en koppel een chat. Anders krijg je geen meldingen meer."); return; }
@@ -1384,6 +1416,6 @@ void loop() {
     bool ready = cfg.calibrated && cfg.binSet && sensorOk;
     if (ready) logEvent(EV_BOOT, foodG() / 100);
     String body = ready ? "Er zit " + kg(foodG()) + " in de ton." : String("De weegschaal is nog niet helemaal ingesteld.");
-    notify("Weegschaal gestart", body + "\nDashboard: " + dashUrl(), "cat", 1);
+    notify("Weegschaal gestart", body + "\nDashboard: " + dashUrl(), "cat", 1, 3);
   }
 }
