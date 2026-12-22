@@ -71,6 +71,7 @@ struct Config {
   long   dayRefAt   = 0;      // epoch van die dagcheck
   bool   lowActive  = false;
   long   lowSentAt  = 0;      // epoch van laatste "bijna op"-melding
+  long   boughtAt   = 0;      // epoch: iemand meldde via Telegram "gekocht" (0 = niet)
   float  price      = 0;      // prijs per kg (euro), 0 = niet ingesteld
   long   firstDay   = 0;      // epoch van de eerste meting (voor "sinds")
   float  totalEaten = 0;      // totaal gegeten sinds firstDay (g)
@@ -80,6 +81,7 @@ struct Config {
 
 String tgToken, tgBot, tgChats;   // Telegram-bot; tgChats: "id:naam;id:naam"
 String pinCode;                   // leeg = geen pincode
+long laterAt = 0;                 // epoch: "morgen herinneren" (0 = niet)
 
 void saveCfg() {
   prefs.putLong("zero", cfg.zero);
@@ -94,6 +96,8 @@ void saveCfg() {
   prefs.putLong("dayRefAt", cfg.dayRefAt);
   prefs.putBool("low", cfg.lowActive);
   prefs.putLong("lowAt", cfg.lowSentAt);
+  prefs.putLong("bought", cfg.boughtAt);
+  prefs.putLong("later", laterAt);
   prefs.putString("topic", cfg.topic);
   prefs.putFloat("price", cfg.price);
   prefs.putLong("first", cfg.firstDay);
@@ -131,6 +135,8 @@ void loadCfg() {
   cfg.dayRefAt   = prefs.getLong("dayRefAt", 0);
   cfg.lowActive  = prefs.getBool("low", false);
   cfg.lowSentAt  = prefs.getLong("lowAt", 0);
+  cfg.boughtAt   = prefs.getLong("bought", 0);
+  laterAt        = prefs.getLong("later", 0);
   cfg.topic      = prefs.getString("topic", "");
   cfg.price      = prefs.getFloat("price", 0);
   cfg.firstDay   = prefs.getLong("first", 0);
@@ -294,26 +300,34 @@ bool ntfySend(const Msg& m) {
 }
 
 bool tgReady();
-bool tgSendAll(const String& text);
 String htmlEscape(const String& s);
 
+bool tgSendAll(const String& text, const String& markup);
+String tgButtons(uint8_t kind);
+
 String tgText(const Msg& m) { return "<b>" + htmlEscape(m.title) + "</b>\n" + htmlEscape(m.body); }
+
+// Stil (via Telegram /stil): meldingen wachten in de wachtrij tot de stille tijd voorbij is.
+uint32_t muteUntil = 0;
+bool muted() { return muteUntil && (int32_t)(muteUntil - millis()) > 0; }
 
 // Probeert elk kanaal dat nog moet; geeft true als alles weg is.
 bool deliver(Msg& m) {
   if ((m.todo & 1) && ntfySend(m)) m.todo &= ~1;
-  if ((m.todo & 2) && (!tgReady() || tgSendAll(tgText(m)))) m.todo &= ~2;
+  if ((m.todo & 2) && (!tgReady() || tgSendAll(tgText(m), tgButtons(m.kind)))) m.todo &= ~2;
   return m.todo == 0;
 }
 
-void notify(const String& title, const String& body, const char* tags, int prio = 3) {
+void notify(const String& title, const String& body, const char* tags, int prio = 3, uint8_t kind = 0) {
   lastEvent = title;
-  Msg m{title, body, String(tags), prio, (uint8_t)(1 | (tgReady() ? 2 : 0))};
-  if (deliver(m)) return;
+  Msg m{title, body, String(tags), prio, (uint8_t)(1 | (tgReady() ? 2 : 0)), kind};
+  if (!muted() && deliver(m)) return;
   if (queueN < 6) queue[queueN++] = m;
+  else { for (int i = 1; i < 6; i++) queue[i - 1] = queue[i]; queue[5] = m; }   // vol: oudste eruit
 }
 
 void flushQueue() {
+  if (muted()) return;
   while (queueN > 0) {
     if (!deliver(queue[0])) return;
     for (int i = 1; i < queueN; i++) queue[i - 1] = queue[i];
@@ -353,6 +367,10 @@ String jsonField(const String& j, const char* key) {
   return out;
 }
 
+String bestUrl, bestShop;   // goedkoopste winkel uit prijzen.json, voor de knoppen in Telegram
+float bestPrice = 0;
+String cleanName(const String& in);
+
 void checkPrices() {
   priceChecked = true;
   if (WiFi.status() != WL_CONNECTED) return;
@@ -365,12 +383,21 @@ void checkPrices() {
   if (code != 200) { http.end(); return; }
   String body = http.getString();
   http.end();
+  int b = body.indexOf("\"beste\"");
+  if (b >= 0 && body.indexOf("null", b) != b + 9) {
+    String sub = body.substring(b, body.indexOf('}', b) + 1);
+    String u = jsonField(sub, "url");
+    bestUrl = u.startsWith("https://") ? u : String("");
+    bestShop = cleanName(jsonField(sub, "winkel"));
+    int k = sub.indexOf("\"prijs\":");
+    bestPrice = k >= 0 ? sub.substring(k + 8).toFloat() : 0;
+  } else { bestUrl = ""; bestShop = ""; bestPrice = 0; }
   String id = jsonField(body, "melding_id");
   if (id.length() == 0 || id == prefs.getString("dealId", "")) return;
   prefs.putString("dealId", id);
   String titel = jsonField(body, "melding_titel");
   logEvent(EV_DEAL, 0);
-  notify(titel.length() ? titel : String("Kattenvoer in de aanbieding"), jsonField(body, "melding_tekst"), "moneybag", 3);
+  notify(titel.length() ? titel : String("Kattenvoer in de aanbieding"), jsonField(body, "melding_tekst"), "moneybag", 3, 2);
 }
 
 // ---------- Telegram ----------
@@ -386,6 +413,8 @@ WiFiClientSecure tgClient;
 HTTPClient tgHttp;                       // blijft verbonden, zodat elke vraag snel gaat
 float lastBucket();
 String dashUrl();
+String clockText(long epoch);
+String boughtBy;                         // wie via Telegram "gekocht" meldde
 
 bool tgReady() { return tgToken.length() > 0 && tgChats.length() > 0; }
 bool tgPairing() { return tgPairUntil && (int32_t)(tgPairUntil - millis()) > 0; }
@@ -429,21 +458,21 @@ String tgCall(const String& method, const String& json, int& code, const String&
 }
 
 // true = verstuurd of hoeft nooit meer (bijv. bot geblokkeerd); false = later opnieuw.
-bool tgSend(const String& chat, const String& text) {
+bool tgSend(const String& chat, const String& text, const String& markup = "") {
   int code;
   tgCall("sendMessage", "{\"chat_id\":" + chat + ",\"parse_mode\":\"HTML\",\"disable_web_page_preview\":true,\"text\":\"" +
-         jsonEscape(text) + "\"}", code);
+         jsonEscape(text) + "\"" + (markup.length() ? ",\"reply_markup\":" + markup : String("")) + "}", code);
   Serial.printf("telegram %d\n", code);
   return code > 0 && code != 429 && code < 500;
 }
 
-bool tgSendAll(const String& text) {
+bool tgSendAll(const String& text, const String& markup) {
   bool ok = true; int i = 0;
   while (i < (int)tgChats.length()) {
     int end = tgChats.indexOf(';', i); if (end < 0) end = tgChats.length();
     String part = tgChats.substring(i, end); i = end + 1;
     int c = part.indexOf(':');
-    if (c > 0 && !tgSend(part.substring(0, c), text)) ok = false;
+    if (c > 0 && !tgSend(part.substring(0, c), text, markup)) ok = false;
   }
   return ok;
 }
@@ -491,7 +520,9 @@ String tgVoerText() {
   String t = "Er zit nog <b>" + kg(shownFood()) + "</b> in de ton" + htmlEscape(daysText()) + ".";
   if (cfg.avgDays >= 3) t += "\nVerbruik: " + String((int)cfg.avgDaily) + " g per dag.";
   t += "\nMelding bij minder dan " + kg(cfg.thr) + ".";
-  if (cfg.lowActive) t += "\n\xF0\x9F\x9B\x92 Bijna op: tijd om nieuw voer te halen.";
+  if (cfg.lowActive) t += cfg.boughtAt ? String("\nBijna op, maar er is al nieuw voer gekocht") + (boughtBy.length() ? " (door " + htmlEscape(boughtBy) + ")" : String("")) + "."
+                                       : String("\n\xF0\x9F\x9B\x92 Bijna op: tijd om nieuw voer te halen.");
+  if (muted()) t += "\nMeldingen staan stil tot " + (timeValid() ? clockText(time(nullptr) + (int32_t)(muteUntil - millis()) / 1000) : String("later")) + ".";
   return t;
 }
 
@@ -535,20 +566,95 @@ String tgPrijsText() {
 // is niet goed te zien. Zet op true om het terug te zetten.
 const bool TOON_KATTEN = false;
 
-const char* TG_HELP_KATTEN =
-  "Ik ben de kattenvoer-weegschaal. Je kunt me vragen:\n"
-  "/voer – hoeveel voer er nog is\n"
-  "/katten – bezoekjes van vandaag\n"
-  "/prijs – waar het voer nu het goedkoopst is\n"
-  "/dashboard – het adres van het dashboard\n"
-  "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
-const char* TG_HELP_GEWOON =
-  "Ik ben de kattenvoer-weegschaal. Je kunt me vragen:\n"
-  "/voer – hoeveel voer er nog is\n"
-  "/prijs – waar het voer nu het goedkoopst is\n"
-  "/dashboard – het adres van het dashboard\n"
-  "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
-const char* TG_HELP = TOON_KATTEN ? TG_HELP_KATTEN : TG_HELP_GEWOON;
+String tgHelp() {
+  String t = "Ik ben de kattenvoer-weegschaal. Je kunt me vragen:\n"
+             "/voer – hoeveel voer er nog is\n";
+  if (TOON_KATTEN) t += "/katten – bezoekjes van vandaag\n";
+  t += "/prijs – waar het voer nu het goedkoopst is\n"
+       "/gekocht – laat weten dat er nieuw voer is gehaald\n"
+       "/stil – meldingen 4 uur pauzeren (/stil 8 = 8 uur, /stil uit = weer aan)\n"
+       "/dashboard – het adres van het dashboard\n"
+       "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
+  return t;
+}
+
+// Het menu dat Telegram toont als je "/" typt.
+bool tgCmdsSet = false;
+void tgSetCommands() {
+  int code;
+  String c = "{\"commands\":[{\"command\":\"voer\",\"description\":\"Hoeveel voer er nog is\"},";
+  if (TOON_KATTEN) c += "{\"command\":\"katten\",\"description\":\"Bezoekjes van vandaag\"},";
+  c += "{\"command\":\"prijs\",\"description\":\"Waar het voer nu het goedkoopst is\"},"
+       "{\"command\":\"gekocht\",\"description\":\"Er is nieuw voer gehaald\"},"
+       "{\"command\":\"stil\",\"description\":\"Meldingen 4 uur pauzeren\"},"
+       "{\"command\":\"dashboard\",\"description\":\"Adres van het dashboard\"},"
+       "{\"command\":\"help\",\"description\":\"Alle opdrachten\"}]}";
+  tgCall("setMyCommands", c, code);
+  tgCmdsSet = code == 200;
+}
+
+// Knoppen onder een melding (inline keyboard).
+String tgButtons(uint8_t kind) {
+  String shop;
+  if (bestUrl.length()) {
+    String price = String(bestPrice, 2); price.replace(".", ",");
+    String label = "Bestellen bij " + bestShop + (bestPrice > 0 ? " (€ " + price + ")" : String(""));
+    shop = "[{\"text\":\"\xF0\x9F\x9B\x92 " + jsonEscape(label) + "\",\"url\":\"" + jsonEscape(bestUrl) + "\"}]";
+  }
+  if (kind == 1) {
+    String rows = "[{\"text\":\"\xE2\x9C\x93 Gekocht\",\"callback_data\":\"gekocht\"},{\"text\":\"\xE2\x8F\xB0 Morgen herinneren\",\"callback_data\":\"later\"}]";
+    return "{\"inline_keyboard\":[" + (shop.length() ? shop + "," : String("")) + rows + "]}";
+  }
+  if (kind == 2 && bestUrl.length()) {
+    String label = "Naar " + bestShop;
+    return "{\"inline_keyboard\":[[{\"text\":\"" + jsonEscape(label) + "\",\"url\":\"" + jsonEscape(bestUrl) + "\"}]]}";
+  }
+  return "";
+}
+
+String clockText(long epoch) {
+  time_t t = epoch; struct tm lt; localtime_r(&t, &lt);
+  char b[8]; snprintf(b, sizeof b, "%02d:%02d", lt.tm_hour, lt.tm_min);
+  return String(b);
+}
+
+void tgMute(const String& chat, String arg) {
+  arg.trim();
+  if (arg == "uit" || arg == "0" || arg == "aan") {
+    muteUntil = 0;
+    tgSend(chat, "Meldingen staan weer aan.");
+    flushQueue();
+    return;
+  }
+  int h = arg.length() ? arg.toInt() : 4;
+  if (h <= 0) h = 4;
+  if (h > 24) h = 24;
+  muteUntil = millis() + (uint32_t)h * 3600000UL; if (!muteUntil) muteUntil = 1;
+  String until = timeValid() ? " tot " + clockText(time(nullptr) + h * 3600L) : " voor " + String(h) + " uur";
+  tgSend(chat, "Stil" + until + ". Meldingen die binnenkomen krijg je daarna alsnog. /stil uit zet ze eerder weer aan.");
+}
+
+void tgBought(const String& name) {
+  cfg.boughtAt = timeValid() ? (long)time(nullptr) : 1;
+  boughtBy = cleanName(name);
+  laterAt = 0;
+  saveCfg();
+  logEvent(EV_BOUGHT, 0);
+  notify("Voer gekocht", boughtBy + " heeft nieuw voer gekocht. Herinneringen staan uit tot de ton is bijgevuld.", "shopping_cart", 2);
+}
+
+void tgLater(const String& chat) {
+  laterAt = timeValid() ? (long)time(nullptr) + 86400L : 0;
+  saveCfg();
+  tgSend(chat, laterAt ? "Ik herinner jullie morgen om " + clockText(laterAt) + " opnieuw." : String("Dat lukt nu niet: de klok van de weegschaal staat nog niet goed."));
+}
+
+void reminderLoop() {
+  if (!laterAt || !timeValid() || (long)time(nullptr) < laterAt) return;
+  laterAt = 0; saveCfg();
+  if (cfg.lowActive && !cfg.boughtAt)
+    notify("Herinnering: kattenvoer kopen", "Nog " + kg(lastBucket()) + " in de ton" + daysText() + ".", "cat,shopping_cart", 4, 1);
+}
 
 void tgHandle(const String& chat, const String& name, String text) {
   text.trim();
@@ -559,7 +665,7 @@ void tgHandle(const String& chat, const String& name, String text) {
       tgChats += (tgChats.length() ? ";" : "") + chat + ":" + cleanName(name);
       tgSaveChats();
       lastEvent = "Telegram-chat gekoppeld: " + cleanName(name);
-      tgSend(chat, String("Gekoppeld! Deze chat krijgt nu de meldingen van de kattenvoer-weegschaal.\n\n") + TG_HELP);
+      tgSend(chat, String("Gekoppeld! Deze chat krijgt nu de meldingen van de kattenvoer-weegschaal.\n\n") + tgHelp());
     } else if (text.startsWith("/")) {
       tgSend(chat, "Deze chat is niet gekoppeld. Druk in het dashboard van de weegschaal op \"Chat koppelen\" en stuur daarna /start.");
     }
@@ -569,7 +675,24 @@ void tgHandle(const String& chat, const String& name, String text) {
   else if (TOON_KATTEN && (text == "/katten" || text == "katten")) tgSend(chat, tgKattenText());
   else if (text == "/prijs" || text == "prijs") tgSend(chat, tgPrijsText());
   else if (text == "/dashboard" || text == "dashboard" || text == "/adres") tgSend(chat, "Dashboard (alleen op je thuiswifi):\n" + dashUrl() + "\nof http://" HOSTNAME ".local");
-  else if (text == "/start" || text == "/help" || text.startsWith("/")) tgSend(chat, TG_HELP);
+  else if (text == "/gekocht" || text == "gekocht") tgBought(name);
+  else if (text == "/stil" || text.startsWith("/stil ")) tgMute(chat, text.substring(5));
+  else if (text == "/start" || text == "/help" || text.startsWith("/")) tgSend(chat, tgHelp());
+}
+
+// Een tik op een knop onder een melding.
+void tgCallback(const String& q) {
+  String qid = jsonField(q, "id");
+  String who = jsonField(q, "first_name");
+  int c = q.indexOf("\"chat\":");
+  String chat = c >= 0 ? jsonNum(q, "id", c) : String("");
+  String data = jsonField(q, "data");
+  String answer;
+  if (!tgKnown(chat)) answer = "Deze chat is niet gekoppeld.";
+  else if (data == "gekocht") { answer = "Genoteerd: voer gekocht."; tgBought(who); }
+  else if (data == "later") { answer = "Morgen krijg je een herinnering."; tgLater(chat); }
+  int code;
+  tgCall("answerCallbackQuery", "{\"callback_query_id\":\"" + jsonEscape(qid) + "\",\"text\":\"" + jsonEscape(answer) + "\"}", code);
 }
 
 // Verwerkt het antwoord van getUpdates. Geeft het aantal berichten terug.
@@ -585,6 +708,8 @@ int tgProcess(const String& body, bool handle) {
     if (id.length()) tgOffset = String(atoll(id.c_str()) + 1);
     n++;
     if (!handle) continue;
+    int cb = seg.indexOf("\"callback_query\":");
+    if (cb >= 0) { tgCallback(seg.substring(cb)); continue; }
     int c = seg.indexOf("\"chat\":");
     if (c < 0) continue;
     String chat = jsonNum(seg, "id", c);
@@ -598,11 +723,12 @@ int tgProcess(const String& body, bool handle) {
 
 void tgPoll() {
   int code;
-  String body = tgCall("getUpdates", "{\"offset\":" + tgOffset + ",\"timeout\":0,\"limit\":10,\"allowed_updates\":[\"message\"]}", code);
+  String body = tgCall("getUpdates", "{\"offset\":" + tgOffset + ",\"timeout\":0,\"limit\":10,\"allowed_updates\":[\"message\",\"callback_query\"]}", code);
   if (code != 200) { tgBackoffUntil = millis() + 60000; if (!tgBackoffUntil) tgBackoffUntil = 1; return; }
   tgBackoffUntil = 0;
   tgProcess(body, tgSynced);
   tgSynced = true;
+  if (!tgCmdsSet) tgSetCommands();
 }
 
 void tgLoop() {
@@ -685,7 +811,7 @@ float lastBucket() { return bCount ? buckets[(bHead - 1 + NB) % NB] : foodG(); }
 
 void refillDetected(float before, float after, bool inPlace = false) {
   guess = { inPlace, before, millis(), cfg.dayRef, cfg.dayRefAt, cfg.lowActive, cfg.lowSentAt };
-  cfg.lowActive = false;
+  cfg.lowActive = false; cfg.boughtAt = 0; laterAt = 0;
   cfg.dayRef = after; cfg.dayRefAt = timeValid() ? (long)time(nullptr) : 0;
   dayMin = 1e9; levelRef = after;
   saveCfg();
@@ -709,14 +835,15 @@ void checkLow() {
   float food = lastBucket();
   long now = time(nullptr);
   bool first = !cfg.lowActive;
-  bool remind = cfg.lowActive && timeValid() && cfg.lowSentAt > 0 &&
+  bool boughtRecently = cfg.boughtAt && (!timeValid() || now - cfg.boughtAt < 4L * 86400);
+  bool remind = cfg.lowActive && timeValid() && cfg.lowSentAt > 0 && !boughtRecently &&
                 now - cfg.lowSentAt > (long)LOW_REMIND_DAYS * 86400;
   if (first || remind) {
     cfg.lowActive = true; cfg.lowSentAt = timeValid() ? now : 0; saveCfg();
     logEvent(first ? EV_LOW : EV_REMIND, food / 100);
     notify(first ? "Kattenvoer bijna op" : "Kattenvoer nog steeds bijna op",
            "Nog " + kg(food) + " in de ton" + daysText() + ". Tijd om nieuw voer te halen.",
-           "cat,shopping_cart", 4);
+           "cat,shopping_cart", 4, 1);
   }
 }
 
@@ -895,6 +1022,8 @@ void handleApi() {
   j += ",\"queue\":" + String(queueN);
   j += ",\"topic\":\"" + jsonEscape(cfg.topic) + "\"";
   j += ",\"pin\":" + String(pinCode.length() ? "true" : "false");
+  j += ",\"stil\":" + String(muted() ? (int32_t)(muteUntil - millis()) / 1000 : 0);
+  j += ",\"bought\":" + String(cfg.boughtAt ? "true" : "false");
   j += ",\"ip\":\"" + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("")) + "\"";
   j += ",\"version\":\"" FW_VERSION "\"";
   j += ",\"now\":" + String(nowEpoch());
@@ -1056,7 +1185,7 @@ void handleAct() {
   } else if (a == "test") {
     Msg m{"Testmelding", "De kattenvoer-weegschaal werkt. Nu: " + kg(foodG()) + ".", "cat", 3, 1};
     String r = ntfySend(m) ? "ntfy: verstuurd." : "ntfy: mislukt. Is er internet?";
-    if (tgReady()) r += tgSendAll(tgText(m)) ? " Telegram: verstuurd." : " Telegram: mislukt.";
+    if (tgReady()) r += tgSendAll(tgText(m), "") ? " Telegram: verstuurd." : " Telegram: mislukt.";
     server.send(200, "text/plain", r);
   } else if (a == "tgtoken") {
     String t = server.arg("t"); t.trim();
@@ -1075,7 +1204,7 @@ void handleAct() {
     int code;
     String body = tgCall("getMe", "{}", code, t);
     if (code != 200) { server.send(400, "text/plain", code < 0 ? "Telegram is nu niet bereikbaar. Probeer het zo nog eens." : "Telegram kent deze sleutel niet. Kopieer hem opnieuw uit @BotFather."); return; }
-    tgToken = t; tgBot = cleanName(jsonField(body, "username")); tgSynced = false; tgOffset = "-1"; tgBackoffUntil = 0;
+    tgToken = t; tgBot = cleanName(jsonField(body, "username")); tgSynced = false; tgOffset = "-1"; tgBackoffUntil = 0; tgCmdsSet = false;
     prefs.putString("tgTok", tgToken); prefs.putString("tgBot", tgBot);
     tgPairUntil = millis() + 300000UL;
     server.send(200, "text/plain", "Bot @" + tgBot + " ingesteld. Stuur hem nu binnen 5 minuten /start in Telegram om je chat te koppelen.");
@@ -1233,6 +1362,7 @@ void loop() {
   }
   tgLoop();
   pinButtonLoop();
+  reminderLoop();
   if (now - lastRetry >= 60000) {
     lastRetry = now;
     flushQueue();

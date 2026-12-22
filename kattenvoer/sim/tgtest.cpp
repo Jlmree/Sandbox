@@ -3,6 +3,7 @@
 #include "sketch.cpp"
 #include <cstdio>
 #include <vector>
+#include <cstdlib>
 
 std::map<std::string, std::vector<uint8_t>> g_nvs; long g_nvsWrites = 0;
 SerialClass Serial; EspClass ESP; WiFiClass WiFi; MDNSClass MDNS; UpdateClass Update;
@@ -120,6 +121,64 @@ int main() {
   sent.clear();
   tgProcess(wrap({upd(30, "111", "Jelmer", "/dashboard")}), true);
   check(sentHas("111", "http://192.168.1.42"), "/dashboard geeft het IP-adres");
+
+  // ---------- knoppen, gekocht, later, stil, menu ----------
+  auto has = [&](const char* t) { for (auto& x : sent) if (x.find(t) != std::string::npos) return true; return false; };
+  bestUrl = "https://www.voorbeeld.nl/rc-light-8kg"; bestShop = "voorbeeld.nl"; bestPrice = 59.95f;
+  sent.clear();
+  notify("Kattenvoer bijna op", "Nog 1.9 kg", "cat", 4, 1);
+  if (getenv("DUMP")) for (auto& x : sent) fprintf(stderr, "%s\n", x.c_str());
+  check(has("inline_keyboard") && has("callback_data\":\"gekocht") && has("callback_data\":\"later") && has("rc-light-8kg") && has("59,95"), "bijna op heeft knoppen (bestellen, gekocht, morgen)");
+  sent.clear();
+  notify("Kattenvoer in de aanbieding", "x", "moneybag", 3, 2);
+  check(has("Naar voorbeeld.nl") && !has("callback_data"), "aanbieding heeft knop naar de winkel");
+  sent.clear();
+  notify("Kattenvoer bijgevuld", "x", "cat", 2);
+  check(!has("inline_keyboard"), "gewone melding zonder knoppen");
+
+  // gekocht via knop
+  cfg.lowActive = true; cfg.boughtAt = 0; sent.clear();
+  std::string cbq = "{\"update_id\":40,\"callback_query\":{\"id\":\"9876543210\",\"from\":{\"id\":111,\"first_name\":\"Jelmer\"},\"message\":{\"message_id\":7,\"chat\":{\"id\":111,\"type\":\"private\"},\"text\":\"Kattenvoer bijna op\"},\"data\":\"gekocht\"}}";
+  tgProcess(wrap({cbq}), true);
+  check(cfg.boughtAt != 0 && has("Jelmer heeft nieuw voer gekocht") && has("callback_query_id\":\"9876543210"), "knop Gekocht: genoteerd, iedereen hoort het, knop beantwoord");
+  check(tgVoerText().indexOf("al nieuw voer gekocht") >= 0, "/voer zegt dat er al gekocht is");
+  // vreemde chat mag niet op knoppen drukken
+  cfg.boughtAt = 0; sent.clear();
+  std::string cbx = cbq; cbx.replace(cbx.find("\"chat\":{\"id\":111"), 16, "\"chat\":{\"id\":999"); cbx.replace(cbx.find("\"update_id\":40"), 14, "\"update_id\":41");
+  tgProcess(wrap({cbx}), true);
+  check(cfg.boughtAt == 0 && has("niet gekoppeld"), "knop uit vreemde chat doet niets");
+  // morgen herinneren
+  sent.clear();
+  std::string cbl = cbq; cbl.replace(cbl.find("\"data\":\"gekocht\""), 16, "\"data\":\"later\"  "); cbl.replace(cbl.find("\"update_id\":40"), 14, "\"update_id\":42");
+  tgProcess(wrap({cbl}), true);
+  check(laterAt > 0 && has("morgen om"), "knop Morgen: herinnering gepland");
+  laterAt = sim_time(nullptr) - 1; sent.clear();
+  reminderLoop();
+  check(laterAt == 0 && has("Herinnering: kattenvoer kopen"), "herinnering komt op tijd");
+  // /gekocht stopt herinneringen; bijvullen wist het
+  sent.clear();
+  tgProcess(wrap({upd(43, "111", "Jelmer", "/gekocht")}), true);
+  check(cfg.boughtAt != 0, "/gekocht werkt");
+  refillDetected(1900, 11900);
+  check(cfg.boughtAt == 0 && laterAt == 0, "bijvullen wist gekocht en herinnering");
+
+  // stil
+  sent.clear();
+  tgProcess(wrap({upd(44, "111", "Jelmer", "/stil 2")}), true);
+  check(muted() && has("Stil tot"), "/stil 2 zet meldingen stil");
+  int q0 = queueN; sent.clear();
+  notify("Weegschaal controleren", "test", "warning", 4);
+  check(queueN == q0 + 1 && !has("Weegschaal controleren"), "melding wacht tijdens stil");
+  tgProcess(wrap({upd(45, "111", "Jelmer", "/stil uit")}), true);
+  check(!muted() && has("Weegschaal controleren") && queueN == 0, "/stil uit stuurt de wachtende meldingen");
+  T += 1000; tgProcess(wrap({upd(46, "111", "Jelmer", "/stil")}), true);
+  check(muted() && (int32_t)(muteUntil - millis()) > 4 * 3600000 - 2000, "/stil zonder getal = 4 uur");
+  muteUntil = 0;
+
+  // menu
+  sent.clear(); tgCmdsSet = false; tgSetCommands();
+  check(has("\"command\":\"gekocht\"") && has("\"command\":\"stil\"") && !has("\"command\":\"katten\""), "menu met opdrachten (zonder /katten)");
+  check(tgHelp().indexOf("/gekocht") >= 0 && tgHelp().indexOf("/stil") >= 0, "hulplijstje noemt /gekocht en /stil");
   printf(fails ? "\n%d FOUT(EN)\n" : "\nAlles goed.\n", fails);
   return fails != 0;
 }

@@ -26,6 +26,22 @@ OK   na 5 minuten weer open
 OK   update zonder pincode geweigerd
 OK   pincode uitzetten met de oude pincode
 OK   /dashboard geeft het IP-adres
+OK   bijna op heeft knoppen (bestellen, gekocht, morgen)
+OK   aanbieding heeft knop naar de winkel
+OK   gewone melding zonder knoppen
+OK   knop Gekocht: genoteerd, iedereen hoort het, knop beantwoord
+OK   /voer zegt dat er al gekocht is
+OK   knop uit vreemde chat doet niets
+OK   knop Morgen: herinnering gepland
+OK   herinnering komt op tijd
+OK   /gekocht werkt
+OK   bijvullen wist gekocht en herinnering
+OK   /stil 2 zet meldingen stil
+OK   melding wacht tijdens stil
+OK   /stil uit stuurt de wachtende meldingen
+OK   /stil zonder getal = 4 uur
+OK   menu met opdrachten (zonder /katten)
+OK   hulplijstje noemt /gekocht en /stil
 
 Alles goed.
 === GEBEURTENISSEN ===
@@ -100,5 +116,5 @@ Sun 20-06 10:00  [echt 10.6 kg, gemeten 10.6 kg]  Kattenvoer: weekoverzicht: Nog
 Meetfout (ton rustig, elke 10 min): gemiddeld 54 g; 99% van de tijd binnen 6.3% van de echte stand
 Geleerd verbruik: 100 g/dag (178 dagen), werkelijk ~110 g/dag
 Tijd zonder voer: 0.0 uur
-NVS-schrijfacties: 18496 (102 per dag)
+NVS-schrijfacties: 18886 (104 per dag)
 Eindstand: echt 10.57 kg, gemeten 10.50 kg

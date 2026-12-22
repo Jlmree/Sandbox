@@ -433,7 +433,7 @@ const dev=[['Sensor',A.sensorOk?'✓ werkt':'✗ reageert niet'],['Toestand',{0:
 ['Totaal op plateau',kg(A.total)],['Lege ton',A.binSet?kg(A.bin):'nog niet ingesteld'],
 ['Nulpunt',lastRz?`bijgesteld ${ago(lastRz[0])} (${lastRz[2]>0?'+':''}${lastRz[2]} g drift)`:'nog niet automatisch bijgesteld'],
 ['Wifi',A.rssi+' dBm '+(A.rssi>-67?'(goed)':A.rssi>-77?'(matig)':'(zwak)')],['Aan sinds',up],['Meldingen in wachtrij',A.queue],
-...(A.ip?[['Adres','http://'+A.ip]]:[]),['Pincode',A.pin?'aan':'uit: iedereen op je wifi kan instellingen veranderen']];
+...(A.ip?[['Adres','http://'+A.ip]]:[]),...(A.stil>0?[['Meldingen','stil (via Telegram), nog '+Math.ceil(A.stil/60)+' min']]:[]),...(A.bought?[['Voer','gekocht, wacht op bijvullen']]:[]),['Pincode',A.pin?'aan':'uit: iedereen op je wifi kan instellingen veranderen']];
 $('dev').innerHTML=dev.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
 $('pinState').innerHTML=A.pin?'· staat aan':'· <span style="color:var(--serious)">staat uit</span>';$('pinOff').hidden=!A.pin;
 }
