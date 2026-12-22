@@ -94,6 +94,32 @@ int main() {
   check(tgKnown("222") && tgChatCount() == 2, "rare tekens in naam veilig opgeslagen");
   printf("     chats: %s\n", tgChats.c_str());
 
+
+  // ---------- pincode ----------
+  auto act = [&](const char* doA, const char* pin, const char* n = nullptr) {
+    server.args.clear(); server.headers.clear();
+    server.args["do"] = doA; if (n) server.args["n"] = n;
+    if (pin) server.headers["X-Pin"] = pin;
+    handleAct(); return server.lastCode;
+  };
+  check(act("resetavg", nullptr) == 200, "zonder pincode mag alles");
+  check(act("pin", nullptr, "12a4") == 400 && act("pin", nullptr, "123") == 400, "pincode moet 4-8 cijfers zijn");
+  check(act("pin", nullptr, "4821") == 200 && pinCode == "4821", "pincode ingesteld");
+  check(act("resetavg", nullptr) == 401, "zonder pincode geweigerd");
+  check(act("resetavg", "4821") == 200, "met juiste pincode toegestaan");
+  for (int k = 0; k < 4; k++) act("resetavg", "0000");
+  check(act("resetavg", "1111") == 401 && act("resetavg", "4821") == 429, "na 5 fouten op slot, ook met de juiste");
+  T += 301000;
+  check(act("resetavg", "4821") == 200, "na 5 minuten weer open");
+  server.headers.clear();
+  server.up.status = UPLOAD_FILE_START; handleUpdateUpload();
+  server.up.status = UPLOAD_FILE_END; handleUpdateUpload();
+  handleUpdateDone();
+  check(server.lastCode == 401, "update zonder pincode geweigerd");
+  check(act("pin", "4821", "") == 200 && pinCode == "", "pincode uitzetten met de oude pincode");
+  sent.clear();
+  tgProcess(wrap({upd(30, "111", "Jelmer", "/dashboard")}), true);
+  check(sentHas("111", "http://192.168.1.42"), "/dashboard geeft het IP-adres");
   printf(fails ? "\n%d FOUT(EN)\n" : "\nAlles goed.\n", fails);
   return fails != 0;
 }

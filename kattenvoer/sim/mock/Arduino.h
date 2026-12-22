@@ -14,6 +14,11 @@
 #include <type_traits>
 
 #define PROGMEM
+#define INPUT_PULLUP 5
+#define LOW 0
+#define HIGH 1
+inline void pinMode(int, int) {}
+inline int digitalRead(int) { return HIGH; }
 #define constrain(x, lo, hi) ((x) < (lo) ? (lo) : ((x) > (hi) ? (hi) : (x)))
 
 class String {

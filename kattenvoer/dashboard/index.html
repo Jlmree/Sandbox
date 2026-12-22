@@ -241,6 +241,11 @@ a{color:var(--t1);text-decoration-thickness:1px}
     <div>Prijs per kg € <input id="price" type="number" step="0.01" min="0"> <button class="b" onclick="act('price','&g='+v('price'))">Opslaan</button></div>
     <button class="b sec" onclick="if(confirm('Gemiddeld verbruik wissen?'))act('resetavg')">Verbruik wissen</button>
     <button class="b sec" onclick="if(confirm('Wifi-instellingen wissen? De weegschaal start daarna het netwerk Kattenvoer-instellen.'))act('wifireset')">Wifi opnieuw instellen</button>
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><b>Pincode</b> <span id="pinState" class="small"></span>
+      <div class="muted small">Met een pincode kan niemand anders op je wifi instellingen veranderen, de Telegram-bot vervangen of andere software op de weegschaal zetten. Kijken blijft vrij. Dit toestel onthoudt de pincode. Vergeten? Houd de BOOT-knop op de ESP32 5 seconden ingedrukt.</div>
+      <label class="small" for="newpin">Nieuwe pincode (4 tot 8 cijfers)</label><br>
+      <input id="newpin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8"> <button class="b" onclick="setPin()">Opslaan</button>
+      <button class="b sec" id="pinOff" onclick="setPin(true)">Pincode uitzetten</button></div>
     </details>
   </section>
 </div>
@@ -372,7 +377,7 @@ function renderTg(){const t=A.tg||{set:false,bot:'',pair:0,chats:[]};
     '<span class="muted">Nog geen chat gekoppeld. Druk op Chat koppelen en stuur de bot /start.</span>'}
 async function tgSave(clear){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
   const t=clear?'':v('tgTok').trim();if(!clear&&!t){alert('Plak eerst de sleutel van @BotFather.');return}
-  const r=await fetch('/act?do=tgtoken',{method:'POST',body:new URLSearchParams({t})});alert(await r.text());$('tgTok').value='';first=true;load(true)}
+  const r=await post('/act?do=tgtoken',{body:new URLSearchParams({t})});alert(await r.text());$('tgTok').value='';first=true;load(true)}
 function render(){if(!A)return;setStatus();renderTg();
   const food=A.food,avg=A.avgDays>=3?A.avg:null;
   $('food').innerHTML=(A.calibrated&&A.binSet?nf1.format(food/1000):'–')+'<small>kg</small>';
@@ -453,8 +458,10 @@ function render(){if(!A)return;setStatus();renderTg();
   const dev=[['Sensor',A.sensorOk?'✓ werkt':'✗ reageert niet'],['Toestand',{0:'Ton staat erop',1:'Ton eraf',2:'Ton net teruggezet'}[A.state]],
     ['Totaal op plateau',kg(A.total)],['Lege ton',A.binSet?kg(A.bin):'nog niet ingesteld'],
     ['Nulpunt',lastRz?`bijgesteld ${ago(lastRz[0])} (${lastRz[2]>0?'+':''}${lastRz[2]} g drift)`:'nog niet automatisch bijgesteld'],
-    ['Wifi',A.rssi+' dBm '+(A.rssi>-67?'(goed)':A.rssi>-77?'(matig)':'(zwak)')],['Aan sinds',up],['Meldingen in wachtrij',A.queue]];
+    ['Wifi',A.rssi+' dBm '+(A.rssi>-67?'(goed)':A.rssi>-77?'(matig)':'(zwak)')],['Aan sinds',up],['Meldingen in wachtrij',A.queue],
+    ...(A.ip?[['Adres','http://'+A.ip]]:[]),['Pincode',A.pin?'aan':'uit: iedereen op je wifi kan instellingen veranderen']];
   $('dev').innerHTML=dev.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
+  $('pinState').innerHTML=A.pin?'· staat aan':'· <span style="color:var(--serious)">staat uit</span>';$('pinOff').hidden=!A.pin;
 }
 function money(x){return x!=null&&x!==''?eur.format(+x):''}
 function link(u,t){return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}
@@ -490,12 +497,26 @@ async function load(full){try{
   if(first){first=false;fillCatRows();$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;$('ver').textContent=A.version;
     $('sublink').href='ntfy://ntfy.sh/'+A.topic;if(!A.calibrated||!A.binSet)$('setup').open=true;checkUpdate()}
   render()}catch(e){$('status').querySelector('span').textContent='Geen verbinding';$('status').querySelector('i').style.background='var(--crit)'}}
-async function act(a,x=''){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
-  const r=await fetch('/act?do='+a+x,{method:'POST'});alert(await r.text());first=true;load(true)}
+// Pincode: dit toestel onthoudt hem en stuurt hem mee; bij 401 vraagt het erom.
+function pinGet(){try{return localStorage.getItem('kv-pin')||''}catch(e){return ''}}
+function pinSave(p){try{p?localStorage.setItem('kv-pin',p):localStorage.removeItem('kv-pin')}catch(e){}}
+async function post(url,opt={}){let r;
+  for(let i=0;i<3;i++){r=await fetch(url,{method:'POST',...opt,headers:{'X-Pin':pinGet()}});
+    if(r.status!==401)return r;
+    const p=prompt(i||pinGet()?'Pincode klopt niet. Probeer het opnieuw:':'Pincode van de weegschaal:');
+    if(!p)return r;pinSave(p.trim())}
+  return r}
+async function act(a,x='',opt){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
+  const r=await post('/act?do='+a+x,opt);alert(await r.text());first=true;load(true);return r}
+async function setPin(off){if(DEMO)return act();
+  const n=off?'':v('newpin').trim();
+  if(!off&&!/^\d{4,8}$/.test(n)){alert('Kies een pincode van 4 tot 8 cijfers.');return}
+  if(off&&!confirm('Pincode uitzetten? Dan kan iedereen op je wifi weer instellingen veranderen.'))return;
+  const r=await act('pin','',{body:new URLSearchParams({n})});if(r&&r.ok){pinSave(n);$('newpin').value=''}}
 async function checkUpdate(){if(DEMO){$('upd').innerHTML='';return}try{const r=await get(FW+'version.json');
   $('upd').innerHTML=r.version&&r.version!==A.version?'· <button class="b" onclick="ota()">Bijwerken naar '+esc(r.version)+'</button>':'· <span class="muted small">up-to-date</span>'}catch(e){}}
 async function send(blob){$('upd').textContent='· Bezig met bijwerken… niet uitzetten';const fd=new FormData();fd.append('firmware',blob,'kattenvoer.bin');
-  const r=await fetch('/update',{method:'POST',body:fd});$('upd').textContent='· '+await r.text();if(r.ok)setTimeout(()=>location.reload(),15000)}
+  const r=await post('/update',{body:fd});$('upd').textContent='· '+await r.text();if(r.ok)setTimeout(()=>location.reload(),15000)}
 async function ota(){if(!confirm('Nieuwe versie installeren? De weegschaal herstart daarna.'))return;
   try{$('upd').textContent='· Downloaden…';const b=await (await fetch(FW+'kattenvoer-update.bin',{cache:'no-store'})).blob();await send(b)}catch(e){$('upd').textContent='· Mislukt: '+e}}
 function upload(){if(DEMO)return act();const f=$('fw').files[0];if(f)send(f)}

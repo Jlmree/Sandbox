@@ -79,6 +79,7 @@ struct Config {
 } cfg;
 
 String tgToken, tgBot, tgChats;   // Telegram-bot; tgChats: "id:naam;id:naam"
+String pinCode;                   // leeg = geen pincode
 
 void saveCfg() {
   prefs.putLong("zero", cfg.zero);
@@ -138,6 +139,7 @@ void loadCfg() {
   tgToken        = prefs.getString("tgTok", "");
   tgBot          = prefs.getString("tgBot", "");
   tgChats        = prefs.getString("tgChats", "");
+  pinCode        = prefs.getString("pin", "");
   if (cfg.factor == 0) { cfg.factor = 1; cfg.calibrated = false; }
   if (cfg.topic.length() < 6) { cfg.topic = randomTopic(); prefs.putString("topic", cfg.topic); }
 }
@@ -383,6 +385,7 @@ uint32_t tgLastPoll = 0, tgPairUntil = 0, tgBackoffUntil = 0;
 WiFiClientSecure tgClient;
 HTTPClient tgHttp;                       // blijft verbonden, zodat elke vraag snel gaat
 float lastBucket();
+String dashUrl();
 
 bool tgReady() { return tgToken.length() > 0 && tgChats.length() > 0; }
 bool tgPairing() { return tgPairUntil && (int32_t)(tgPairUntil - millis()) > 0; }
@@ -537,11 +540,13 @@ const char* TG_HELP_KATTEN =
   "/voer – hoeveel voer er nog is\n"
   "/katten – bezoekjes van vandaag\n"
   "/prijs – waar het voer nu het goedkoopst is\n"
+  "/dashboard – het adres van het dashboard\n"
   "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
 const char* TG_HELP_GEWOON =
   "Ik ben de kattenvoer-weegschaal. Je kunt me vragen:\n"
   "/voer – hoeveel voer er nog is\n"
   "/prijs – waar het voer nu het goedkoopst is\n"
+  "/dashboard – het adres van het dashboard\n"
   "Meldingen (bijna op, bijgevuld, aanbiedingen) stuur ik vanzelf.";
 const char* TG_HELP = TOON_KATTEN ? TG_HELP_KATTEN : TG_HELP_GEWOON;
 
@@ -563,6 +568,7 @@ void tgHandle(const String& chat, const String& name, String text) {
   if (text == "/voer" || text == "voer" || text == "/status") tgSend(chat, tgVoerText());
   else if (TOON_KATTEN && (text == "/katten" || text == "katten")) tgSend(chat, tgKattenText());
   else if (text == "/prijs" || text == "prijs") tgSend(chat, tgPrijsText());
+  else if (text == "/dashboard" || text == "dashboard" || text == "/adres") tgSend(chat, "Dashboard (alleen op je thuiswifi):\n" + dashUrl() + "\nof http://" HOSTNAME ".local");
   else if (text == "/start" || text == "/help" || text.startsWith("/")) tgSend(chat, TG_HELP);
 }
 
@@ -888,6 +894,8 @@ void handleApi() {
   j += ",\"rssi\":" + String(WiFi.RSSI());
   j += ",\"queue\":" + String(queueN);
   j += ",\"topic\":\"" + jsonEscape(cfg.topic) + "\"";
+  j += ",\"pin\":" + String(pinCode.length() ? "true" : "false");
+  j += ",\"ip\":\"" + (WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : String("")) + "\"";
   j += ",\"version\":\"" FW_VERSION "\"";
   j += ",\"now\":" + String(nowEpoch());
   j += ",\"uptime\":" + String(millis() / 1000);
@@ -962,7 +970,60 @@ String cleanCats(const String& in) {
   return out;
 }
 
+// ---------- Pincode ----------
+// Kijken mag iedereen op je wifi; iets veranderen (instellingen, Telegram, wifi,
+// updates) vraagt de pincode zodra die is ingesteld. Het dashboard stuurt hem mee
+// in de kop X-Pin. Na 5 keer fout: 5 minuten op slot.
+// Vergeten? Houd de BOOT-knop op de ESP32 5 seconden ingedrukt.
+const int PIN_BOOT = 0;
+uint8_t pinFails = 0;
+uint32_t pinLockUntil = 0, bootDownSince = 0;
+
+bool pinLocked() { return pinLockUntil && (int32_t)(pinLockUntil - millis()) > 0; }
+
+// true als het verzoek de juiste pincode heeft (of er geen pincode is).
+bool pinValid() {
+  if (!pinCode.length()) return true;
+  if (pinLocked()) return false;
+  return server.header("X-Pin") == pinCode;
+}
+
+void pinFailed() {
+  if (++pinFails >= 5) {
+    pinFails = 0;
+    pinLockUntil = millis() + 300000UL;
+    if (!pinLockUntil) pinLockUntil = 1;
+    lastEvent = "5 keer een verkeerde pincode: 5 minuten op slot";
+  }
+}
+
+// Stuurt zelf het antwoord als het niet mag.
+bool pinCheck() {
+  if (pinValid()) { pinFails = 0; return true; }
+  if (pinLocked()) { server.send(429, "text/plain", "Te vaak een verkeerde pincode. Probeer het over 5 minuten opnieuw."); return false; }
+  pinFailed();
+  server.send(401, "text/plain", "Pincode nodig of onjuist.");
+  return false;
+}
+
+void pinButtonLoop() {
+  if (digitalRead(PIN_BOOT) == LOW) {
+    if (!bootDownSince) bootDownSince = millis() | 1;
+    else if (millis() - bootDownSince > 5000 && pinCode.length()) {
+      pinCode = ""; prefs.putString("pin", "");
+      pinLockUntil = 0; pinFails = 0;
+      lastEvent = "Pincode gewist met de BOOT-knop";
+      notify("Pincode gewist", "De pincode is gewist met de knop op de weegschaal. Stel op het dashboard een nieuwe in.", "lock", 3);
+    }
+  } else bootDownSince = 0;
+}
+
+String dashUrl() {
+  return WiFi.status() == WL_CONNECTED ? "http://" + WiFi.localIP().toString() : String("http://" HOSTNAME ".local");
+}
+
 void handleAct() {
+  if (!pinCheck()) return;
   String a = server.arg("do");
   float g = server.arg("g").toFloat();
   long raw = 0;
@@ -1018,6 +1079,14 @@ void handleAct() {
     prefs.putString("tgTok", tgToken); prefs.putString("tgBot", tgBot);
     tgPairUntil = millis() + 300000UL;
     server.send(200, "text/plain", "Bot @" + tgBot + " ingesteld. Stuur hem nu binnen 5 minuten /start in Telegram om je chat te koppelen.");
+  } else if (a == "pin") {
+    String n = server.arg("n"); n.trim();
+    bool ok = n.length() == 0 || (n.length() >= 4 && n.length() <= 8);
+    for (unsigned int k = 0; ok && k < n.length(); k++) if (!isdigit((unsigned char)n[k])) ok = false;
+    if (!ok) { server.send(400, "text/plain", "Kies een pincode van 4 tot 8 cijfers."); return; }
+    pinCode = n; prefs.putString("pin", pinCode); pinFails = 0;
+    lastEvent = n.length() ? "Pincode ingesteld" : "Pincode uitgezet";
+    server.send(200, "text/plain", n.length() ? "Pincode ingesteld. Dit toestel onthoudt hem." : "Pincode uitgezet: iedereen op je wifi kan weer instellingen veranderen.");
   } else if (a == "tgpair") {
     if (!tgToken.length()) { server.send(400, "text/plain", "Stel eerst een bot in."); return; }
     if (tgChatCount() >= TG_MAX_CHATS) { server.send(400, "text/plain", "Er zijn al 5 chats gekoppeld. Haal er eerst een weg."); return; }
@@ -1047,7 +1116,15 @@ void handleAct() {
   }
 }
 
+bool updateAllowed = false;
+
 void handleUpdateDone() {
+  if (!updateAllowed) {
+    if (pinLocked()) { server.send(429, "text/plain", "Te vaak een verkeerde pincode. Probeer het over 5 minuten opnieuw."); return; }
+    pinFailed();
+    server.send(401, "text/plain", "Pincode nodig of onjuist.");
+    return;
+  }
   bool ok = !Update.hasError();
   server.send(ok ? 200 : 500, "text/plain",
               ok ? String("Bijgewerkt! De weegschaal herstart.") : String("Bijwerken mislukt: ") + Update.errorString());
@@ -1057,7 +1134,12 @@ void handleUpdateDone() {
 void handleUpdateUpload() {
   HTTPUpload& up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
+    updateAllowed = pinValid();
+    if (!updateAllowed) return;
+    pinFails = 0;
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Serial.println("Update kan niet starten");
+  } else if (!updateAllowed) {
+    return;
   } else if (up.status == UPLOAD_FILE_WRITE) {
     if (Update.write(up.buf, up.currentSize) != up.currentSize) Update.abort();
   } else if (up.status == UPLOAD_FILE_END) {
@@ -1103,6 +1185,7 @@ void setup() {
   loadHist();
 
   scale.begin(PIN_HX_DT, PIN_HX_SCK);
+  pinMode(PIN_BOOT, INPUT_PULLUP);
   tgClient.setCACert(TG_CA);
 
   setupWifi();
@@ -1117,6 +1200,8 @@ void setup() {
   server.on("/events", handleEvents);
   server.on("/act", HTTP_POST, handleAct);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  const char* hdrs[] = {"X-Pin"};
+  server.collectHeaders(hdrs, 1);
   server.begin();
 
   long raw;
@@ -1147,13 +1232,16 @@ void loop() {
     checkPrices();
   }
   tgLoop();
+  pinButtonLoop();
   if (now - lastRetry >= 60000) {
     lastRetry = now;
     flushQueue();
   }
-  if (!bootMsgSent && now > 60000 && cfg.calibrated && cfg.binSet && sensorOk) {
+  if (!bootMsgSent && now > 60000 && WiFi.status() == WL_CONNECTED) {
     bootMsgSent = true;
-    logEvent(EV_BOOT, foodG() / 100);
-    notify("Weegschaal gestart", "Er zit " + kg(foodG()) + " in de ton.", "cat", 1);
+    bool ready = cfg.calibrated && cfg.binSet && sensorOk;
+    if (ready) logEvent(EV_BOOT, foodG() / 100);
+    String body = ready ? "Er zit " + kg(foodG()) + " in de ton." : String("De weegschaal is nog niet helemaal ingesteld.");
+    notify("Weegschaal gestart", body + "\nDashboard: " + dashUrl(), "cat", 1);
   }
 }

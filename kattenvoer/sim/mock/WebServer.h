@@ -14,5 +14,8 @@ struct WebServer {
   void send(int c, const char*, const String& b) { lastCode = c; lastBody = b; }
   void send_P(int c, const char*, const char* b) { lastCode = c; lastBody = String(b); }
   String arg(const char* k) { auto it = args.find(k); return it == args.end() ? String() : String(it->second); }
+  std::map<std::string, std::string> headers;
+  String header(const char* k) { auto it = headers.find(k); return it == headers.end() ? String() : String(it->second); }
+  void collectHeaders(const char**, int) {}
   HTTPUpload& upload() { return up; }
 };

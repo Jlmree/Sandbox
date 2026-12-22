@@ -1,4 +1,4 @@
-page.h: 38,584 bytes
+page.h: 42,822 bytes
 OK   oude berichten overgeslagen, offset 11
 OK   vreemde chat niet gekoppeld, krijgt uitleg
 OK   vreemde chat ziet geen voerstand
@@ -16,6 +16,16 @@ OK   groep losgekoppeld, eigen chat blijft
 OK   chatlijst voor het dashboard
 OK   rare tekens in naam veilig opgeslagen
      chats: 111:Jelmer;222:abcd
+OK   zonder pincode mag alles
+OK   pincode moet 4-8 cijfers zijn
+OK   pincode ingesteld
+OK   zonder pincode geweigerd
+OK   met juiste pincode toegestaan
+OK   na 5 fouten op slot, ook met de juiste
+OK   na 5 minuten weer open
+OK   update zonder pincode geweigerd
+OK   pincode uitzetten met de oude pincode
+OK   /dashboard geeft het IP-adres
 
 Alles goed.
 === GEBEURTENISSEN ===
@@ -44,7 +54,7 @@ Tue 18-05 20:00  Baasje vergeet de melding
 Sat 22-05 18:31  Bijgevuld met zak van 12 kg (ton opgetild), 1.7 -> 13.7 kg
 
 === MELDINGEN OP DE TELEFOON (41) ===
-Mon 21-12 00:05  [echt 1.0 kg, gemeten 0.0 kg]  Weegschaal gestart: Er zit 0.0 kg in de ton.
+Mon 21-12 00:01  [echt 0.0 kg, gemeten 0.0 kg]  Weegschaal gestart: De weegschaal is nog niet helemaal ingesteld.\nDashboard: http://192.168.1.42
 Mon 21-12 03:10  [echt 8.0 kg, gemeten 7.9 kg]  Kattenvoer bijgevuld: Er kwam 7.9 kg bij. Nu 7.9 kg in de ton.
 Sun 27-12 10:00  [echt 7.3 kg, gemeten 7.2 kg]  Kattenvoer: weekoverzicht: Nog 7.2 kg in de ton (ongeveer 68 dagen). Verbruik: 106 g per dag.
 Sun 03-01 10:00  [echt 6.5 kg, gemeten 6.5 kg]  Kattenvoer: weekoverzicht: Nog 6.5 kg in de ton (ongeveer 57 dagen). Verbruik: 113 g per dag.
@@ -54,7 +64,7 @@ Sun 24-01 10:00  [echt 4.2 kg, gemeten 4.2 kg]  Kattenvoer: weekoverzicht: Nog 4
 Sat 30-01 04:45  [echt 3.6 kg, gemeten 7.8 kg]  Kattenvoer bijgevuld: Er kwam 4.3 kg bij. Nu 7.8 kg in de ton.
 Sat 30-01 05:15  [echt 3.6 kg, gemeten 3.5 kg]  Correctie: toch niet bijgevuld: Het extra gewicht is weer weg; er zat of lag iets op de ton. Nu 3.5 kg in de ton.
 Sun 31-01 10:00  [echt 3.4 kg, gemeten 3.4 kg]  Kattenvoer: weekoverzicht: Nog 3.4 kg in de ton (ongeveer 33 dagen). Verbruik: 102 g per dag.
-Sat 06-02 04:31  [echt 2.8 kg, gemeten 2.8 kg]  Weegschaal gestart: Er zit 2.8 kg in de ton.
+Sat 06-02 04:31  [echt 2.8 kg, gemeten 2.8 kg]  Weegschaal gestart: Er zit 2.8 kg in de ton.\nDashboard: http://192.168.1.42
 Sun 07-02 10:00  [echt 2.7 kg, gemeten 2.6 kg]  Kattenvoer: weekoverzicht: Nog 2.6 kg in de ton (ongeveer 25 dagen). Verbruik: 106 g per dag.
 Sat 13-02 08:15  [echt 2.0 kg, gemeten 2.0 kg]  Kattenvoer bijna op: Nog 2.0 kg in de ton (ongeveer 19 dagen). Tijd om nieuw voer te halen.
 Mon 15-02 08:01  [echt 1.8 kg, gemeten 1.8 kg]  Kattenvoer: weekoverzicht: Nog 1.9 kg in de ton (ongeveer 18 dagen). Verbruik: 106 g per dag.
@@ -75,7 +85,7 @@ Sun 18-04 10:00  [echt 5.4 kg, gemeten 5.5 kg]  Kattenvoer: weekoverzicht: Nog 5
 Sun 25-04 10:00  [echt 4.7 kg, gemeten 4.6 kg]  Kattenvoer: weekoverzicht: Nog 4.6 kg in de ton (ongeveer 43 dagen). Verbruik: 109 g per dag.
 Sun 02-05 10:00  [echt 3.9 kg, gemeten 3.8 kg]  Kattenvoer: weekoverzicht: Nog 3.8 kg in de ton (ongeveer 34 dagen). Verbruik: 112 g per dag.
 Sun 09-05 10:00  [echt 3.1 kg, gemeten 3.0 kg]  Kattenvoer: weekoverzicht: Nog 3.0 kg in de ton (ongeveer 26 dagen). Verbruik: 117 g per dag.
-Mon 10-05 21:01  [echt 3.0 kg, gemeten 2.8 kg]  Weegschaal gestart: Er zit 2.8 kg in de ton.
+Mon 10-05 21:01  [echt 3.0 kg, gemeten 2.8 kg]  Weegschaal gestart: Er zit 2.8 kg in de ton.\nDashboard: http://192.168.1.42
 Sun 16-05 10:00  [echt 2.3 kg, gemeten 2.2 kg]  Kattenvoer: weekoverzicht: Nog 2.2 kg in de ton (ongeveer 20 dagen). Verbruik: 110 g per dag.
 Tue 18-05 20:00  [echt 2.1 kg, gemeten 2.0 kg]  Kattenvoer bijna op: Nog 2.0 kg in de ton (ongeveer 19 dagen). Tijd om nieuw voer te halen.
 Fri 21-05 20:05  [echt 1.8 kg, gemeten 1.7 kg]  Kattenvoer nog steeds bijna op: Nog 1.7 kg in de ton (ongeveer 18 dagen). Tijd om nieuw voer te halen.
@@ -90,5 +100,5 @@ Sun 20-06 10:00  [echt 10.6 kg, gemeten 10.6 kg]  Kattenvoer: weekoverzicht: Nog
 Meetfout (ton rustig, elke 10 min): gemiddeld 54 g; 99% van de tijd binnen 6.3% van de echte stand
 Geleerd verbruik: 100 g/dag (178 dagen), werkelijk ~110 g/dag
 Tijd zonder voer: 0.0 uur
-NVS-schrijfacties: 18499 (102 per dag)
+NVS-schrijfacties: 18496 (102 per dag)
 Eindstand: echt 10.57 kg, gemeten 10.50 kg

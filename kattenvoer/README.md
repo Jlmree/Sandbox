@@ -85,6 +85,12 @@ Open `http://kattenvoer.local` op je telefoon. Werkt dat niet, gebruik dan het I
 
 De eerste 3 dagen leert hij het normale verbruik. Daarna krijg je ook een schatting van het aantal dagen dat het voer nog meegaat.
 
+## Pincode
+
+Kijken op het dashboard mag iedereen op je wifi; iets veranderen (instellingen, Telegram, wifi, updates) vraagt een pincode zodra je die instelt bij *Weegschaal instellen*. Het toestel onthoudt hem. Na 5 keer fout gaat het 5 minuten op slot. Vergeten? Houd de BOOT-knop op de ESP32 5 seconden ingedrukt.
+
+De melding *Weegschaal gestart* en de Telegram-opdracht `/dashboard` geven het IP-adres van het dashboard, voor als `kattenvoer.local` niet werkt.
+
 ## Telegram-bot (optioneel)
 
 1. Maak in Telegram een bot via **@BotFather** (`/newbot`) en plak de sleutel op het dashboard bij *Telegram-bot*.
