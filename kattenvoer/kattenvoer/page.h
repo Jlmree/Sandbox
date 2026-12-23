@@ -168,18 +168,29 @@ a.pill{color:var(--case-t)!important}
 [data-theme=lcd] #status i{filter:brightness(2.4) saturate(1.2)}
 @media(max-width:759px){.katten-uit .tiles .tile:last-child:nth-child(odd){grid-column:1/-1}.deal{flex-wrap:wrap}.deal .pr{margin-left:auto}}
 @media(pointer:coarse){.pill,#themeSel,.seg button,button.b{min-height:38px}input,select,#themeSel{font-size:16px}}
+/* Telefoon: drie tabbladen onderin. Computer: alles op een pagina. */
+#tabs{display:none}
+@media(max-width:759px){
+body[data-t=ov] [data-tab]:not([data-tab=ov]),body[data-t=ve] [data-tab]:not([data-tab=ve]),body[data-t=in] [data-tab]:not([data-tab=in]){display:none!important}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+.katten-uit .tiles .tile:nth-child(3){display:none}.katten-uit .tiles .tile:last-child:nth-child(odd){grid-column:auto}
+#tabs{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--pill-bg);border-top:1px solid var(--case-line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;min-height:54px;border:0;border-top:3px solid transparent;background:none;color:var(--case-t);font:inherit;font-size:.95em;cursor:pointer;opacity:.75}
+#tabs button.on{opacity:1;font-weight:700;border-top-color:var(--case-t)}
+#tabDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dot);margin-left:6px;vertical-align:middle}#tabDot[hidden]{display:none}
+}
 </style>
 </head>
-<body>
+<body data-t="ov">
 <main>
 <header>
 <h1>Kattenvoer</h1>
 <label class="small" for="themeSel" style="position:absolute;left:-9999px">Thema</label>
-<select id="themeSel" title="Thema van dit toestel" onchange="try{localStorage.setItem('kv-thema',this.value)}catch(e){};kvTheme();render&&A&&render()">
+<select id="themeSel" data-tab="in" title="Thema van dit toestel" onchange="try{localStorage.setItem('kv-thema',this.value)}catch(e){};kvTheme();render&&A&&render()">
 <option value="lcd">LCD-weegschaal</option><option value="strak">Strak</option><option value="nacht">Nacht</option>
 <option value="auto">Automatisch dag/nacht</option><option value="kraft">Kraftpapier</option><option value="speels">Speels</option><option value="terminal">Terminal</option>
 </select>
-<a class="pill" id="manual" href="https://jlmree.github.io/Sandbox/kattenvoer/handleiding/" target="_blank" rel="noopener" style="text-decoration:none">Handleiding</a>
+<a class="pill" id="manual" data-tab="in" href="https://jlmree.github.io/Sandbox/kattenvoer/handleiding/" target="_blank" rel="noopener" style="text-decoration:none">Handleiding</a>
 <span class="pill" id="status"><i></i><span>Laden…</span></span>
 </header>
 <div class="demo" id="demo" hidden>
@@ -187,7 +198,7 @@ a.pill{color:var(--case-t)!important}
 Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen gegevens.
 </div>
 <div class="grid">
-<section class="card">
+<section class="card" data-tab="ov">
 <div class="hero">
 <div>
 <div class="muted small">In de ton</div>
@@ -200,8 +211,8 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </div>
 </div>
 </section>
-<div class="tiles" id="tiles"></div>
-<section class="card" id="priceCard">
+<div class="tiles" id="tiles" data-tab="ov"></div>
+<section class="card" id="priceCard" data-tab="ov">
 <div class="head"><h2 id="pTitle">Prijs van je kattenvoer</h2><span class="muted small" id="pUpd"></span></div>
 <div id="pSum" class="small">Prijzen laden…</div>
 <details id="pMore"><summary id="pMoreSum">Alle prijzen en aanbiedingen</summary>
@@ -224,40 +235,40 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </details>
 </details>
 </section>
-<section class="card">
+<section class="card" data-tab="ve">
 <div class="head"><h2>Voer in de ton</h2>
 <div class="seg" id="segLevel"><button data-v="14" class="on">14 dagen</button><button data-v="90">90 dagen</button></div></div>
 <div class="chart" id="cLevel"></div>
 </section>
-<section class="card half" id="useCard">
+<section class="card half" id="useCard" data-tab="ve">
 <div class="head"><h2>Verbruik per dag</h2>
 <div class="seg" id="segUse"><button data-v="30" class="on">30 dagen</button><button data-v="90">90 dagen</button></div></div>
 <div class="chart" id="cUse"></div>
 <div class="legend"><span><i style="background:var(--accent)"></i>Per dag</span><span><i class="ln" style="background:var(--avg)"></i>Gemiddelde van 7 dagen</span></div>
 <details><summary>Als tabel</summary><div id="tUse"></div></details>
 </section>
-<section class="card half" data-katten>
+<section class="card half" data-katten data-tab="ve">
 <div class="head"><h2>Wanneer wordt er gevoerd?</h2></div>
 <div class="chart" id="cHour"></div>
 <div class="muted small" style="margin-top:6px">Gemiddeld aantal gram per uur van de dag, over de afgelopen 14 dagen.</div>
 </section>
-<section class="card" data-katten>
+<section class="card" data-katten data-tab="ve">
 <div class="head"><h2>Kattenbezoek op de ton</h2></div>
 <div class="cats" id="cats"></div>
 <div class="chart" id="cVisits"></div>
 <div class="legend" id="lVisits"></div>
 </section>
-<section class="card half">
+<section class="card half" data-tab="ve">
 <div class="head"><h2>Logboek</h2></div>
 <ul class="log" id="log"></ul>
 </section>
-<section class="card half">
+<section class="card half" data-tab="in">
 <div class="head"><h2>Weegschaal</h2></div>
 <dl id="dev"></dl>
 <div style="margin-top:10px"><span class="muted small">Versie <span id="ver"></span></span> <span id="upd"></span></div>
 <details><summary>Handmatig bijwerken</summary><input type="file" id="fw" accept=".bin" class="w"> <button class="b sec" onclick="upload()">Uploaden</button></details>
 </section>
-<section class="card half">
+<section class="card half" data-tab="in">
 <div class="head"><h2>Meldingen op je telefoon</h2></div>
 <div id="ntfyOnBox">
 <div class="small">Installeer de app <b>ntfy</b> en abonneer je op dit onderwerp:</div>
@@ -270,7 +281,7 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <div style="margin-top:10px"><button class="b sec" id="ntfyBtn" onclick="ntfyToggle()"></button>
 <div class="muted small" id="ntfyHint"></div></div>
 </section>
-<section class="card half" id="tgCard">
+<section class="card half" id="tgCard" data-tab="in">
 <div class="head"><h2>Telegram-bot</h2><span class="muted small" id="tgBot"></span></div>
 <div id="tgOff" class="small">
 <p style="margin:0 0 6px">Krijg de meldingen ook in Telegram, voor jou en je partner, en vraag de weegschaal zelf iets: <b>/voer</b> of <b>/prijs</b>.</p>
@@ -290,7 +301,7 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <button class="b sec" onclick="if(confirm('Bot loskoppelen? Alle gekoppelde chats worden gewist.'))tgSave(true)">Bot verwijderen</button></div>
 </div>
 </section>
-<section class="card half">
+<section class="card half" data-tab="in">
 <details id="setup"><summary style="font-size:1em;color:var(--t1);font-weight:600;margin:0">Weegschaal instellen</summary>
 <ol>
 <li>Plateau leeg (geen ton erop):<br><button class="b" onclick="if(!A||!A.calibrated||confirm('Is het plateau echt leeg? Met de ton erop klopt daarna niets meer.'))act('tare')">Nulpunt zetten</button></li>
@@ -324,6 +335,9 @@ van <input id="qFrom" type="time" style="width:auto"> tot <input id="qTo" type="
 </section>
 </div>
 </main>
+<nav id="tabs" aria-label="Onderdelen">
+<button data-t="ov">Overzicht</button><button data-t="ve">Verloop</button><button data-t="in">Instellen<i id="tabDot" hidden title="Er is een nieuwe versie"></i></button>
+</nav>
 <script>
 const TOON_KATTEN=false;   // voorlopig uit: wanneer en hoe vaak de katten eten is niet goed te zien
 if(!TOON_KATTEN)document.body.classList.add('katten-uit');
@@ -561,7 +575,7 @@ async function load(full){try{
 if(DEMO){if(!A){const d=await get('demo.json');A=d.api;H=d.history;E=d.events}}
 else{A=await get('/api');if(full){H=await get('/history');E=await get('/events')}}
 if(first){first=false;fillCatRows();$('thr').value=A.thr;$('price').value=A.price||'';$('topic').value=A.topic;if(A.quiet){const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('qOn').checked=A.quiet.on;$('qFrom').value=hm(A.quiet.from);$('qTo').value=hm(A.quiet.to)}$('ver').textContent=A.version;
-$('sublink').href='ntfy://ntfy.sh/'+A.topic;if(!A.calibrated||!A.binSet)$('setup').open=true;checkUpdate()}
+$('sublink').href='ntfy://ntfy.sh/'+A.topic;if(!A.calibrated||!A.binSet){$('setup').open=true;if(!load.gezien){load.gezien=1;tab('in')}}checkUpdate()}
 render()}catch(e){$('status').querySelector('span').textContent='Geen verbinding';$('status').querySelector('i').style.background='var(--crit)'}}
 // Pincode: dit toestel onthoudt hem en stuurt hem mee; bij 401 vraagt het erom.
 function pinGet(){try{return localStorage.getItem('kv-pin')||''}catch(e){return ''}}
@@ -581,7 +595,7 @@ if(!off&&!/^\d{4,8}$/.test(n)){alert('Kies een pincode van 4 tot 8 cijfers.');re
 if(off&&!confirm('Pincode uitzetten? Dan kan iedereen op je wifi weer instellingen veranderen.'))return;
 const r=await act('pin','',{body:new URLSearchParams({n})});if(r&&r.ok){pinSave(n);$('newpin').value=''}}
 async function checkUpdate(){if(DEMO){$('upd').innerHTML='';return}try{const r=await get(FW+'version.json');
-$('upd').innerHTML=r.version&&r.version!==A.version?'· <button class="b" onclick="ota()">Bijwerken naar '+esc(r.version)+'</button>':'· <span class="muted small">up-to-date</span>'}catch(e){}}
+$('tabDot').hidden=!r.version||r.version===A.version;$('upd').innerHTML=r.version&&r.version!==A.version?'· <button class="b" onclick="ota()">Bijwerken naar '+esc(r.version)+'</button>':'· <span class="muted small">up-to-date</span>'}catch(e){}}
 async function send(blob){$('upd').textContent='· Bezig met bijwerken… niet uitzetten';const fd=new FormData();fd.append('firmware',blob,'kattenvoer.bin');
 const r=await post('/update',{body:fd});$('upd').textContent='· '+await r.text();if(r.ok)setTimeout(()=>location.reload(),15000)}
 async function ota(){if(!confirm('Nieuwe versie installeren? De weegschaal herstart daarna.'))return;
@@ -591,6 +605,8 @@ function seg(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest(
 [...$(id).children].forEach(x=>x.classList.toggle('on',x===b));cb(+b.dataset.v);render()})}
 seg('segLevel',v=>lvlRange=v);seg('segUse',v=>useRange=v);
 $('demo').hidden=!DEMO;
+function tab(t){document.body.dataset.t=t;[...$('tabs').children].forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false')});scrollTo(0,0);render()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});tab('ov');
 let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(render,150)});
 load(true);loadPrices();setInterval(loadPrices,3600000);if(!DEMO){setInterval(()=>document.hidden||load(false),5000);document.addEventListener('visibilitychange',()=>document.hidden||load(true));setInterval(()=>load(true),300000)}
 </script>
