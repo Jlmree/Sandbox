@@ -1,4 +1,4 @@
-page.h: 44,637 bytes
+page.h: 51,936 bytes
 OK   oude berichten overgeslagen, offset 11
 OK   vreemde chat niet gekoppeld, krijgt uitleg
 OK   vreemde chat ziet geen voerstand
@@ -55,6 +55,34 @@ OK   07:40 is geen nachtrust meer
 OK   's ochtends komt de melding alsnog, met knoppen
 OK   nachtrust instelbaar via dashboard
 OK   ongeldige tijd geweigerd
+OK   stil, koppelen en slot komen na 25 dagen niet terug
+OK   /stil@Bot 8 in een groep = 8 uur
+OK   /gekocht in een groep noemt de persoon
+OK   antwoord op een bericht: eigen tekst telt
+OK   naam niet midden in een letter afgekapt
+OK   /prijs zonder beste prijs
+OK   /prijs met beste prijs
+OK   geen getal wordt geweigerd
+OK   lege ton zetten zonder ton geweigerd
+OK   verzoek van een andere website geweigerd
+OK   nagemaakte domeinnaam geweigerd
+OK   kattenvoer.local mag wel
+OK   update zonder bestand en pincode geweigerd
+OK   update zonder bestand herstart niet
+OK   bij storing in een chat krijgt de ander het niet dubbel
+OK   daarna komt het ook in de andere chat
+OK   sleutel ingetrokken: melding komt via ntfy
+OK   geweigerde knop: bericht komt zonder knoppen
+OK   groep met nieuw nummer blijft gekoppeld
+OK   volle wachtrij: bijna op blijft staan
+OK   na bijvullen geen oude 'bijna op' meer
+OK   al gekocht: vraagt om bijvullen, niet om kopen
+OK   ton net eraf: geen melding
+OK   ton 2 uur eraf: een keer een melding
+OK   bijgevuld terwijl de stroom eraf was: alsnog herkend
+OK   herstart met ton eraf, gevuld terug: bijgevuld
+OK   herstart met ton eraf, zelfde inhoud terug: geen valse bijvulmelding
+OK   losse draad (uiterste waarde) telt als sensorfout
 
 Alles goed.
 === GEBEURTENISSEN ===
@@ -129,5 +157,5 @@ Sun 20-06 10:00  [echt 10.6 kg, gemeten 10.6 kg]  Kattenvoer: weekoverzicht: Nog
 Meetfout (ton rustig, elke 10 min): gemiddeld 54 g; 99% van de tijd binnen 6.3% van de echte stand
 Geleerd verbruik: 100 g/dag (178 dagen), werkelijk ~110 g/dag
 Tijd zonder voer: 0.0 uur
-NVS-schrijfacties: 19666 (108 per dag)
+NVS-schrijfacties: 19696 (108 per dag)
 Eindstand: echt 10.57 kg, gemeten 10.50 kg

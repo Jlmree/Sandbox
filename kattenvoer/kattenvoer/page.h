@@ -8,7 +8,7 @@ static const char PAGE[] PROGMEM = R"HTML(<!doctype html>
 <title>Kattenvoer</title>
 <meta name="theme-color" content="#2B2F27">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;750&family=Nunito:wght@400;600;800&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;750&family=Nunito:wght@400;600;800&display=swap">
 <script>
 // Thema van dit toestel (staat in de browser). "auto": overdag Strak, 's avonds/donkere modus Nacht.
 function kvTheme(){let t='lcd';try{t=localStorage.getItem('kv-thema')||'lcd'}catch(e){}
@@ -23,7 +23,7 @@ kvTheme();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('chang
 --case:#2B2F27;--case-t:#CBD5B5;--case-line:#4A5240;--pill-bg:#1C2016;
 --bg:#2B2F27;--card:#A9B78F;--well:#B8C59E;--t1:#1C2416;--t2:#34402A;--line:#8C9A73;--grid:#1C241626;
 --accent:#1C2416;--accent-soft:#1C24161c;--on-accent:#A9B78F;--s1:#1C2416;--s2:#7A3B10;--s3:#2E5B52;--s4:#6B5300;--s5:#6A2C55;
---avg:#B8481A;--good:#24561F;--warn:#6B5300;--serious:#7A3B10;--crit:#8A1D10;
+--avg:#B8481A;--good:#1D4A18;--warn:#5A4600;--serious:#6A310A;--crit:#8A1D10;
 --font:"Share Tech Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;--r:6px;--rs:3px;
 --card-bd:2px solid #141A10;--card-sh:inset 0 2px 8px #0000002a,0 0 0 4px #23271F;--tile-sh:inset 0 2px 6px #00000024;
 --caps:uppercase;--h-ls:.08em;--num-w:400;--num-ls:.05em;--dot:#7FBF5A;
@@ -165,6 +165,9 @@ a{color:var(--accent);text-decoration-thickness:1px}
 [data-theme=lcd] .card a{color:var(--t1)}
 a.pill{color:var(--case-t)!important}
 #themeSel{width:auto;padding:4px 8px;font-size:.85em;background:var(--pill-bg);color:var(--case-t);border-color:var(--case-line)}
+[data-theme=lcd] #status i{filter:brightness(2.4) saturate(1.2)}
+@media(max-width:759px){.katten-uit .tiles .tile:last-child:nth-child(odd){grid-column:1/-1}.deal{flex-wrap:wrap}.deal .pr{margin-left:auto}}
+@media(pointer:coarse){.pill,#themeSel,.seg button,button.b{min-height:38px}input,select,#themeSel{font-size:16px}}
 </style>
 </head>
 <body>
@@ -290,14 +293,14 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 <section class="card half">
 <details id="setup"><summary style="font-size:1em;color:var(--t1);font-weight:600;margin:0">Weegschaal instellen</summary>
 <ol>
-<li>Plateau leeg (geen ton erop):<br><button class="b" onclick="act('tare')">Nulpunt zetten</button></li>
+<li>Plateau leeg (geen ton erop):<br><button class="b" onclick="if(!A||!A.calibrated||confirm('Is het plateau echt leeg? Met de ton erop klopt daarna niets meer.'))act('tare')">Nulpunt zetten</button></li>
 <li>Zet iets met een bekend gewicht erop, zoals een pak suiker of een fles water. Kies of typ het gewicht:<br>
 <span class="chips"><button class="b sec" onclick="$('cal').value=500">500 g</button><button class="b sec" onclick="$('cal').value=1000">1 kg</button><button class="b sec" onclick="$('cal').value=2000">2 kg</button><button class="b sec" onclick="$('cal').value=5000">5 kg</button></span><br>
 <input id="cal" type="number" value="1000" min="100"> g <button class="b" onclick="act('cal','&g='+v('cal'))">Kalibreren</button>
 <div class="muted small">Hoe zwaarder, hoe nauwkeuriger. Een fles van 5 liter weegt met de fles zelf zo'n 5050 g.</div></li>
 <li>Gewicht van de lege ton. Zet hem leeg op de weegschaal, of vul het gewicht in als je het weet:<br>
-<button class="b" onclick="act('bin')">Dit is de lege ton</button>
-<span class="muted small">of</span> <input id="binkg" type="number" step="0.01" min="0.1" placeholder="2,6"> kg <button class="b sec" onclick="act('bin','&g='+Math.round(parseFloat(v('binkg').replace(',','.'))*1000))">Opslaan</button></li>
+<button class="b" onclick="if(!A||!A.binSet||confirm('Is de ton echt leeg? Wat er nu op staat telt daarna als lege ton.'))act('bin')">Dit is de lege ton</button>
+<span class="muted small">of</span> <input id="binkg" type="number" step="0.01" min="0.1" placeholder="2,6"> kg <button class="b sec" onclick="saveBin()">Opslaan</button></li>
 <li>Vul de ton. Klaar!</li>
 </ol>
 <div id="catEdit" data-katten style="margin:10px 0"><b>Katten</b>
@@ -441,10 +444,12 @@ $('tgChats').innerHTML=t.chats.length?'Gekoppeld:<br>'+t.chats.map(c=>'<span sty
 '<span class="muted">Nog geen chat gekoppeld. Druk op Chat koppelen en stuur de bot /start.</span>'}
 async function tgSave(clear){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
 const t=clear?'':v('tgTok').trim();if(!clear&&!t){alert('Plak eerst de sleutel van @BotFather.');return}
-const r=await post('/act?do=tgtoken',{body:new URLSearchParams({t})});alert(await r.text());$('tgTok').value='';first=true;load(true)}
+try{const r=await post('/act?do=tgtoken',{body:new URLSearchParams({t})});alert(await r.text())}catch(e){alert('Geen verbinding met de weegschaal. Probeer het zo nog eens.');return}
+$('tgTok').value='';first=true;load(true)}
 function renderNtfy(){const on=A.ntfyOn!==false;$('ntfyOnBox').hidden=!on;$('ntfyOffBox').hidden=on;
 $('ntfyBtn').textContent=on?'ntfy uitzetten':'ntfy weer aanzetten';
 $('ntfyHint').textContent=on?(A.tg&&A.tg.chats&&A.tg.chats.length?'Gebruik je alleen Telegram? Dan kun je ntfy uitzetten.':'Uitzetten kan zodra de Telegram-bot een gekoppelde chat heeft.'):''}
+function saveBin(){const g=Math.round(parseFloat(v('binkg').replace(',','.'))*1000);if(!(g>=100)){alert('Vul het gewicht van de lege ton in, bijvoorbeeld 2,6.');return}act('bin','&g='+g)}
 function saveQuiet(){const mm=x=>{const[h,m]=(x||'0:0').split(':').map(Number);return h*60+m};
 act('quiet','&on='+($('qOn').checked?1:0)+'&from='+mm(v('qFrom'))+'&to='+mm(v('qTo')))}
 async function ntfyToggle(){const on=A.ntfyOn!==false;if(on&&!confirm('ntfy uitzetten? Meldingen komen dan alleen nog via Telegram.'))return;act('ntfy','&on='+(on?0:1))}
@@ -462,7 +467,7 @@ const ud=usedDays(),last7=ud.slice(-7),prev7=ud.slice(-14,-7),a7=avgOf(last7),p7
 const rf=refills(),lastRf=rf[rf.length-1];
 let bag='–',bagS='na 2 keer bijvullen';
 if(rf.length>=2){const iv=[];for(let i=1;i<rf.length;i++)iv.push((rf[i][0]-rf[i-1][0])/86400);bag=nf0.format(iv.reduce((a,b)=>a+b,0)/iv.length)+' dagen';bagS='tussen twee keer bijvullen'}
-else if(avg){bag='± '+nf0.format(12000/avg)+' dagen';bagS='per zak van 12 kg (geschat)'}
+else if(avg){const z=parseFloat(String(P&&P.zak||'').replace(',','.'))||8;bag='± '+nf0.format(z*1000/avg)+' dagen';bagS='per zak van '+nf0.format(z)+' kg (geschat)'}
 const month=a7!=null?a7*30.4:avg?avg*30.4:null;
 const ppk=A.price>0?A.price:(P&&P.beste&&P.beste.per_kg)||0;
 const vs=E.v.filter(r=>r[0]>now()-7*86400).length;
@@ -510,7 +515,7 @@ $('lVisits').innerHTML=used.length>1?used.map(i=>`<span><i style="background:${G
 const EVT={1:['🥫','var(--good)',v=>`Bijgevuld: +${nf1.format(v/10)} kg`],2:['⚠️','var(--serious)',v=>`Bijna op (nog ${nf1.format(v/10)} kg)`],
 3:['🔔','var(--serious)',v=>`Herinnering: nog steeds bijna op`],4:['❗','var(--crit)',v=>`Waarschuwing: ${nf1.format(v/10)} kg meer zonder bijvullen`],
 5:['❗','var(--crit)',v=>`Waarschuwing: ${nf1.format(v/10)} kg ineens verdwenen`],6:['🔌','var(--crit)',v=>'Waarschuwing: sensor reageerde niet'],
-7:['↩️','var(--t2)',v=>'Correctie: toch niet bijgevuld'],10:['💶','var(--good)',v=>'Melding: kattenvoer in de aanbieding'],8:['⚖️','var(--t2)',v=>`Nulpunt automatisch bijgesteld (${v>0?'+':''}${v} g)`],9:['⏻','var(--t2)',v=>'Weegschaal opgestart']};
+7:['↩️','var(--t2)',v=>'Correctie: toch niet bijgevuld'],10:['💶','var(--good)',v=>'Melding: kattenvoer in de aanbieding'],8:['⚖️','var(--t2)',v=>`Nulpunt automatisch bijgesteld (${v>0?'+':''}${v} g)`],9:['⏻','var(--t2)',v=>'Weegschaal opgestart'],11:['🛒','var(--good)',v=>'Nieuw voer gekocht'],12:['❗','var(--crit)',v=>'Ton stond 2 uur niet op de weegschaal']};
 $('log').innerHTML=E.e.length?E.e.slice().reverse().map(e=>{const d=EVT[e[1]]||['•','var(--t2)',()=>'Gebeurtenis'];
 return `<li><span class="ic" style="color:${d[1]}">${d[0]}</span><span>${d[2](e[2])}</span><span class="when">${e[0]?fFull(e[0]):''}</span></li>`}).join(''):'<li class="muted">Nog geen gebeurtenissen.</li>';
 renderPrices();
@@ -526,12 +531,12 @@ $('dev').innerHTML=dev.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
 $('pinState').innerHTML=A.pin?'· staat aan':'· <span style="color:var(--serious)">staat uit</span>';$('pinOff').hidden=!A.pin;
 }
 function money(x){return x!=null&&x!==''?eur.format(+x):''}
-function link(u,t){return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}
+function link(u,t){return /^https?:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}
 function renderPrices(){const b=$('pBody');
 if(!P||!P.bijgewerkt){$('pSum').textContent='Nog geen prijzen. De prijswaakhond controleert elke ochtend de webshops.';b.innerHTML='';$('pUpd').textContent='';return}
 const nad=(P.aanbiedingen||[]).length;
 $('pSum').innerHTML=P.beste?`Goedkoopst nu <b>${money(P.beste.prijs)}</b> bij ${link(P.beste.url,P.beste.winkel)}${nad?' · '+nad+(nad==1?' aanbieding':' aanbiedingen'):''}`:'Nog geen beste prijs gevonden.';
-$('pMoreSum').textContent=nad?`Alle prijzen en ${nad} aanbiedingen`:'Alle prijzen';
+$('pMoreSum').textContent=nad?`Alle prijzen en ${nad} aanbieding${nad==1?'':'en'}`:'Alle prijzen';
 $('pTitle').textContent='Prijs van '+((P.product||'').replace(/\s*\(.*\)\s*$/,'')||'je kattenvoer')+(P.zak?' · '+P.zak:'');
 const t=Date.parse(P.bijgewerkt)/1000,nc=(P.gecontroleerd||[]).length;$('pUpd').textContent=(nc?nc+' winkels bekeken · ':'')+(t?'bijgewerkt '+ago(t,true):'');
 let h='';
@@ -562,13 +567,14 @@ render()}catch(e){$('status').querySelector('span').textContent='Geen verbinding
 function pinGet(){try{return localStorage.getItem('kv-pin')||''}catch(e){return ''}}
 function pinSave(p){try{p?localStorage.setItem('kv-pin',p):localStorage.removeItem('kv-pin')}catch(e){}}
 async function post(url,opt={}){let r;
-for(let i=0;i<3;i++){r=await fetch(url,{method:'POST',...opt,headers:{'X-Pin':pinGet()}});
+for(let i=0;i<3;i++){r=await fetch(url,{method:'POST',...opt,headers:{'X-Pin':pinGet(),'X-Kv':'1'}});
 if(r.status!==401)return r;
 const p=prompt(i||pinGet()?'Pincode klopt niet. Probeer het opnieuw:':'Pincode van de weegschaal:');
 if(!p)return r;pinSave(p.trim())}
 return r}
 async function act(a,x='',opt){if(DEMO){alert('Dit is een voorbeeld; op de echte weegschaal werkt deze knop.');return}
-const r=await post('/act?do='+a+x,opt);alert(await r.text());first=true;load(true);return r}
+let r;try{r=await post('/act?do='+a+x,opt);alert(await r.text())}catch(e){alert('Geen verbinding met de weegschaal. Probeer het zo nog eens.');return}
+first=true;load(true);return r}
 async function setPin(off){if(DEMO)return act();
 const n=off?'':v('newpin').trim();
 if(!off&&!/^\d{4,8}$/.test(n)){alert('Kies een pincode van 4 tot 8 cijfers.');return}
@@ -586,7 +592,7 @@ function seg(id,cb){$(id).addEventListener('click',e=>{const b=e.target.closest(
 seg('segLevel',v=>lvlRange=v);seg('segUse',v=>useRange=v);
 $('demo').hidden=!DEMO;
 let resizeT;addEventListener('resize',()=>{clearTimeout(resizeT);resizeT=setTimeout(render,150)});
-load(true);loadPrices();setInterval(loadPrices,3600000);if(!DEMO){setInterval(()=>load(false),5000);setInterval(()=>load(true),300000)}
+load(true);loadPrices();setInterval(loadPrices,3600000);if(!DEMO){setInterval(()=>document.hidden||load(false),5000);document.addEventListener('visibilitychange',()=>document.hidden||load(true));setInterval(()=>load(true),300000)}
 </script>
 </body>
 </html>)HTML";

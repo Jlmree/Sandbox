@@ -11,11 +11,15 @@ struct WebServer {
   template <typename... A> void on(A...) {}
   void begin() {}
   void handleClient() {}
+  void send(int c) { lastCode = c; }
+  String host = "192.168.1.42";
+  String hostHeader() { return host; }
+  bool vreemd = false;   // true: verzoek van een andere website
   void send(int c, const char*, const String& b) { lastCode = c; lastBody = b; }
   void send_P(int c, const char*, const char* b) { lastCode = c; lastBody = String(b); }
   String arg(const char* k) { auto it = args.find(k); return it == args.end() ? String() : String(it->second); }
   std::map<std::string, std::string> headers;
-  String header(const char* k) { auto it = headers.find(k); return it == headers.end() ? String() : String(it->second); }
+  String header(const char* k) { if (std::string(k) == "X-Kv") return String(vreemd ? "" : "1"); auto it = headers.find(k); return it == headers.end() ? String() : String(it->second); }
   void collectHeaders(const char**, int) {}
   HTTPUpload& upload() { return up; }
 };

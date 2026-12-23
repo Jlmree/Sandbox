@@ -4,13 +4,15 @@
 #include <cstdio>
 #include <vector>
 #include <cstdlib>
+#include <functional>
 
 std::map<std::string, std::vector<uint8_t>> g_nvs; long g_nvsWrites = 0;
 SerialClass Serial; EspClass ESP; WiFiClass WiFi; MDNSClass MDNS; UpdateClass Update;
 void EspClass::restart() {}
 int WiFiClass::status() { return WL_CONNECTED; }
 bool HX711::wait_ready_timeout(unsigned long) { return true; }
-long HX711::read() { return 0; }
+long RAW = 0;
+long HX711::read() { return RAW; }
 uint32_t T = 1000;
 uint32_t millis() { return T; }
 time_t CLOCK = 1797900000 + 11 * 3600;   // 22-12-2026 11:40 (UTC in de test)
@@ -20,7 +22,8 @@ void configTzTime(const char*, const char*, const char*, const char*) {}
 uint32_t esp_random() { return 4; }
 
 std::vector<std::string> sent;
-int sim_ntfy_post(const char* json) { sent.push_back(json); return 200; }
+std::function<int(const std::string&)> antwoordCode;   // tests kunnen een foutcode teruggeven
+int sim_ntfy_post(const char* json) { sent.push_back(json); return antwoordCode ? antwoordCode(json) : 200; }
 
 int fails = 0;
 void check(bool ok, const char* what) { printf("%s %s\n", ok ? "OK  " : "FOUT", what); if (!ok) fails++; }
@@ -216,6 +219,85 @@ int main() {
   server.args["from"] = "2000"; handleAct();
   check(server.lastCode == 400, "ongeldige tijd geweigerd");
   CLOCK = 1797900000 + 11 * 3600;
+
+  // ---------- controle 23-12-2026 ----------
+  cfg.quietOn = false; cfg.ntfyOn = true; queueN = 0; muteUntil = 0; pinCode = ""; tgChats = "111:Jelmer";
+  muteUntil = millis() + 1000; tgPairUntil = millis() + 1000; pinLockUntil = millis() + 1000;
+  T += 2000; expireTimers(); T += 25UL * 86400000UL;
+  check(!muted() && !tgPairing() && !pinLocked(), "stil, koppelen en slot komen na 25 dagen niet terug");
+  tgChats = "111:Jelmer;-1001:Thuis";
+  tgProcess(wrap({upd(200, "-1001", "Thuis", "/stil@KattenvoerBot 8", true)}), true);
+  check(muteUntil - millis() == 8UL * 3600000UL, "/stil@Bot 8 in een groep = 8 uur"); muteUntil = 0;
+  tgProcess(wrap({upd(201, "-1001", "Thuis", "/gekocht", true)}), true);
+  check(boughtBy == String("Jelmer"), "/gekocht in een groep noemt de persoon");
+  std::string rep = upd(202, "-1001", "Thuis", "/voer", true);
+  rep.insert(rep.find("\"date\""), "\"reply_to_message\":{\"message_id\":1,\"from\":{\"id\":5},\"chat\":{\"id\":999},\"text\":\"/stil } \\\" 3\"},");
+  sent.clear(); tgProcess(wrap({rep}), true);
+  check(!muted() && sentHas("-1001", "in de ton"), "antwoord op een bericht: eigen tekst telt");
+  check(cleanName("Royal Canin Winkel Caf\xC3\xA9\xC3\xA9 X").length() <= 24 && cleanName("aaaaaaaaaaaaaaaaaaaaaaa\xC3\xA9") == String("aaaaaaaaaaaaaaaaaaaaaaa"), "naam niet midden in een letter afgekapt");
+  check(tgPrijsUit("{\"beste\":null,\"winkels\":[{\"winkel\":\"x\",\"prijs\":1}]}").indexOf("nog geen prijzen") >= 0, "/prijs zonder beste prijs");
+  check(tgPrijsUit("{\"beste\": {\"winkel\": \"shop\", \"prijs\": 59.95, \"url\": \"https://a.nl\", \"actie\": \"\"}}").indexOf("59,95") >= 0, "/prijs met beste prijs");
+  auto doe = [&](const char* d, const char* g) { server.args.clear(); server.args["do"] = d; server.args["g"] = g; handleAct(); return server.lastCode; };
+  float bin0 = cfg.bin;
+  check(doe("bin", "NaN") == 400 && doe("thr", "nan") == 400 && doe("cal", "inf") == 400 && cfg.bin == bin0, "geen getal wordt geweigerd");
+  totalG = 5; check(doe("bin", "") == 400 && cfg.bin == bin0, "lege ton zetten zonder ton geweigerd"); totalG = 9300;
+  server.vreemd = true; check(doe("resetavg", "") == 403, "verzoek van een andere website geweigerd"); server.vreemd = false;
+  server.host = "boef.example.com"; check(doe("resetavg", "") == 403, "nagemaakte domeinnaam geweigerd");
+  server.host = "kattenvoer.local"; check(doe("resetavg", "") == 200, "kattenvoer.local mag wel"); server.host = "192.168.1.42";
+  pinCode = "4821"; server.headers.clear(); updateAllowed = false; handleUpdateDone();
+  check(server.lastCode == 401, "update zonder bestand en pincode geweigerd"); pinCode = "";
+  handleUpdateDone(); check(server.lastCode == 400, "update zonder bestand herstart niet");
+  // Telegram-fouten
+  sent.clear(); antwoordCode = [](const std::string& j) { return j.find("\"chat_id\":-1001") != std::string::npos ? 500 : 200; };
+  notify("Dubbel", "x", "cat", 4); int n1 = 0; flushQueue();
+  for (auto& x : sent) if (x.find("\"chat_id\":111") != std::string::npos) n1++;
+  check(n1 == 1 && queueN == 1, "bij storing in een chat krijgt de ander het niet dubbel");
+  antwoordCode = nullptr; flushQueue(); check(queueN == 0, "daarna komt het ook in de andere chat");
+  cfg.ntfyOn = false; sent.clear(); antwoordCode = [](const std::string& j) { return j.find("chat_id") != std::string::npos ? 401 : 200; };
+  notify("Ingetrokken", "x", "cat", 4); check(ntfyCount() == 1 && queueN == 0, "sleutel ingetrokken: melding komt via ntfy");
+  bestUrl = "https://a.nl"; sent.clear(); antwoordCode = [](const std::string& j) { return j.find("inline_keyboard") != std::string::npos ? 400 : 200; };
+  notify("Knopfout", "x", "cat", 4, 1); check(queueN == 0 && ntfyCount() == 0 && sent.size() == 4, "geweigerde knop: bericht komt zonder knoppen");
+  sim_antwoord = "{\"ok\":false,\"parameters\":{\"migrate_to_chat_id\":-100777}}";
+  antwoordCode = [](const std::string& j) { return j.find("\"chat_id\":-1001,") != std::string::npos ? 400 : 200; };
+  notify("Verhuisd", "x", "cat", 4); check(tgKnown("-100777") && !tgKnown("-1001") && tgKnown("111"), "groep met nieuw nummer blijft gekoppeld");
+  antwoordCode = nullptr; sim_antwoord = ""; cfg.ntfyOn = true;
+  // wachtrij
+  cfg.quietOn = true; cfg.quietFrom = 0; cfg.quietTo = 1439; queueN = 0;
+  notify("Kattenvoer bijna op", "x", "cat", 4, 1);
+  for (int k = 0; k < 12; k++) notify("Klein", "x", "cat", 2);
+  check(queueN == QMAX && queue[0].kind == 1 && prefs.getBool("lowPend", false), "volle wachtrij: bijna op blijft staan");
+  refillDetected(1900, 9900);
+  bool nog = false; for (int k = 0; k < queueN; k++) if (queue[k].kind == 1) nog = true;
+  check(!nog && !prefs.getBool("lowPend", false), "na bijvullen geen oude 'bijna op' meer");
+  cfg.quietOn = false; queueN = 0;
+  // al gekocht, daarna pas laag
+  cfg.lowActive = false; cfg.boughtAt = sim_time(nullptr) - 86400; clearBuckets(); for (int k = 0; k < 6; k++) { buckets[k] = 1500; bHead = k + 1; bCount = k + 1; }
+  sent.clear(); checkLow(); check(has("bij te vullen") && !has("nieuw voer te halen"), "al gekocht: vraagt om bijvullen, niet om kopen");
+  // ton lang eraf
+  state = LIFTED; liftedAt = millis(); liftWarned = false; cfg.zero = 0; cfg.factor = 20; sent.clear(); takeSample();
+  check(!has("niet op de weegschaal"), "ton net eraf: geen melding");
+  T += 2UL * 3600000UL + 1000; takeSample(); takeSample();
+  int w = 0; for (auto& x : sent) if (x.find("\"topic\"") != std::string::npos && x.find("Ton staat niet") != std::string::npos) w++;
+  check(w == 1, "ton 2 uur eraf: een keer een melding");
+
+  // stroom eraf, bijvullen, stroom erop
+  auto herstart = [&](long rawBoot) {
+    addHour(1900); cfg.zero = 0; cfg.factor = 20; cfg.bin = 3000; cfg.binSet = cfg.calibrated = true; cfg.lowActive = true; cfg.boughtAt = 0;
+    cfg.dayRef = 1950; cfg.dayRefAt = sim_time(nullptr) - 40000; saveCfg();
+    clearBuckets(); levelRef = -1; state = PRESENT; belowCount = 0; guess.active = false; queueN = 0; RAW = rawBoot; setup(); sent.clear();
+  };
+  auto bijgevuld = [&]() { for (auto& x : sent) if (x.find("Kattenvoer bijgevuld") != std::string::npos) return true; return false; };
+  herstart((3000 + 9900) * 20);   // ton staat er al gevuld op bij het opstarten
+  for (int k = 0; k < 40; k++) { for (int z = 0; z < 5; z++) { T += 5000; takeSample(); } closeBucket(); }
+  check(bijgevuld() && !cfg.lowActive, "bijgevuld terwijl de stroom eraf was: alsnog herkend");
+  herstart(0);                    // stekker erin met de ton eraf, daarna gevuld terug
+  for (int k = 0; k < 10; k++) { T += 5000; takeSample(); }
+  RAW = (3000 + 9900) * 20; for (int k = 0; k < 15; k++) { T += 5000; takeSample(); }
+  check(bijgevuld() && cfg.lowActive == false, "herstart met ton eraf, gevuld terug: bijgevuld");
+  herstart(0); for (int k = 0; k < 10; k++) { T += 5000; takeSample(); }
+  RAW = (3000 + 1900) * 20; for (int k = 0; k < 15; k++) { T += 5000; takeSample(); }
+  check(!bijgevuld(), "herstart met ton eraf, zelfde inhoud terug: geen valse bijvulmelding");
+  long uiterste; RAW = 8388607; check(!readRawMedian(uiterste), "losse draad (uiterste waarde) telt als sensorfout"); RAW = 0;
   printf(fails ? "\n%d FOUT(EN)\n" : "\nAlles goed.\n", fails);
   return fails != 0;
 }

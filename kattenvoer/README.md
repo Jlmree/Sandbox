@@ -114,3 +114,14 @@ Alleen gekoppelde chats krijgen antwoord, en koppelen kan alleen in de 5 minuten
 - Gebruik stijve platen: doorbuigend hout geeft meer drift dan de sensor zelf.
 - Krijg je *Weegschaal controleren* zonder duidelijke reden? Til de ton er even een halve minuut af. Hij zet dan zelf het nulpunt opnieuw.
 - De meldingsgrens stel je in op de webpagina. Weekdag en tijd van het weekoverzicht staan bovenaan `kattenvoer.ino`.
+
+## Veiligheid en storingen
+
+- **Bedienen kan alleen vanaf het dashboard.** Een andere website die je open hebt staan, kan de weegschaal niet
+  aansturen of er software op zetten. Met een pincode geldt dat ook voor andere mensen op je wifi.
+- **Wifi-portaal.** Vindt de weegschaal zijn wifi 2 minuten lang niet, dan opent hij 5 minuten het netwerk
+  "Kattenvoer-instellen". Daar kun je alleen wifi kiezen; software erop zetten kan daar niet.
+- **Ton eraf.** Staat er 2 uur geen ton op (of zit er een draad los), dan krijg je daar een melding van.
+- **Stroomuitval.** Is er bijgevuld terwijl de stroom eraf was, dan ziet de weegschaal dat na de herstart alsnog
+  (binnen ongeveer 3 uur).
+- **Telegram stuk of bot verwijderd.** Meldingen gaan dan vanzelf weer via ntfy.

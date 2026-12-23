@@ -26,6 +26,7 @@
 #include <WiFiManager.h>   // bibliotheek "WiFiManager" van tzapu
 #include <time.h>
 #include <algorithm>
+#include <cmath>
 #include "HX711.h"         // bibliotheek "HX711 Arduino Library" van Bogdan Necula
 #include "certs.h"
 #include "version.h"
@@ -44,6 +45,7 @@ const int      LOW_REMIND_DAYS  = 3;
 const uint32_t SAMPLE_MS        = 5000;   // elke 5 s een meting
 const int      READS_PER_SAMPLE = 11;     // mediaan van 11 ruwe metingen
 const float    LIFT_G           = 400;    // minder dan dit op het plateau = ton eraf (minstens; zie liftLimit())
+const uint32_t LIFT_WARN_MS     = 2UL * 3600000UL;   // zo lang mag de ton eraf zijn zonder melding
 const float    REFILL_G         = 800;    // zoveel erbij na terugzetten = bijgevuld
 const uint32_t BUCKET_MS        = 300000; // metingen per 5 minuten samenvatten (laagste stand)
 const int      NB               = 36;     // 36 x 5 min = 3 uur geschiedenis
@@ -242,6 +244,7 @@ float totalG = 0;               // mediaan van de laatste 5 metingen
 int   belowCount = 0, aboveCount = 0, settleCount = 0;
 long  liftRaw[4]; float liftG[4]; int liftN = 0; bool rezeroDone = false;
 float foodBeforeLift = 0;
+uint32_t liftedAt = 0; bool liftWarned = false;
 float hourMin = 1e9;
 // Per 5 minuten de laagste stand. Een kat of iets anders op de ton maakt
 // hem alleen zwaarder, dus het minimum is de echte voerstand.
@@ -249,7 +252,7 @@ float buckets[NB]; int bHead = 0, bCount = 0;
 float curBucketMin = 1e9, levelRef = -1, dayMin = 1e9;
 // Bijvullen zonder optillen herkennen we pas na 3 uur. Zakt het gewicht binnen
 // 3 dagen terug naar de oude stand, dan was het een kat of iets op het deksel.
-struct { bool active; float before; uint32_t at; float dayRef; long dayRefAt; bool lowActive; long lowSentAt; } guess = {};
+struct { bool active; float before; uint32_t at; float dayRef; long dayRefAt; bool lowActive; long lowSentAt; long boughtAt; } guess = {};
 uint32_t hourStart = 0, bucketStart = 0, lastSample = 0, lastRetry = 0, lastPriceCheck = 0;
 bool priceChecked = false;
 int   lastDailyYday = -1, lastStatusYday = -1, lastSensorWarnYday = -1;
@@ -285,6 +288,7 @@ String jsonEscape(const String& s) {
     char c = s[i];
     if (c == '"' || c == '\\') { o += '\\'; o += c; }
     else if (c == '\n') o += "\\n";
+    else if ((unsigned char)c < 32) o += ' ';
     else o += c;
   }
   return o;
@@ -298,6 +302,7 @@ bool ntfySend(const Msg& m) {
   if (WiFi.status() != WL_CONNECTED) return false;
   WiFiClientSecure client;
   client.setCACert(NTFY_CA);
+  client.setHandshakeTimeout(10);
   HTTPClient http;
   if (!http.begin(client, NTFY_SERVER)) return false;
   http.addHeader("Content-Type", "application/json");
@@ -315,7 +320,7 @@ bool ntfySend(const Msg& m) {
 bool tgReady();
 String htmlEscape(const String& s);
 
-bool tgSendAll(const String& text, const String& markup);
+bool tgSendAll(const String& text, const String& markup, Msg* m = nullptr);
 String tgButtons(uint8_t kind);
 
 String tgText(const Msg& m) { return "<b>" + htmlEscape(m.title) + "</b>\n" + htmlEscape(m.body); }
@@ -337,9 +342,18 @@ bool muted() { return muteUntil && (int32_t)(muteUntil - millis()) > 0; }
 
 // Probeert elk kanaal dat nog moet; geeft true als alles weg is.
 bool deliver(Msg& m) {
+  if ((m.todo & 2) && (!tgReady() || tgSendAll(tgText(m), tgButtons(m.kind), &m))) {
+    m.todo &= ~2;
+    // Kwam het bij geen enkele chat aan (sleutel ingetrokken, bot geblokkeerd)? Dan toch via ntfy.
+    if (!m.tgOk && !cfg.ntfyOn) m.todo |= 1;
+  }
   if ((m.todo & 1) && ntfySend(m)) m.todo &= ~1;
-  if ((m.todo & 2) && (!tgReady() || tgSendAll(tgText(m), tgButtons(m.kind)))) m.todo &= ~2;
   return m.todo == 0;
+}
+
+void dropQueue(int d) {
+  for (int i = d + 1; i < queueN; i++) queue[i - 1] = queue[i];
+  queueN--;
 }
 
 void notify(const String& title, const String& body, const char* tags, int prio = 3, uint8_t kind = 0) {
@@ -349,16 +363,27 @@ void notify(const String& title, const String& body, const char* tags, int prio 
   Msg m{title, body, String(tags), prio, (uint8_t)((viaNtfy ? 1 : 0) | (tgReady() ? 2 : 0)), kind};
   bool hold = muted() || (inQuiet() && kind != 3);   // kind 3: altijd direct (start, pincode, gekocht)
   if (!hold && deliver(m)) return;
-  if (queueN < QMAX) queue[queueN++] = m;
-  else { for (int i = 1; i < QMAX; i++) queue[i - 1] = queue[i]; queue[QMAX - 1] = m; }   // vol: oudste eruit
+  if (queueN == QMAX) {   // vol: de minst belangrijke eruit (bij gelijke stand de oudste)
+    int d = 0; for (int i = 1; i < QMAX; i++) if (queue[i].prio < queue[d].prio) d = i;
+    if (queue[d].prio > prio) return;
+    dropQueue(d);
+  }
+  queue[queueN++] = m;
+  if (kind == 1) prefs.putBool("lowPend", true);   // overleeft ook een herstart
+}
+
+// "Bijna op" die nog wacht is achterhaald zodra er is bijgevuld of gekocht.
+void dropLowQueued() {
+  for (int i = queueN - 1; i >= 0; i--) if (queue[i].kind == 1) dropQueue(i);
+  prefs.putBool("lowPend", false);
 }
 
 void flushQueue() {
   if (muted() || inQuiet()) return;
   while (queueN > 0) {
     if (!deliver(queue[0])) return;
-    for (int i = 1; i < queueN; i++) queue[i - 1] = queue[i];
-    queueN--;
+    if (queue[0].kind == 1) prefs.putBool("lowPend", false);
+    dropQueue(0);
   }
 }
 
@@ -398,11 +423,24 @@ String bestUrl, bestShop;   // goedkoopste winkel uit prijzen.json, voor de knop
 float bestPrice = 0;
 String cleanName(const String& in);
 
+// Het stukje "beste": {...} uit prijzen.json, of leeg als er nog geen beste prijs is.
+String bestBlock(const String& body) {
+  int b = body.indexOf("\"beste\"");
+  if (b < 0) return "";
+  b = body.indexOf(':', b);
+  if (b < 0) return "";
+  b++;
+  while (b < (int)body.length() && isspace((unsigned char)body[b])) b++;
+  int e = body.indexOf('}', b);
+  return b < (int)body.length() && body[b] == '{' && e > b ? body.substring(b, e + 1) : String("");
+}
+
 void checkPrices() {
   priceChecked = true;
   if (WiFi.status() != WL_CONNECTED) return;
   WiFiClientSecure client;
   client.setCACert(GH_CA);
+  client.setHandshakeTimeout(10);
   HTTPClient http;
   if (!http.begin(client, PRICES_URL)) return;
   http.setTimeout(8000);
@@ -410,9 +448,8 @@ void checkPrices() {
   if (code != 200) { http.end(); return; }
   String body = http.getString();
   http.end();
-  int b = body.indexOf("\"beste\"");
-  if (b >= 0 && body.indexOf("null", b) != b + 9) {
-    String sub = body.substring(b, body.indexOf('}', b) + 1);
+  String sub = bestBlock(body);
+  if (sub.length()) {
     String u = jsonField(sub, "url");
     bestUrl = u.startsWith("https://") ? u : String("");
     bestShop = cleanName(jsonField(sub, "winkel"));
@@ -484,22 +521,40 @@ String tgCall(const String& method, const String& json, int& code, const String&
   return body;
 }
 
-// true = verstuurd of hoeft nooit meer (bijv. bot geblokkeerd); false = later opnieuw.
-bool tgSend(const String& chat, const String& text, const String& markup = "") {
-  int code;
-  tgCall("sendMessage", "{\"chat_id\":" + chat + ",\"parse_mode\":\"HTML\",\"disable_web_page_preview\":true,\"text\":\"" +
-         jsonEscape(text) + "\"" + (markup.length() ? ",\"reply_markup\":" + markup : String("")) + "}", code);
-  Serial.printf("telegram %d\n", code);
+void tgRenameChat(const String& from, const String& to);
+bool tgSentOk = false;   // kwam het laatste bericht echt aan?
+
+// true = klaar (aangekomen, of het lukt toch nooit, bijv. bot geblokkeerd); false = later opnieuw.
+bool tgSend(const String& chatIn, const String& text, const String& markup = "", bool silent = false) {
+  int code; String chat = chatIn, mk = markup;
+  for (int tries = 0; ; tries++) {
+    String body = tgCall("sendMessage", "{\"chat_id\":" + chat + ",\"parse_mode\":\"HTML\",\"disable_web_page_preview\":true" +
+           (silent ? ",\"disable_notification\":true" : "") + ",\"text\":\"" + jsonEscape(text) + "\"" +
+           (mk.length() ? ",\"reply_markup\":" + mk : String("")) + "}", code);
+    Serial.printf("telegram %d\n", code);
+    if (code != 400 || tries >= 2) break;
+    String moved = jsonNum(body, "migrate_to_chat_id");   // groep kreeg van Telegram een nieuw nummer
+    if (moved.length()) { tgRenameChat(chat, moved); chat = moved; }
+    else if (mk.length()) mk = "";                        // knop geweigerd: dan zonder knoppen
+    else break;
+  }
+  tgSentOk = code == 200;
   return code > 0 && code != 429 && code < 500;
 }
 
-bool tgSendAll(const String& text, const String& markup) {
-  bool ok = true; int i = 0;
-  while (i < (int)tgChats.length()) {
-    int end = tgChats.indexOf(';', i); if (end < 0) end = tgChats.length();
-    String part = tgChats.substring(i, end); i = end + 1;
+// Met m erbij onthoudt hij welke chats het al hebben, zodat opnieuw proberen geen dubbele berichten geeft.
+bool tgSendAll(const String& text, const String& markup, Msg* m) {
+  bool ok = true; int i = 0, nr = 0;
+  const String list = tgChats;   // kopie: een groep kan tijdens het versturen een nieuw nummer krijgen
+  while (i < (int)list.length()) {
+    int end = list.indexOf(';', i); if (end < 0) end = list.length();
+    String part = list.substring(i, end); i = end + 1;
+    uint8_t bit = 1 << nr++;
     int c = part.indexOf(':');
-    if (c > 0 && !tgSend(part.substring(0, c), text, markup)) ok = false;
+    if (c <= 0 || (m && (m->tgDone & bit))) continue;
+    if (!tgSend(part.substring(0, c), text, markup, m && m->prio <= 1)) ok = false;
+    else if (m) { m->tgDone |= bit; if (tgSentOk) m->tgOk = true; }
+    else if (!tgSentOk) ok = false;
   }
   return ok;
 }
@@ -528,12 +583,26 @@ void tgRemoveChat(const String& chat) {
   tgChats = out; tgSaveChats();
 }
 
+void tgRenameChat(const String& from, const String& to) {
+  String all = ";" + tgChats;
+  all.replace(";" + from + ":", ";" + to + ":");
+  tgChats = all.substring(1); tgSaveChats();
+}
+
 String cleanName(const String& in) {
   String o;
   for (unsigned int k = 0; k < in.length() && o.length() < 24; k++) {
     char ch = in[k];
     if (ch == ';' || ch == ':' || ch == '"' || ch == '\\' || (unsigned char)ch < 32) continue;
     o += ch;
+  }
+  // Niet midden in een letter of emoji afkappen: Telegram weigert ongeldige tekst.
+  int cut = o.length(), back = 0;
+  while (cut > 0 && back < 3 && ((unsigned char)o[cut - 1] & 0xC0) == 0x80) { cut--; back++; }
+  if (cut > 0) {
+    unsigned char lead = o[cut - 1];
+    int need = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0;
+    if (back < need) o = o.substring(0, cut - 1);
   }
   o.trim();
   return o.length() ? o : String("chat");
@@ -562,9 +631,11 @@ String tgKattenText() {
   return t;
 }
 
+String tgPrijsUit(const String& body);
 String tgPrijsText() {
   WiFiClientSecure client;
   client.setCACert(GH_CA);
+  client.setHandshakeTimeout(10);
   HTTPClient http;
   if (!http.begin(client, PRICES_URL)) return "Prijzen ophalen lukt nu niet.";
   http.setTimeout(8000);
@@ -572,18 +643,17 @@ String tgPrijsText() {
   if (code != 200) { http.end(); return "Prijzen ophalen lukt nu niet."; }
   String body = http.getString();
   http.end();
-  int b = body.indexOf("\"beste\"");
-  if (b < 0) return "Er zijn nog geen prijzen bekend.";
-  String prijs = jsonField(body.substring(b), "prijs");
-  if (!prijs.length()) {   // prijs is een getal, geen tekst
-    int k = body.indexOf("\"prijs\":", b);
-    if (k >= 0) { k += 8; while (k < (int)body.length() && (isdigit((unsigned char)body[k]) || body[k] == '.' || body[k] == ' ')) prijs += body[k++]; prijs.trim(); }
-  }
-  prijs.replace(".", ",");
-  String winkel = jsonField(body.substring(b), "winkel");
-  String url = jsonField(body.substring(b), "url");
+  return tgPrijsUit(body);
+}
+
+String tgPrijsUit(const String& body) {
+  String sub = bestBlock(body);
+  int k = sub.indexOf("\"prijs\":");
+  float p = k >= 0 ? sub.substring(k + 8).toFloat() : 0;
+  if (p <= 0) return "Er zijn nog geen prijzen bekend. De prijswaakhond zoekt elke ochtend.";
+  String prijs = String(p, 2); prijs.replace(".", ",");
+  String winkel = jsonField(sub, "winkel"), url = jsonField(sub, "url"), actie = jsonField(sub, "actie");
   String t = "Goedkoopst nu: <b>\xE2\x82\xAC" + htmlEscape(prijs) + "</b> bij " + htmlEscape(winkel) + ".";
-  String actie = jsonField(body.substring(b), "actie");
   if (actie.length()) t += "\n" + htmlEscape(actie);
   if (url.startsWith("https://")) t += "\n" + htmlEscape(url);
   return t;
@@ -665,13 +735,14 @@ void tgBought(const String& name) {
   cfg.boughtAt = timeValid() ? (long)time(nullptr) : 1;
   boughtBy = cleanName(name);
   laterAt = 0;
-  saveCfg();
+  saveCfg(); dropLowQueued();
   logEvent(EV_BOUGHT, 0);
   notify("Voer gekocht", boughtBy + " heeft nieuw voer gekocht. Herinneringen staan uit tot de ton is bijgevuld.", "shopping_cart", 2, 3);
 }
 
 void tgLater(const String& chat) {
   laterAt = timeValid() ? (long)time(nullptr) + 86400L : 0;
+  if (laterAt) cfg.lowSentAt = laterAt;   // de gewone herinnering telt vanaf dan, dus niet dubbel
   saveCfg();
   tgSend(chat, laterAt ? "Ik herinner jullie morgen om " + clockText(laterAt) + " opnieuw." : String("Dat lukt nu niet: de klok van de weegschaal staat nog niet goed."));
 }
@@ -683,9 +754,13 @@ void reminderLoop() {
     notify("Herinnering: kattenvoer kopen", "Nog " + kg(lastBucket()) + " in de ton" + daysText() + ".", "cat,shopping_cart", 4, 1);
 }
 
-void tgHandle(const String& chat, const String& name, String text) {
+void tgHandle(const String& chat, const String& name, String text, const String& who) {
   text.trim();
-  int at = text.indexOf('@'); if (at > 0 && text.startsWith("/")) text = text.substring(0, at);   // /voer@MijnBot
+  if (text.startsWith("/")) {   // in een groep: "/stil@MijnBot 8" wordt "/stil 8"
+    int sp = text.indexOf(' '); if (sp < 0) sp = text.length();
+    int at = text.indexOf('@');
+    if (at > 0 && at < sp) text = text.substring(0, at) + text.substring(sp);
+  }
   text.toLowerCase();
   if (!tgKnown(chat)) {
     if (tgPairing() && tgChatCount() < TG_MAX_CHATS) {
@@ -702,7 +777,7 @@ void tgHandle(const String& chat, const String& name, String text) {
   else if (TOON_KATTEN && (text == "/katten" || text == "katten")) tgSend(chat, tgKattenText());
   else if (text == "/prijs" || text == "prijs") tgSend(chat, tgPrijsText());
   else if (text == "/dashboard" || text == "dashboard" || text == "/adres") tgSend(chat, "Dashboard (alleen op je thuiswifi):\n" + dashUrl() + "\nof http://" HOSTNAME ".local");
-  else if (text == "/gekocht" || text == "gekocht") tgBought(name);
+  else if (text == "/gekocht" || text == "gekocht") { tgBought(who); if (muted()) tgSend(chat, "Genoteerd: voer gekocht."); }
   else if (text == "/stil" || text.startsWith("/stil ")) tgMute(chat, text.substring(5));
   else if (text == "/start" || text == "/help" || text.startsWith("/")) tgSend(chat, tgHelp());
 }
@@ -722,6 +797,22 @@ void tgCallback(const String& q) {
   tgCall("answerCallbackQuery", "{\"callback_query_id\":\"" + jsonEscape(qid) + "\",\"text\":\"" + jsonEscape(answer) + "\"}", code);
 }
 
+// Haalt een ingesloten bericht (antwoord op, vastgezet) weg, zodat we niet de tekst daarvan lezen.
+void stripObject(String& s, const char* key) {
+  String k = String("\"") + key + "\":";
+  int a = s.indexOf(k);
+  if (a < 0) return;
+  int i = a + k.length(), depth = 0; bool str = false;
+  for (; i < (int)s.length(); i++) {
+    char c = s[i];
+    if (str) { if (c == '\\') i++; else if (c == '"') str = false; }
+    else if (c == '"') str = true;
+    else if (c == '{' || c == '[') depth++;
+    else if ((c == '}' || c == ']') && --depth <= 0) { i++; break; }
+  }
+  s = s.substring(0, a) + "\"_\":0" + s.substring(i);
+}
+
 // Verwerkt het antwoord van getUpdates. Geeft het aantal berichten terug.
 int tgProcess(const String& body, bool handle) {
   int n = 0, pos = 0;
@@ -737,13 +828,15 @@ int tgProcess(const String& body, bool handle) {
     if (!handle) continue;
     int cb = seg.indexOf("\"callback_query\":");
     if (cb >= 0) { tgCallback(seg.substring(cb)); continue; }
+    for (const char* k : {"reply_to_message", "external_reply", "quote", "pinned_message"}) stripObject(seg, k);
     int c = seg.indexOf("\"chat\":");
     if (c < 0) continue;
     String chat = jsonNum(seg, "id", c);
     String text = jsonField(seg, "text");
     String name = jsonField(seg.substring(c), "title");
     if (!name.length()) name = jsonField(seg.substring(c), "first_name");
-    if (chat.length() && text.length()) tgHandle(chat, name, text);
+    String who = jsonField(seg, "first_name");   // de afzender, ook in een groep
+    if (chat.length() && text.length()) tgHandle(chat, name, text, who.length() ? who : name);
   }
   return n;
 }
@@ -788,7 +881,7 @@ bool readRawMedian(long& out) {
   }
   std::sort(v, v + READS_PER_SAMPLE);
   out = v[READS_PER_SAMPLE / 2];
-  return true;
+  return out < 8388607L && out > -8388608L;   // vastgelopen op het uiterste: losse draad naar een weegcel
 }
 
 float rawToG(long raw) { return (raw - cfg.zero) / cfg.factor; }
@@ -837,11 +930,12 @@ void clearBuckets() { bHead = 0; bCount = 0; curBucketMin = 1e9; }
 float lastBucket() { return bCount ? buckets[(bHead - 1 + NB) % NB] : foodG(); }
 
 void refillDetected(float before, float after, bool inPlace = false) {
-  guess = { inPlace, before, millis(), cfg.dayRef, cfg.dayRefAt, cfg.lowActive, cfg.lowSentAt };
+  guess = { inPlace, before, millis(), cfg.dayRef, cfg.dayRefAt, cfg.lowActive, cfg.lowSentAt, cfg.boughtAt };
   cfg.lowActive = false; cfg.boughtAt = 0; laterAt = 0;
   cfg.dayRef = after; cfg.dayRefAt = timeValid() ? (long)time(nullptr) : 0;
   dayMin = 1e9; levelRef = after;
-  saveCfg();
+  saveCfg(); dropLowQueued();
+  addHour(after); hourMin = 1e9;   // na een herstart weten we dan nog dat er is bijgevuld
   String body = "Er kwam " + kg(after - before) + " bij. Nu " + kg(after) + " in de ton.";
   if (after - before > 16000) body += " Niet bijgevuld? Dan ligt er misschien iets op de ton.";
   logEvent(EV_REFILL, (after - before) / 100);
@@ -868,7 +962,9 @@ void checkLow() {
   if (first || remind) {
     cfg.lowActive = true; cfg.lowSentAt = timeValid() ? now : 0; saveCfg();
     logEvent(first ? EV_LOW : EV_REMIND, food / 100);
-    notify(first ? "Kattenvoer bijna op" : "Kattenvoer nog steeds bijna op",
+    if (cfg.boughtAt)   // er staat al een zak klaar: niet opnieuw naar de winkel sturen
+      notify("Tijd om de ton bij te vullen", "Nog " + kg(food) + " in de ton" + daysText() + ". Er is al nieuw voer gekocht.", "cat", 3);
+    else notify(first ? "Kattenvoer bijna op" : "Kattenvoer nog steeds bijna op",
            "Nog " + kg(food) + " in de ton" + daysText() + ". Tijd om nieuw voer te halen.",
            "cat,shopping_cart", 4, 1);
   }
@@ -892,9 +988,9 @@ void closeBucket() {
     else if (now < guess.before + REFILL_G) {                               // terug naar de oude stand
       guess.active = false;
       cfg.dayRef = guess.dayRef; cfg.dayRefAt = guess.dayRefAt;
-      cfg.lowActive = guess.lowActive; cfg.lowSentAt = guess.lowSentAt;
+      cfg.lowActive = guess.lowActive; cfg.lowSentAt = guess.lowSentAt; cfg.boughtAt = guess.boughtAt;
       levelRef = now; dayMin = now;
-      saveCfg();
+      saveCfg(); addHour(now);
       logEvent(EV_CORRECTION, now / 100);
       notify("Correctie: toch niet bijgevuld", "Het extra gewicht is weer weg; er zat of lag iets op de ton. Nu " +
              kg(now) + " in de ton.", "cat", 2);
@@ -996,7 +1092,8 @@ void takeSample() {
       if (g < liftLimit()) {
         if (++belowCount >= 3) {
           state = LIFTED; liftN = 0; rezeroDone = false; aboveCount = 0; visit = {};
-          foodBeforeLift = lastBucket();
+          foodBeforeLift = bCount || levelRef < 0 ? lastBucket() : levelRef;   // net herstart: stand van voor de herstart
+          liftedAt = millis(); liftWarned = false;
           lastEvent = "Ton van de weegschaal getild";
         }
       } else {
@@ -1014,6 +1111,12 @@ void takeSample() {
       } else {
         aboveCount = 0;
         handleLift(raw, g);
+        if (!liftWarned && cfg.binSet && millis() - liftedAt > LIFT_WARN_MS) {
+          liftWarned = true;
+          logEvent(EV_OFF, 0);
+          notify("Ton staat niet op de weegschaal", "Al 2 uur meet ik geen ton. Zo kan ik niet waarschuwen als het voer opraakt. "
+                 "Staat hij er wel op? Controleer dan de draadjes van de weegcellen.", "warning", 4);
+        }
       }
       break;
 
@@ -1181,31 +1284,53 @@ String dashUrl() {
   return WiFi.status() == WL_CONNECTED ? "http://" + WiFi.localIP().toString() : String("http://" HOSTNAME ".local");
 }
 
+// Een vreemde website in je browser mag de weegschaal niet bedienen: die kan de kop X-Kv
+// niet meesturen, en een nagemaakte domeinnaam valt af op de Host-kop.
+bool hostOk() {
+  String h = server.hostHeader(); h.toLowerCase();
+  int c = h.indexOf(':'); if (c >= 0) h = h.substring(0, c);
+  if (!h.length() || h.startsWith(HOSTNAME)) return true;
+  for (unsigned int i = 0; i < h.length(); i++) if (!isdigit((unsigned char)h[i]) && h[i] != '.') return false;
+  return true;
+}
+bool fromDashboard() { return hostOk() && server.header("X-Kv") == "1"; }
+
+// Na opnieuw ijken zijn oude metingen niet meer vergelijkbaar.
+void forgetLevels() {
+  clearBuckets(); levelRef = -1; dayMin = 1e9; hourMin = 1e9; cfg.dayRef = -1; guess.active = false;
+}
+
 void handleAct() {
+  if (!fromDashboard()) { server.send(403, "text/plain", "Dit kan alleen vanaf het dashboard zelf. Ververs de pagina en probeer het opnieuw."); return; }
   if (!pinCheck()) return;
   String a = server.arg("do");
   float g = server.arg("g").toFloat();
+  if (!std::isfinite(g)) { server.send(400, "text/plain", "Vul een getal in."); return; }
   long raw = 0;
   if ((a == "tare" || a == "cal") && !readRawMedian(raw)) { server.send(500, "text/plain", "Sensor reageert niet."); return; }
 
   if (a == "tare") {
-    cfg.zero = raw; saveCfg(); resetRing(0);
+    cfg.zero = raw; forgetLevels(); saveCfg(); resetRing(0);
     server.send(200, "text/plain", "Nulpunt gezet.");
   } else if (a == "cal") {
     if (g < 100) { server.send(400, "text/plain", "Gebruik een gewicht van minstens 100 g (liefst een paar kilo)."); return; }
     float f = (raw - cfg.zero) / g;
     if (fabs(f) < 1) { server.send(400, "text/plain", "Te weinig verschil gemeten. Staat het gewicht erop en is het nulpunt eerst gezet?"); return; }
-    cfg.factor = f; cfg.calibrated = true; saveCfg(); resetRing(g); state = PRESENT;
+    cfg.factor = f; cfg.calibrated = true; forgetLevels(); saveCfg(); resetRing(g); state = PRESENT;
     server.send(200, "text/plain", "Gekalibreerd.");
   } else if (a == "bin") {
     if (!cfg.calibrated) { server.send(400, "text/plain", "Eerst kalibreren."); return; }
     if (g > 0 && (g < 100 || g > 30000)) { server.send(400, "text/plain", "Vul een gewicht tussen 0,1 en 30 kg in."); return; }
     bool typed = g > 0;
-    cfg.bin = typed ? g : totalG; cfg.binSet = true; cfg.dayRef = -1; cfg.lowActive = false; levelRef = -1; clearBuckets(); saveCfg();
+    if (!typed && totalG < 100) { server.send(400, "text/plain", "Ik meet geen ton. Zet hem leeg op de weegschaal en wacht een halve minuut."); return; }
+    cfg.bin = typed ? g : totalG; cfg.binSet = true; cfg.lowActive = false; forgetLevels(); saveCfg(); dropLowQueued();
+    addHour(foodG());
     server.send(200, "text/plain", "Lege ton: " + kg(cfg.bin) + (typed ? String(" (ingevuld).") : String(". Vul hem nu maar.")));
   } else if (a == "thr") {
-    if (g < 100) { server.send(400, "text/plain", "Ongeldige waarde."); return; }
-    cfg.thr = g; saveCfg();
+    if (g < 100 || g > 50000) { server.send(400, "text/plain", "Kies een grens tussen 100 en 50000 gram."); return; }
+    cfg.thr = g;
+    if (cfg.lowActive && bCount && lastBucket() >= g) { cfg.lowActive = false; dropLowQueued(); }
+    saveCfg();
     server.send(200, "text/plain", "Grens opgeslagen: " + kg(g) + ".");
   } else if (a == "topic") {
     String t = cleanTopic(server.arg("t"));
@@ -1289,16 +1414,19 @@ void handleAct() {
   }
 }
 
-bool updateAllowed = false;
+bool updateAllowed = false, updateStarted = false;
 
 void handleUpdateDone() {
+  if (!fromDashboard()) { server.send(403, "text/plain", "Dit kan alleen vanaf het dashboard zelf."); return; }
   if (!updateAllowed) {
+    if (pinValid()) { server.send(400, "text/plain", "Geen bestand ontvangen."); return; }
     if (pinLocked()) { server.send(429, "text/plain", "Te vaak een verkeerde pincode. Probeer het over 5 minuten opnieuw."); return; }
     pinFailed();
     server.send(401, "text/plain", "Pincode nodig of onjuist.");
     return;
   }
-  bool ok = !Update.hasError();
+  bool ok = updateStarted && !Update.hasError();
+  updateAllowed = updateStarted = false;
   server.send(ok ? 200 : 500, "text/plain",
               ok ? String("Bijgewerkt! De weegschaal herstart.") : String("Bijwerken mislukt: ") + Update.errorString());
   if (ok) { delay(500); ESP.restart(); }
@@ -1307,8 +1435,10 @@ void handleUpdateDone() {
 void handleUpdateUpload() {
   HTTPUpload& up = server.upload();
   if (up.status == UPLOAD_FILE_START) {
-    updateAllowed = pinValid();
+    updateStarted = false;
+    updateAllowed = fromDashboard() && pinValid();
     if (!updateAllowed) return;
+    updateStarted = true;
     pinFails = 0;
     if (!Update.begin(UPDATE_SIZE_UNKNOWN)) Serial.println("Update kan niet starten");
   } else if (!updateAllowed) {
@@ -1331,9 +1461,18 @@ void setupWifi() {
   char topicBuf[64];
   strlcpy(topicBuf, cfg.topic.c_str(), sizeof(topicBuf));
   WiFiManagerParameter pTopic("topic", "ntfy-onderwerp (abonneer je hierop in de ntfy-app)", topicBuf, 60);
-  wm.addParameter(&pTopic);
+  bool known = wm.getWiFiIsSaved();
+  if (!known) wm.addParameter(&pTopic);        // later niet meer tonen: het portaal is open voor iedereen in de buurt
+  std::vector<const char*> menu = {"wifi", "exit"};
+  wm.setMenu(menu);
+  // Het portaal heeft geen pincode, dus via die weg mag er geen andere software op.
+  wm.setWebServerCallback([&wm]() {
+    auto no = [&wm]() { wm.server->send(403, "text/plain", "Bijwerken kan alleen via het dashboard."); };
+    wm.server->on("/update", no);
+    wm.server->on("/u", no);
+  });
   wm.setTitle("Kattenvoer");
-  wm.setConnectTimeout(30);
+  wm.setConnectTimeout(known ? 120 : 30);      // na stroomuitval start de router langzamer dan de weegschaal
   wm.setConfigPortalTimeout(300);
 
   bool ok = wm.autoConnect(AP_NAME);
@@ -1360,6 +1499,7 @@ void setup() {
   scale.begin(PIN_HX_DT, PIN_HX_SCK);
   pinMode(PIN_BOOT, INPUT_PULLUP);
   tgClient.setCACert(TG_CA);
+  tgClient.setHandshakeTimeout(10);
 
   setupWifi();
 
@@ -1368,21 +1508,30 @@ void setup() {
   MDNS.addService("http", "tcp", 80);
 
   server.on("/", []() { server.send_P(200, "text/html; charset=utf-8", PAGE); });
-  server.on("/api", handleApi);
-  server.on("/history", handleHistory);
-  server.on("/events", handleEvents);
+  server.on("/api", []() { if (hostOk()) handleApi(); else server.send(403); });
+  server.on("/history", []() { if (hostOk()) handleHistory(); else server.send(403); });
+  server.on("/events", []() { if (hostOk()) handleEvents(); else server.send(403); });
   server.on("/act", HTTP_POST, handleAct);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
-  const char* hdrs[] = {"X-Pin"};
-  server.collectHeaders(hdrs, 1);
+  const char* hdrs[] = {"X-Pin", "X-Kv"};
+  server.collectHeaders(hdrs, 2);
   server.begin();
 
   long raw;
   if (cfg.calibrated && readRawMedian(raw)) resetRing(rawToG(raw));
+  // Stand van voor de herstart, zodat bijvullen terwijl de stroom eraf was toch wordt gezien.
+  if (cfg.binSet && hCount) levelRef = hours[(hHead - 1 + HN) % HN].g;
   hourStart = millis();
 }
 
+// millis() loopt rond: een verlopen tijdstip dat blijft staan lijkt na 25 dagen weer in de toekomst.
+void expireTimers() {
+  for (uint32_t* t : {&muteUntil, &tgPairUntil, &tgBackoffUntil, &pinLockUntil})
+    if (*t && (int32_t)(*t - millis()) <= 0) *t = 0;
+}
+
 void loop() {
+  expireTimers();
   server.handleClient();
   uint32_t now = millis();
 
@@ -1417,5 +1566,10 @@ void loop() {
     if (ready) logEvent(EV_BOOT, foodG() / 100);
     String body = ready ? "Er zit " + kg(foodG()) + " in de ton." : String("De weegschaal is nog niet helemaal ingesteld.");
     notify("Weegschaal gestart", body + "\nDashboard: " + dashUrl(), "cat", 1, 3);
+    if (prefs.getBool("lowPend", false)) {   // "bijna op" wachtte nog toen de stroom wegviel
+      prefs.putBool("lowPend", false);
+      if (ready && cfg.lowActive && !cfg.boughtAt && foodG() < cfg.thr)
+        notify("Kattenvoer bijna op", "Nog " + kg(foodG()) + " in de ton" + daysText() + ". Tijd om nieuw voer te halen.", "cat,shopping_cart", 4, 1);
+    }
   }
 }
