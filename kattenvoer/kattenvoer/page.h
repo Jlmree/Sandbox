@@ -212,7 +212,7 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </div>
 </section>
 <div class="tiles" id="tiles" data-tab="ov"></div>
-<section class="card" id="priceCard" data-tab="ov">
+<section class="card" id="priceCard" data-tab="ve">
 <div class="head"><h2 id="pTitle">Prijs van je kattenvoer</h2><span class="muted small" id="pUpd"></span></div>
 <div id="pSum" class="small">Prijzen laden…</div>
 <details id="pMore"><summary id="pMoreSum">Alle prijzen en aanbiedingen</summary>
@@ -235,12 +235,12 @@ Op de weegschaal zelf (<code>http://kattenvoer.local</code>) zie je je eigen geg
 </details>
 </details>
 </section>
-<section class="card" data-tab="ve">
+<section class="card" data-tab="ov">
 <div class="head"><h2>Voer in de ton</h2>
 <div class="seg" id="segLevel"><button data-v="14" class="on">14 dagen</button><button data-v="90">90 dagen</button></div></div>
 <div class="chart" id="cLevel"></div>
 </section>
-<section class="card half" id="useCard" data-tab="ve">
+<section class="card half" id="useCard" data-tab="ov">
 <div class="head"><h2>Verbruik per dag</h2>
 <div class="seg" id="segUse"><button data-v="30" class="on">30 dagen</button><button data-v="90">90 dagen</button></div></div>
 <div class="chart" id="cUse"></div>
@@ -336,7 +336,7 @@ van <input id="qFrom" type="time" style="width:auto"> tot <input id="qTo" type="
 </div>
 </main>
 <nav id="tabs" aria-label="Onderdelen">
-<button data-t="ov">Overzicht</button><button data-t="ve">Verloop</button><button data-t="in">Instellen<i id="tabDot" hidden title="Er is een nieuwe versie"></i></button>
+<button data-t="ov">Overzicht</button><button data-t="ve">Prijs &amp; log</button><button data-t="in">Instellen<i id="tabDot" hidden title="Er is een nieuwe versie"></i></button>
 </nav>
 <script>
 const TOON_KATTEN=false;   // voorlopig uit: wanneer en hoe vaak de katten eten is niet goed te zien
