@@ -223,8 +223,13 @@ def main():
         if w["_deal"]:
             i = f"{w['winkel']}-{w['prijs']:.2f}"
             aanb.append(dict(id=i, winkel=w["winkel"], prijs=w["prijs"], normaal=w["normaal"], actie=w["actie"], geldig_tot=w["_tot"],
-                             url=w["url"], gevonden=bekend[i]["gevonden"] if i in bekend else vandaag.isoformat(), _op=w["_op"], _kg=w["per_kg"]))
-    nieuw = sorted((a for a in aanb if a["id"] not in bekend), key=lambda a: (a["_op"], a["_kg"]))
+                             url=w["url"], gevonden=bekend[i]["gevonden"] if i in bekend else vandaag.isoformat(), per_kg=w["per_kg"],
+                             gemeld=i in bekend and bekend[i].get("gemeld", True), _op=w["_op"], _kg=w["per_kg"]))
+    # Alleen melden als het echt goedkoper is: per kg onder de laagste gewone prijs die op voorraad is.
+    gewoon = min((w["per_kg"] for w in lijst if not w["_deal"] and not w["_op"]), default=0)
+    nieuw = sorted((a for a in aanb if not a["gemeld"] and not a["_op"] and a["_kg"] < gewoon), key=lambda a: a["_kg"])
+    for a in nieuw:
+        a["gemeld"] = True
     if nieuw:
         meld = (vandaag.isoformat() + "-" + "+".join(a["id"] for a in nieuw),
                 f"{nieuw[0]['winkel']}: kattenvoer in de aanbieding" if len(nieuw) == 1 else "Kattenvoer in de aanbieding",

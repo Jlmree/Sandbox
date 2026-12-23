@@ -4,7 +4,8 @@ Een dagelijkse geplande taak van Claude zoekt de prijs van het kattenvoer uit `i
 
 - De **weegschaal** haalt `prijzen.json` elke 3 uur op via GitHub Pages. Staat er een nieuwe aanbieding in (nieuwe `melding_id`), dan stuurt hij een ntfy-pushbericht, net als bij "bijna op".
 - Het **dashboard** toont de beste prijs en de lopende aanbiedingen.
-- Bij een nieuwe aanbieding stuurt de taak ook een **e-mail** naar het adres in `instellingen.json` (als dat is ingevuld).
+- Bij een nieuwe aanbieding stuurt de taak ook een **e-mail** naar de eigenaar. Dat adres staat alleen in de geplande taak, niet in deze openbare repo.
+- **Alleen echt goedkoper telt:** een melding en e-mail komen er alleen als de aanbieding per kg goedkoper is dan de laagste gewone prijs van die dag. De andere aanbiedingen staan wel op het dashboard.
 
 ## Welke winkels?
 
@@ -31,6 +32,6 @@ Pas `product` en `zak` aan in `instellingen.json` (kan ook in de GitHub-app op j
 | `beste` | `{winkel, prijs, per_kg, url, actie}` — goedkoopste aanbod voor de gekozen zak |
 | `winkels` | lijst `{winkel, prijs, normaal, per_kg, actie, url}` |
 | `gecontroleerd` | lijst van alle winkels die zijn bekeken, ook als het voer er niet (in deze zak) te koop was |
-| `aanbiedingen` | lijst `{id, winkel, prijs, normaal, actie, geldig_tot, url, gevonden}` |
-| `melding_id` | verandert alleen bij een **nieuwe** aanbieding; de weegschaal stuurt dan een melding |
+| `aanbiedingen` | lijst `{id, winkel, prijs, normaal, per_kg, actie, geldig_tot, url, gevonden, gemeld}`; `gemeld` = er is al een melding over geweest |
+| `melding_id` | verandert alleen bij een **nieuwe** aanbieding die echt goedkoper is; de weegschaal stuurt dan een melding |
 | `melding_titel`, `melding_tekst` | tekst van die melding |

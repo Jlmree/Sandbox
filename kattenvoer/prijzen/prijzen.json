@@ -267,7 +267,9 @@
       "actie": "van € 114,29 voor € 81,49 (doorgestreepte prijs)",
       "geldig_tot": "geen einddatum vermeld",
       "url": "https://www.petfooddiscount.nl/product/2182/royal-canin-light-weight-care-10-kg-kattenvoer",
-      "gevonden": "2026-12-22"
+      "gevonden": "2026-12-22",
+      "per_kg": 8.15,
+      "gemeld": true
     }
   ],
   "melding_id": "2026-12-22-petfooddiscount.nl-81.49",
