@@ -1,6 +1,6 @@
 {
   "name": "Kattenvoer-weegschaal",
-  "version": "2026.12.23-09b7ca2",
+  "version": "2026.12.23-2ae6148",
   "new_install_prompt_erase": true,
   "builds": [
     { "chipFamily": "ESP32", "parts": [ { "path": "kattenvoer-volledig.bin", "offset": 0 } ] }
