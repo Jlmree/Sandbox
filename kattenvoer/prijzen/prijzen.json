@@ -1,5 +1,5 @@
 {
-  "bijgewerkt": "2026-12-23T08:15:00+01:00",
+  "bijgewerkt": "2026-12-24T08:35:00+01:00",
   "product": "Royal Canin Light Weight Care (droogvoer voor katten)",
   "zak": "8 kg",
   "beste": {
@@ -15,7 +15,7 @@
       "prijs": 59.95,
       "normaal": null,
       "per_kg": 7.49,
-      "actie": "",
+      "actie": "geen voorraadstatus op de pagina",
       "url": "https://www.voedingvoorhondenkat.nl/webshop/royal-canin/royal-canin-kattenvoer/detail/453/light-weight-care.html"
     },
     {
@@ -23,23 +23,15 @@
       "prijs": 65.5,
       "normaal": null,
       "per_kg": 8.19,
-      "actie": "",
+      "actie": "ook 2× 8 kg voor € 132,95 (€ 8,31 per kg)",
       "url": "https://www.de-welpenhoeve.nl/royal-canin-light-weight-care-8-kg-21336/"
-    },
-    {
-      "winkel": "zoomalia.nl",
-      "prijs": 76.99,
-      "normaal": null,
-      "per_kg": 9.62,
-      "actie": "bundel 2× 8 kg € 150,98 (€ 75,49 per zak)",
-      "url": "https://www.zoomalia.nl/dierenwinkel/royal-canin-light-weight-care-p-11575.html"
     },
     {
       "winkel": "petgamma.com",
       "prijs": 79.49,
       "normaal": null,
       "per_kg": 9.94,
-      "actie": "prijs via vergelijker (vergelijkeven.nl/klarna), eigen winkelpagina niet gevonden",
+      "actie": "prijs via vergelijker (vergelijkeven.nl), eigen winkelpagina niet gevonden",
       "url": "https://www.vergelijkeven.nl/product/royal-canin-light-weight-care-kattenvoer-8-kg"
     },
     {
@@ -48,7 +40,7 @@
       "normaal": null,
       "per_kg": 9.99,
       "actie": "",
-      "url": "https://www.hornbach.nl/shop/ROYAL-CANIN-Kattenvoer-light-weight-care-8-kg/10274111/artikel.html"
+      "url": "https://www.hornbach.nl/p/royal-canin-kattenvoer-light-weight-care-8-kg/10274111/"
     },
     {
       "winkel": "ranzijn.nl",
@@ -67,12 +59,20 @@
       "url": "https://www.diebo.nl/kat/kattenbrokken/royal-canin-kattenvoer-light-weight-care-8-kg"
     },
     {
+      "winkel": "zoomalia.nl",
+      "prijs": 79.99,
+      "normaal": null,
+      "per_kg": 10.0,
+      "actie": "adviesprijs € 88,29; bundel 2× 8 kg € 3 korting: € 156,98 (€ 78,49 per zak)",
+      "url": "https://www.zoomalia.nl/dierenwinkel/royal-canin-light-weight-care-p-11575.html"
+    },
+    {
       "winkel": "voormijndier.nl",
       "prijs": 80.49,
       "normaal": null,
       "per_kg": 10.06,
-      "actie": "",
-      "url": "https://voormijndier.nl/royal-canin-light-weight-care-kat-8kg"
+      "actie": "voorraad onduidelijk ('Mail mij bij voorraad' op de pagina)",
+      "url": "https://voormijndier.nl/royal-canin-light-weight-care-kat"
     },
     {
       "winkel": "bol.com",
@@ -95,8 +95,8 @@
       "prijs": 80.99,
       "normaal": null,
       "per_kg": 10.12,
-      "actie": "met zooplus Gemak (abonnement) € 68,84",
-      "url": "https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin/royal_canin_gevoeligheid/25203"
+      "actie": "overzichtspagina toont ook € 76,94 (vermoedelijk ledenprijs); dubbelpak 2× 8 kg € 159,99",
+      "url": "https://www.zooplus.nl/shop/merkenwinkel/royal_canin/light_hond_kat"
     },
     {
       "winkel": "bitiba.nl",
@@ -111,7 +111,7 @@
       "prijs": 81.49,
       "normaal": 114.29,
       "per_kg": 10.19,
-      "actie": "van € 114,29 voor € 81,49 (doorgestreepte prijs)",
+      "actie": "van € 114,29 voor € 81,49 (doorgestreepte prijs); pagina is 8 kg",
       "url": "https://www.petfooddiscount.nl/product/2182/royal-canin-light-weight-care-10-kg-kattenvoer"
     },
     {
@@ -175,7 +175,7 @@
       "prijs": 83.85,
       "normaal": null,
       "per_kg": 10.48,
-      "actie": "prijs via vergelijker (vergelijkeven.nl/klarna); eigen pagina toonde geen prijs, mogelijk niet op voorraad",
+      "actie": "prijs via vergelijker (vergelijkeven.nl); eigen pagina toonde geen prijs, mogelijk niet op voorraad",
       "url": "https://www.vergelijkeven.nl/product/royal-canin-light-weight-care-kattenvoer-8-kg"
     },
     {
@@ -183,7 +183,7 @@
       "prijs": 84.2,
       "normaal": null,
       "per_kg": 10.53,
-      "actie": "voorraad onduidelijk (pagina toont ook 'Tijdelijk uitverkocht')",
+      "actie": "voorraad onduidelijk",
       "url": "https://www.medpets.nl/royal-canin-light-weight-care-kattenvoer"
     },
     {
@@ -191,7 +191,7 @@
       "prijs": 84.79,
       "normaal": null,
       "per_kg": 10.6,
-      "actie": "voorraad onduidelijk; abonnement € 76,31",
+      "actie": "voorraad onduidelijk (ook 'Momenteel niet leverbaar'); abonnement € 76,31",
       "url": "https://www.pharmapets.nl/royal-canin-light-weight-care-kat-8kg.html"
     },
     {
@@ -199,7 +199,7 @@
       "prijs": 87.28,
       "normaal": null,
       "per_kg": 10.91,
-      "actie": "pagina toont € 10,91/kg (× 8 kg); abonnement 10% korting",
+      "actie": "pagina toont € 10,91/kg (× 8 kg); clubleden 10% korting",
       "url": "https://www.royalcanin.com/nl/cats/products/retail-products/light-weight-care-2524"
     },
     {
@@ -214,11 +214,11 @@
   "gecontroleerd": [
     "voedingvoorhondenkat.nl",
     "de-welpenhoeve.nl",
-    "zoomalia.nl",
     "petgamma.com",
     "hornbach.nl",
     "ranzijn.nl",
     "diebo.nl",
+    "zoomalia.nl",
     "voormijndier.nl",
     "bol.com",
     "petsplace.nl",
@@ -256,7 +256,10 @@
     "tomandco.com",
     "flap.nl",
     "beestachtiggoed.nl",
-    "maxizoo.nl"
+    "maxizoo.nl",
+    "dierenwereldxl.nl",
+    "faunadiertotaal.nl",
+    "hoodiedierxl.nl"
   ],
   "aanbiedingen": [
     {
@@ -264,12 +267,24 @@
       "winkel": "petfooddiscount.nl",
       "prijs": 81.49,
       "normaal": 114.29,
+      "per_kg": 10.19,
       "actie": "van € 114,29 voor € 81,49 (doorgestreepte prijs)",
       "geldig_tot": "geen einddatum vermeld",
       "url": "https://www.petfooddiscount.nl/product/2182/royal-canin-light-weight-care-10-kg-kattenvoer",
       "gevonden": "2026-12-22",
-      "per_kg": 8.15,
       "gemeld": true
+    },
+    {
+      "id": "zoomalia.nl-156.98",
+      "winkel": "zoomalia.nl",
+      "prijs": 156.98,
+      "normaal": 159.98,
+      "per_kg": 9.81,
+      "actie": "bundel 2× 8 kg met € 3 korting",
+      "geldig_tot": "geen einddatum vermeld",
+      "url": "https://www.zoomalia.nl/dierenwinkel/royal-canin-light-weight-care-p-11575.html",
+      "gevonden": "2026-12-24",
+      "gemeld": false
     }
   ],
   "melding_id": "2026-12-22-petfooddiscount.nl-81.49",
