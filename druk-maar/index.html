@@ -110,7 +110,7 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
   <div class="rij" id="fam"></div>
 
   <h2>Woordjes</h2>
-  <p>Begin met een stuk of 8 en zet er af en toe een bij. <span class="alleenToets">Een letter die uit staat, geeft een zeepbel.</span></p>
+  <p>Begin met een stuk of 8 en zet er af en toe een bij. Je kunt overal je eigen stem en je eigen geluid bij opnemen. <span class="alleenToets">Een letter die uit staat, geeft een zeepbel.</span></p>
   <div class="rij" id="wrd"></div>
 
   <h2>Tijd en geluid</h2>
@@ -154,7 +154,7 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 <dialog id="dStem">
   <h3 id="stemTitel"></h3>
   <p id="stemUitleg" role="status"></p>
-  <div class="knoppen"><button class="knop" id="neem">Opnemen</button><button class="knop" id="hoor">Beluisteren</button><button class="knop" id="wisStem">Wissen</button></div>
+  <div class="knoppen"><button class="knop" id="neem">Opnemen</button><button class="knop" id="bestand">Bestand kiezen</button><button class="knop" id="hoor">Beluisteren</button><button class="knop" id="wisStem">Wissen</button></div>
   <div class="knoppen"><button class="knop groot" id="stemKlaar" style="font-size:1rem;padding:9px 22px">Klaar</button></div>
 </dialog>
 <dialog id="dFoto">
@@ -165,8 +165,10 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
   <div class="knoppen"><button class="knop" id="fotoOk">Bewaren</button><button class="knop" id="fotoNee">Annuleren</button></div>
 </dialog>
 <input type="file" id="kies" accept="image/*" hidden>
+<input type="file" id="kiesGeluid" accept="audio/*" hidden>
 
 <script src="stem.js"></script>
+<script src="echt.js"></script>
 <script src="plaatjes.js"></script>
 <script src="geluid.js"></script>
 <script>
@@ -193,16 +195,20 @@ function dbZet(k,v){return new Promise((r,x)=>{if(!db)return x(new Error('geen o
 let ac,uitgang,bronnen=[];const buf={};
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
 const effecten=Promise.all(GELUID.namen.map(async n=>{try{buf['fx:'+n]=await GELUID.maak(n)}catch(e){}}));
-let stemmen;
+let stemmen,echt;
 async function audio(){
  if(!ac){ac=new (window.AudioContext||webkitAudioContext)();uitgang=ac.createGain();uitgang.connect(ac.destination)}
  uitgang.gain.value=(inst.vol/100)**1.5; if(ac.state!=='running')ac.resume();
  stemmen??=Promise.all(Object.entries(STEM).map(async([k,v])=>{try{buf['st:'+k]=GELUID.net(await ac.decodeAudioData(b64(v)),.14,.75)}catch(e){}}));
- await Promise.all([stemmen,effecten]);
+ echt??=effecten.then(()=>Promise.all(Object.entries(ECHT).map(async([k,v])=>{try{buf['fx:'+k]=GELUID.net(await ac.decodeAudioData(b64(v)),.11,.55)}catch(e){}}))).then(()=>{if(buf['fx:trekker'])buf['fx:rijden']=GELUID.stuk(buf['fx:trekker'],.35,.6)});
+ await Promise.all([stemmen,echt]);
 }
-async function laadOpname(n){delete buf['op:'+n];if(!opname[n])return;try{buf['op:'+n]=GELUID.net(await ac.decodeAudioData(await opname[n].arrayBuffer()),.14,.8)}catch(e){}}
+// Eigen opnames: 'hond' is de stem, 'g/hond' het geluid erbij.
+const isGeluid=n=>n.startsWith('g/'),kaal=n=>n.replace(/^g\//,'');
+async function laadOpname(n){delete buf['op:'+n];if(!opname[n])return;try{let b=GELUID.net(await ac.decodeAudioData(await opname[n].arrayBuffer()),isGeluid(n)?.11:.14,isGeluid(n)?.55:.8);if(b&&isGeluid(n)&&b.duration>3)b=GELUID.stuk(b,0,3);buf['op:'+n]=b}catch(e){}}
 function speel(k){const b=buf[k];if(!b||!ac)return 0;const s=ac.createBufferSource();s.buffer=b;s.connect(uitgang);s.start();bronnen.push(s);s.onended=()=>bronnen=bronnen.filter(x=>x!==s);return b.duration*1000}
 const stil=()=>{bronnen.forEach(s=>{try{s.stop()}catch(e){}});try{speechSynthesis.cancel()}catch(e){}};
+const speelGeluid=n=>speel(buf['op:g/'+n]?'op:g/'+n:'fx:'+n);
 function zeg(n){                       // eigen opname, anders de ingebouwde stem, anders de stem van het apparaat
  if(buf['op:'+n])return speel('op:'+n);
  const tekst=inst.naam[n]??n; if(buf['st:'+tekst.toLowerCase()])return speel('st:'+tekst.toLowerCase());
@@ -219,7 +225,7 @@ const beeld=n=>`<div class="ding" data-is="${n}">${inst.naam[n]?PLAAT.familie(n,
 const dekenWeg=()=>{deken.classList.remove('op','adem')};
 async function toonWoord(n,r){dekenWeg();toon(beeld(n),inst.naam[n]??n);await wacht(180);if(!actief(r))return;await noem(n,r)}
 async function noem(n,r){await wacht(zeg(n)+160);if(!actief(r))return;
- if(inst.naam[n]){if(!buf['op:'+n])await wacht(speel('st:hallo'))}else await wacht(speel('fx:'+n))}
+ if(inst.naam[n]){if(!buf['op:'+n])await wacht(speel('st:hallo'))}else await wacht(speelGeluid(n))}
 async function bubbel(r){dekenWeg();toon(`<div class="ding bubbel" data-is="bel">${PLAAT.bel()}</div>`);await wacht(1250);if(!actief(r))return;speel('fx:plop');await wacht(250)}
 async function tel(n,r){dekenWeg();toon('<div class="appels" data-is="tel"></div>',String(n));const v=toneel.querySelector('.appels'),t=toneel.querySelector('#tekst b');
  for(let i=0;i<n;i++){const d=document.createElement('div');d.innerHTML=PLAAT.woord('appel');v.append(d);if(t)t.textContent=i+1;await wacht(120);if(!actief(r))return;await wacht(Math.max(850,speel('st:'+TEL[i])+250));if(!actief(r))return}}
@@ -257,7 +263,7 @@ function stuur(e){const s=trek.offsetWidth,b=innerWidth-s,h=innerHeight-trek.off
 let kijkt=1;
 function tik(e){if(slaapt)return;if(trek&&rit>0){vingers.add(e.pointerId);stuur(e);return}
  if(!bezig)stil();doe(r=>stap?stap(r):SPEL[VOLGORDE[tikNr++%VOLGORDE.length]](r))}
-async function nacht(r){slaapt=true;stap=null;rit=0;dekenWeg();spel.classList.add('nacht');toon(`<div class="ding" data-is="nacht">${PLAAT.woord('maan')}</div>`);await wacht(900);if(!actief(r))return;speel('st:welterusten');await wacht(1300);if(!actief(r))return;speel('fx:maan')}
+async function nacht(r){slaapt=true;stap=null;rit=0;dekenWeg();spel.classList.add('nacht');toon(`<div class="ding" data-is="nacht">${PLAAT.woord('maan')}</div>`);await wacht(900);if(!actief(r))return;speel('st:welterusten');await wacht(1300);if(!actief(r))return;speel('fx:nacht')}
 
 // Is er al iets bezig? Dan geeft het plaatje alleen een klein knikje: nooit chaos, wel altijd antwoord.
 function knik(){const e=deken.classList.contains('op')?deken:toneel.querySelector('.ding:not(.bubbel),.appels,#trek>div,.drijf');if(!e)return;const s=e.querySelector('svg')||e;s.classList.remove('tik');s.getBoundingClientRect();s.classList.add('tik')}
@@ -305,7 +311,7 @@ function stop(){if(hoek)clearTimeout(hoek.t);hoek=null;stap=null;rit=0;ronde++;b
 /* ---------- ouderscherm ---------- */
 $('kopbeeld').innerHTML=PLAAT.woord('eend');
 const wissel=(lijst,n,aan)=>{const i=lijst.indexOf(n);if(aan&&i<0)lijst.push(n);if(!aan&&i>=0)lijst.splice(i,1);bewaar()};
-function stemKnop(n){const b=document.createElement('button');b.className=opname[n]?'eigen':'';b.textContent=opname[n]?'Eigen stem':'Inspreken';b.setAttribute('aria-label',`${b.textContent}: ${inst.naam[n]??n}`);b.onclick=()=>openStem(n);return b}
+function stemKnop(n){const b=document.createElement('button'),g=isGeluid(n);b.className=opname[n]?'eigen':'';b.textContent=(opname[n]?'Eigen ':'')+(g?'geluid':'stem');b.textContent=b.textContent[0].toUpperCase()+b.textContent.slice(1);b.setAttribute('aria-label',`${b.textContent}: ${inst.naam[n]??kaal(n)}`);b.onclick=()=>openStem(n);return b}
 function teken(){
  $('fam').replaceChildren(...Object.keys(FAMTOETS).map(n=>{const d=document.createElement('div');d.className='kaart'+(inst.famAan.includes(n)?'':' uit');
   d.innerHTML=`<div class="beeld">${PLAAT.familie(n,foto[n])}</div><label><input type="checkbox"><span class="toets alleenToets">toets ${FAMTOETS[n]}</span><span class="toets alleenVinger">meedoen</span></label><input type="text" maxlength="12" aria-label="Naam van ${n}">`;
@@ -314,7 +320,7 @@ function teken(){
   const f=document.createElement('button');f.textContent=foto[n]?'Foto weghalen':'Foto kiezen';f.onclick=async()=>{if(foto[n]){if(!confirm('Deze foto weghalen?'))return;delete foto[n];await dbZet('foto:'+n,null).catch(()=>{});teken()}else{fotoVoor=n;$('kies').value='';$('kies').click()}};
   d.append(f,stemKnop(n));return d}));
  $('wrd').replaceChildren(...Object.entries(WOORD).map(([l,n])=>{const d=document.createElement('div');d.className='kaart'+(inst.aan.includes(n)?'':' uit');d.innerHTML=`<div class="beeld">${PLAAT.woord(n)}</div><label><input type="checkbox">${n}</label>`;
-  const v=d.querySelector('input');v.checked=inst.aan.includes(n);v.onchange=()=>{wissel(inst.aan,n,v.checked);d.classList.toggle('uit',!v.checked)};d.append(stemKnop(n));return d}));
+  const v=d.querySelector('input');v.checked=inst.aan.includes(n);v.onchange=()=>{wissel(inst.aan,n,v.checked);d.classList.toggle('uit',!v.checked)};d.append(stemKnop(n),stemKnop('g/'+n));return d}));
 }
 $('duur').value=inst.duur;$('duur').onchange=e=>{inst.duur=+e.target.value;bewaar()};
 $('vol').value=inst.vol;$('vol').onchange=async e=>{inst.vol=+e.target.value;bewaar();await audio();stil();zeg('eend')};
@@ -322,19 +328,25 @@ $('tonen').checked=inst.tonen;$('tonen').onchange=e=>{inst.tonen=e.target.checke
 
 /* stem opnemen */
 let stemVan,rec=null,stroom,recT;
-const stemStand=t=>{const eigen=!!opname[stemVan];$('hoor').disabled=$('wisStem').disabled=!!rec;$('wisStem').hidden=!eigen;$('neem').textContent=rec?'Stop':eigen?'Opnieuw opnemen':'Opnemen';$('neem').classList.toggle('neemt',!!rec);if(t!=null)$('stemUitleg').textContent=t};
-async function openStem(n){stemVan=n;$('stemTitel').textContent=`Stem voor "${inst.naam[n]??n}"`;stemStand(opname[n]?'Je eigen opname wordt gebruikt.':'Zeg het woord rustig en duidelijk, bijvoorbeeld één keer. Maximaal 5 seconden.');$('dStem').showModal();await audio();await laadOpname(n)}
+const stemStand=t=>{const eigen=!!opname[stemVan];$('bestand').hidden=!isGeluid(stemVan);$('hoor').disabled=$('wisStem').disabled=$('bestand').disabled=!!rec;$('wisStem').hidden=!eigen;$('neem').textContent=rec?'Stop':eigen?'Opnieuw opnemen':'Opnemen';$('neem').classList.toggle('neemt',!!rec);if(t!=null)$('stemUitleg').textContent=t};
+const laatHoren=n=>isGeluid(n)?speelGeluid(kaal(n)):zeg(n);
+async function openStem(n){stemVan=n;const g=isGeluid(n),w=inst.naam[n]??kaal(n);$('stemTitel').textContent=`${g?'Geluid':'Stem'} voor "${w}"`;$('dStem').showModal();
+ stemStand(opname[n]?'Je eigen opname wordt gebruikt.':g?'':'Zeg het woord één keer, rustig en duidelijk. Maximaal 5 seconden.');await audio();await laadOpname(n);
+ if(g&&!opname[n]&&stemVan===n)stemStand(buf['fx:'+kaal(n)]?'Er zit al een echt geluid bij. Je kunt het vervangen, 1 tot 3 seconden is genoeg.':'Hier zit nog geen geluid bij. Neem er een op of kies een bestand, 1 tot 3 seconden is genoeg.')}
+async function bewaarOpname(n,blob){const oud=opname[n];opname[n]=blob;await laadOpname(n);
+ if(!buf['op:'+n]){if(oud)opname[n]=oud;else delete opname[n];await laadOpname(n);return stemStand('Daar hoorde ik niets in. Probeer het nog eens.')}
+ let t='Bewaard.';try{await dbZet('opname:'+n,blob)}catch(e){t='Het werkt nu wel, maar bewaren lukt niet in deze browser. Na het sluiten is het weg.'}
+ stemStand(t);teken();if($('dStem').open)laatHoren(n)}
+$('bestand').onclick=()=>{$('kiesGeluid').value='';$('kiesGeluid').click()};
+$('kiesGeluid').onchange=async e=>{const f=e.target.files[0];if(f)await bewaarOpname(stemVan,new Blob([await f.arrayBuffer()],{type:f.type}))};
 $('neem').onclick=async()=>{if(rec){rec.stop();return}
  try{stroom=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return stemStand('De microfoon is niet beschikbaar. Geef de browser toestemming en probeer het opnieuw.')}
  if(!$('dStem').open){stroom.getTracks().forEach(t=>t.stop());return}
  const n=stemVan,delen=[];stil();const m=rec=new MediaRecorder(stroom);m.ondataavailable=e=>delen.push(e.data);
- m.onstop=async()=>{clearTimeout(recT);stroom.getTracks().forEach(t=>t.stop());rec=null;const oud=opname[n];opname[n]=new Blob(delen,{type:m.mimeType});await laadOpname(n);
-  if(!buf['op:'+n]){if(oud)opname[n]=oud;else delete opname[n];await laadOpname(n);return stemStand('Ik hoorde niets. Probeer het nog eens, iets dichter bij de microfoon.')}
-  let t='Bewaard.';try{await dbZet('opname:'+n,opname[n])}catch(e){t='Opgenomen, maar bewaren lukt niet in deze browser. Na het sluiten is de opname weg.'}
-  stemStand(t);teken();if($('dStem').open)zeg(n)};
- m.start();recT=setTimeout(()=>m.state==='recording'&&m.stop(),5000);stemStand('Spreek nu in…')};
-$('hoor').onclick=()=>{stil();zeg(stemVan)};
-$('wisStem').onclick=async()=>{delete opname[stemVan];delete buf['op:'+stemVan];await dbZet('opname:'+stemVan,null).catch(()=>{});stemStand('Gewist. De ingebouwde stem wordt weer gebruikt.');teken()};
+ m.onstop=async()=>{clearTimeout(recT);stroom.getTracks().forEach(t=>t.stop());rec=null;await bewaarOpname(n,new Blob(delen,{type:m.mimeType}))};
+ m.start();recT=setTimeout(()=>m.state==='recording'&&m.stop(),5000);stemStand('Neemt nu op…')};
+$('hoor').onclick=()=>{stil();if(!laatHoren(stemVan))stemStand('Hier zit nog geen geluid bij.')};
+$('wisStem').onclick=async()=>{delete opname[stemVan];delete buf['op:'+stemVan];await dbZet('opname:'+stemVan,null).catch(()=>{});stemStand('Gewist. Het ingebouwde geluid wordt weer gebruikt.');teken()};
 $('stemKlaar').onclick=()=>$('dStem').close();$('dStem').addEventListener('close',()=>{if(rec)rec.stop();stil()});
 
 /* foto uitsnijden */
