@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Druk maar!</title>
+<meta name="description" content="Rustig toetsenbordspel voor dreumesen: elke toets doet iets, één ding tegelijk.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23c6dfe8'/><circle cx='20' cy='20' r='11' fill='%23ffd34e' stroke='%2333303a' stroke-width='2'/></svg>">
+<style>
+:root{--lucht:#c6dfe8;--inkt:#33303a;--papier:#fffdf6;--geel:#ffd34e;--rood:#c23a34;--lijn:3px solid var(--inkt)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--lucht);color:var(--inkt);font:17px/1.5 "Nunito","Quicksand",ui-rounded,"Ubuntu",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid #1f6aa5;outline-offset:3px}
+[hidden]{display:none!important}
+svg.t{display:block;width:100%;height:auto;overflow:visible}
+
+/* ouderscherm */
+#ouder{max-width:1000px;margin:0 auto;padding:28px 16px 60px}
+.kop{display:grid;grid-template-columns:1fr minmax(120px,240px);gap:24px;align-items:center}
+h1{font-size:clamp(2.4rem,8vw,4.2rem);line-height:1;margin:0 0 12px;letter-spacing:-.02em}
+h2{font-size:1.4rem;margin:44px 0 4px}
+p{margin:0 0 12px;max-width:62ch}
+.knop{background:var(--papier);border:var(--lijn);border-radius:14px;padding:9px 16px;font-weight:700;min-height:46px}
+.knop:hover{background:#fff3c4}
+.knop.groot{background:var(--geel);font-size:1.35rem;padding:14px 34px}
+.knop.groot:hover{background:#ffde7a}
+.stop{margin-top:14px}
+kbd{font:inherit;font-weight:800;background:var(--papier);border:2px solid var(--inkt);border-radius:7px;padding:0 7px}
+.rij{display:grid;grid-template-columns:repeat(auto-fill,minmax(134px,1fr));gap:12px;margin-top:14px}
+.kaart{background:var(--papier);border:var(--lijn);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.kaart .beeld{width:78%;margin:0 auto}
+.kaart.uit .beeld{opacity:.28}
+.kaart label{display:flex;align-items:center;gap:8px;font-weight:700;min-height:34px;cursor:pointer}
+.kaart input[type=checkbox]{width:22px;height:22px;accent-color:var(--inkt);flex:none}
+.kaart button{background:none;border:2px solid var(--inkt);border-radius:10px;padding:4px 6px;font-size:.9rem;min-height:40px}
+.kaart button:hover{background:#fff3c4}
+.kaart button.eigen{background:var(--geel)}
+.kaart input[type=text]{width:100%;border:2px solid var(--inkt);border-radius:10px;padding:6px 8px;background:#fff;font-weight:700}
+.toets{font-size:.85rem}
+.inst{display:flex;flex-wrap:wrap;gap:16px 32px;margin-top:14px;align-items:center}
+.inst label{display:flex;gap:10px;align-items:center;font-weight:700}
+.inst input[type=checkbox]{width:22px;height:22px;accent-color:var(--inkt)}
+select{border:var(--lijn);border-radius:12px;background:var(--papier);padding:8px 10px}
+input[type=range]{accent-color:var(--inkt)}
+table{border-collapse:collapse;margin-top:12px;width:100%;max-width:640px}
+td{padding:8px 10px 8px 0;border-top:2px solid rgba(51,48,58,.25);vertical-align:top}
+td:first-child{font-weight:800;width:42%}
+dialog{border:var(--lijn);border-radius:20px;background:var(--papier);color:inherit;padding:22px;width:min(400px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(51,48,58,.55)}
+dialog h3{margin:0 0 6px;font-size:1.3rem}
+dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.neemt{background:var(--rood)!important;color:#fff}
+#fotoVlak{width:100%;aspect-ratio:1;border-radius:50%;border:var(--lijn);touch-action:none;cursor:grab;display:block}
+#dFoto label{display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:700}
+#dFoto input{flex:1}
+@media(max-width:560px){.kop{grid-template-columns:1fr 96px;gap:12px;align-items:start}}
+
+/* speelscherm */
+#spel{position:fixed;inset:0;background:var(--lucht);overflow:hidden;cursor:none;touch-action:none;user-select:none;-webkit-user-select:none;transition:background-color 3s}
+#spel.nacht{background:#2c3a55}
+#toneel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh}
+.ding{width:min(62vh,78vw);animation:op .38s ease-out}
+.ding.bubbel{width:min(34vh,44vw);animation:zweef 1.5s ease-out forwards}
+#tekst{font-size:min(13vh,15vw);line-height:1;font-weight:800;min-height:1em;animation:op .38s ease-out}
+#tekst b{color:var(--rood)}
+.appels{display:flex;flex-wrap:wrap;justify-content:center;gap:2vh;width:min(88vw,120vh);min-height:52vh;align-content:center}
+.appels div{width:min(27vw,34vh);animation:op .38s ease-out}
+#deken{position:absolute;left:50%;top:50%;width:min(98vh,98vw);margin-left:calc(min(98vh,98vw)/-2);margin-top:calc(min(98vh,98vw)/-2);transform:translateY(130vh);transition:transform .8s ease-in-out}
+#deken.op{transform:none}
+#spel:has(#deken.op) #tekst{visibility:hidden}
+@media(orientation:portrait){#deken{top:calc(50% - 9vw)}}
+#deken.adem{animation:adem 5s ease-in-out infinite}
+#trek{position:absolute;width:min(40vh,46vw);left:0;top:0;transition:transform .55s ease-in-out}
+#trek>div{transition:none}
+.tik{animation:tik .3s ease-in-out!important}
+.nacht .ding{animation:adem 7s ease-in-out infinite}
+.nacht #tekst{color:#e9e2c8}
+@keyframes op{from{transform:scale(.82);opacity:0}to{transform:none;opacity:1}}
+@keyframes zweef{0%{transform:translateY(22vh) scale(.7);opacity:0}20%{opacity:1}85%{opacity:1;transform:translateY(-14vh)}100%{transform:translateY(-18vh) scale(1.12);opacity:0}}
+@keyframes adem{50%{transform:scale(1.025)}}
+@keyframes tik{50%{transform:scale(1.045)}}
+@media(prefers-reduced-motion:reduce){.nacht .ding,#deken.adem{animation:none}}
+</style>
+</head>
+<body>
+<main id="ouder">
+  <div class="kop">
+    <div>
+      <h1>Druk maar!</h1>
+      <p>Elke toets doet iets, en altijd één ding tegelijk. Ga er samen voor zitten en vertel wat jullie zien.</p>
+      <button class="knop groot" id="start">Start</button>
+      <p class="stop"><strong>Stoppen:</strong> typ het woord <kbd>klaar</kbd>. Op een telefoon of tablet: houd de linkerbovenhoek 3 seconden vast.</p>
+    </div>
+    <div id="kopbeeld"></div>
+  </div>
+
+  <h2>Familie</h2>
+  <p>Kies een foto, pas de naam aan en spreek hem zelf in. Foto's en stemmen blijven in deze browser op dit apparaat; er wordt niets verstuurd.</p>
+  <div class="rij" id="fam"></div>
+
+  <h2>Woordjes</h2>
+  <p>Begin met een stuk of 8 en zet er af en toe een bij. Een letter die uit staat, geeft een zeepbel.</p>
+  <div class="rij" id="wrd"></div>
+
+  <h2>Tijd en geluid</h2>
+  <div class="inst">
+    <label>Speeltijd <select id="duur"><option value="3">3 minuten</option><option value="5">5 minuten</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="0">geen eindtijd</option></select></label>
+    <label>Geluid <input type="range" id="vol" min="0" max="100"></label>
+    <label><input type="checkbox" id="tonen"> Woord in beeld</label>
+  </div>
+  <p style="margin-top:12px">Na de speeltijd gaat de maan slapen en reageren de toetsen niet meer. Dan is het klaar.</p>
+
+  <h2>Wat doet welke toets?</h2>
+  <table>
+    <tr><td>Letters</td><td>een woordje met geluid</td></tr>
+    <tr><td>Enter, Backspace</td><td>mama, papa</td></tr>
+    <tr><td>Tab, Caps Lock</td><td>oma, opa</td></tr>
+    <tr><td>Spatie</td><td>kiekeboe</td></tr>
+    <tr><td>1 t/m 5</td><td>appels tellen</td></tr>
+    <tr><td>6 t/m 0</td><td>bal: rood, geel, blauw, groen, oranje</td></tr>
+    <tr><td>Pijltjes</td><td>de trekker rijdt die kant op</td></tr>
+    <tr><td>De rest</td><td>een zeepbel</td></tr>
+  </table>
+  <p style="margin-top:14px">In Chrome worden ook de meeste systeemtoetsen opgevangen zolang het spel in volledig scherm staat. Zit er een losse toets op het toetsenbord? Haal die eerst weg, want een dreumes kan erin stikken.</p>
+</main>
+
+<div id="spel" hidden><div id="toneel"></div><div id="deken"></div></div>
+
+<dialog id="dStem">
+  <h3 id="stemTitel"></h3>
+  <p id="stemUitleg" role="status"></p>
+  <div class="knoppen"><button class="knop" id="neem">Opnemen</button><button class="knop" id="hoor">Beluisteren</button><button class="knop" id="wisStem">Wissen</button></div>
+  <div class="knoppen"><button class="knop groot" id="stemKlaar" style="font-size:1rem;padding:9px 22px">Klaar</button></div>
+</dialog>
+<dialog id="dFoto">
+  <h3>Gezicht in het midden</h3>
+  <p>Sleep de foto en zoom in.</p>
+  <canvas id="fotoVlak" width="480" height="480"></canvas>
+  <label>Zoom <input type="range" id="zoom" min="100" max="400" value="100"></label>
+  <div class="knoppen"><button class="knop" id="fotoOk">Bewaren</button><button class="knop" id="fotoNee">Annuleren</button></div>
+</dialog>
+<input type="file" id="kies" accept="image/*" hidden>
+
+<script src="stem.js"></script>
+<script src="plaatjes.js"></script>
+<script src="geluid.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), wacht=ms=>new Promise(r=>setTimeout(r,ms));
+const WOORD={a:'appel',b:'bal',c:'citroen',d:'deur',e:'eend',f:'fiets',g:'geit',h:'hond',i:'ijsje',j:'jas',k:'koe',l:'lamp',m:'maan',n:'neus',o:'olifant',p:'poes',r:'regen',s:'schoen',t:'trekker',u:'uil',v:'vis',w:'wolk',z:'zon'};
+const FAM={Enter:'mama',NumpadEnter:'mama',Backspace:'papa',Tab:'oma',CapsLock:'opa'}, FAMTOETS={mama:'Enter',papa:'Backspace',oma:'Tab',opa:'Caps Lock'};
+const TEL=['een','twee','drie','vier','vijf'];
+const KLEUR={6:['rood','#e23b34'],7:['geel','#ffd92e'],8:['blauw','#2f78d0'],9:['groen','#3ea34b'],0:['oranje','#f58220']};
+const PIJL={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const DIEREN=['eend','geit','hond','koe','olifant','poes','uil','vis'];
+
+/* ---------- bewaren ---------- */
+const inst={duur:5,vol:70,tonen:true,aan:['hond','poes','koe','eend','bal','trekker','appel','zon'],famAan:['mama','papa','oma','opa'],naam:{mama:'mama',papa:'papa',oma:'oma',opa:'opa'}};
+try{Object.assign(inst,JSON.parse(localStorage.getItem('drukmaar')||'{}'))}catch(e){}
+const bewaar=()=>{try{localStorage.setItem('drukmaar',JSON.stringify(inst))}catch(e){}};
+const foto={}, opname={};            // foto: dataURL, opname: Blob
+let db=null;
+const dbKlaar=new Promise(r=>{try{const q=indexedDB.open('drukmaar',1);q.onupgradeneeded=()=>q.result.createObjectStore('eigen');q.onerror=()=>r();
+ q.onsuccess=()=>{db=q.result;const c=db.transaction('eigen').objectStore('eigen').openCursor();c.onerror=()=>r();c.onsuccess=()=>{const k=c.result;if(!k)return r();const [s,n]=k.key.split(':');(s==='foto'?foto:opname)[n]=k.value;k.continue()}}}catch(e){r()}});
+function dbZet(k,v){return new Promise((r,x)=>{if(!db)return x(new Error('geen opslag'));const t=db.transaction('eigen','readwrite'),o=t.objectStore('eigen');v==null?o.delete(k):o.put(v,k);t.oncomplete=r;t.onerror=t.onabort=()=>x(t.error);try{navigator.storage?.persist?.()}catch(e){}})}
+
+/* ---------- geluid ---------- */
+let ac,uitgang,bronnen=[];const buf={};
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
+const effecten=Promise.all(GELUID.namen.map(async n=>{try{buf['fx:'+n]=await GELUID.maak(n)}catch(e){}}));
+let stemmen;
+async function audio(){
+ if(!ac){ac=new (window.AudioContext||webkitAudioContext)();uitgang=ac.createGain();uitgang.connect(ac.destination)}
+ uitgang.gain.value=(inst.vol/100)**1.5; if(ac.state!=='running')ac.resume();
+ stemmen??=Promise.all(Object.entries(STEM).map(async([k,v])=>{try{buf['st:'+k]=GELUID.net(await ac.decodeAudioData(b64(v)),.14,.75)}catch(e){}}));
+ await Promise.all([stemmen,effecten]);
+}
+async function laadOpname(n){delete buf['op:'+n];if(!opname[n])return;try{buf['op:'+n]=GELUID.net(await ac.decodeAudioData(await opname[n].arrayBuffer()),.14,.8)}catch(e){}}
+function speel(k){const b=buf[k];if(!b||!ac)return 0;const s=ac.createBufferSource();s.buffer=b;s.connect(uitgang);s.start();bronnen.push(s);s.onended=()=>bronnen=bronnen.filter(x=>x!==s);return b.duration*1000}
+const stil=()=>{bronnen.forEach(s=>{try{s.stop()}catch(e){}});try{speechSynthesis.cancel()}catch(e){}};
+function zeg(n){                       // eigen opname, anders de ingebouwde stem, anders de stem van het apparaat
+ if(buf['op:'+n])return speel('op:'+n);
+ const tekst=inst.naam[n]??n; if(buf['st:'+tekst.toLowerCase()])return speel('st:'+tekst.toLowerCase());
+ try{const u=new SpeechSynthesisUtterance(tekst);u.lang='nl-NL';u.rate=.8;u.volume=inst.vol/100;speechSynthesis.speak(u);return 1000}catch(e){return 0}
+}
+
+/* ---------- spel ---------- */
+const spel=$('spel'),toneel=$('toneel'),deken=$('deken');deken.innerHTML=PLAAT.deken();
+let ronde=0,bezig=false,slaapt=false,einde=0,vorige='',tx=.5,ty=.5,trek=null,getikt=[],tikNr=0,slot=null;
+const actief=r=>r===ronde;
+function toon(html,tekst){trek=null;toneel.innerHTML=html+(tekst&&inst.tonen?'<div id="tekst"><b></b><span></span></div>':'');
+ if(tekst&&inst.tonen){const n=/^ij/i.test(tekst)?2:1;toneel.querySelector('#tekst b').textContent=tekst.slice(0,n);toneel.querySelector('#tekst span').textContent=tekst.slice(n)}}
+const beeld=n=>`<div class="ding" data-is="${n}">${inst.naam[n]?PLAAT.familie(n,foto[n]):PLAAT.woord(n)}</div>`;
+const dekenWeg=()=>{deken.classList.remove('op','adem')};
+async function toonWoord(n,r){dekenWeg();toon(beeld(n),inst.naam[n]??n);await wacht(180);if(!actief(r))return;await noem(n,r)}
+async function noem(n,r){await wacht(zeg(n)+160);if(!actief(r))return;
+ if(inst.naam[n]){if(!buf['op:'+n])await wacht(speel('st:hallo'))}else await wacht(speel('fx:'+n))}
+async function bubbel(r){dekenWeg();toon(`<div class="ding bubbel" data-is="bel">${PLAAT.bel()}</div>`);await wacht(1250);if(!actief(r))return;speel('fx:plop');await wacht(250)}
+async function tel(n,r){dekenWeg();toon('<div class="appels" data-is="tel"></div>',String(n));const v=toneel.querySelector('.appels'),t=toneel.querySelector('#tekst b');
+ for(let i=0;i<n;i++){const d=document.createElement('div');d.innerHTML=PLAAT.woord('appel');v.append(d);if(t)t.textContent=i+1;await wacht(120);if(!actief(r))return;await wacht(Math.max(850,speel('st:'+TEL[i])+250));if(!actief(r))return}}
+async function kleur(k,r){const [w,h]=KLEUR[k];dekenWeg();toon(`<div class="ding" data-is="${w}">${PLAAT.bal(h)}</div>`,w);await wacht(180);if(!actief(r))return;await wacht(zeg(w)+200)}
+function zetTrek(kijk){const b=innerWidth,h=innerHeight,s=trek.offsetWidth;trek.style.transform=`translate(${tx*(b-s)}px,${ty*(h-s)}px)`;if(kijk)trek.firstChild.style.transform=kijk<0?'scaleX(-1)':''}
+async function rijd([x,y],r){dekenWeg();
+ if(!trek){toon('');tx=ty=.5;trek=document.createElement('div');trek.id='trek';trek.dataset.is='trekker';trek.innerHTML='<div>'+PLAAT.woord('trekker')+'</div>';toneel.append(trek);trek.style.transition='none';zetTrek();trek.offsetWidth;trek.style.transition=''}
+ tx=Math.min(1,Math.max(0,tx+x*.2));ty=Math.min(1,Math.max(0,ty+y*.25));zetTrek(x);speel('fx:rijden');await wacht(560)}
+async function kiekeboe(r){const keus=[...inst.famAan,...inst.aan.filter(w=>DIEREN.includes(w))].filter(w=>w!==vorige);const n=keus.length?keus[Math.random()*keus.length|0]:'poes';vorige=n;
+ deken.classList.remove('adem');if(!deken.classList.contains('op')){deken.classList.add('op');await wacht(850);if(!actief(r))return}
+ toon(beeld(n),inst.naam[n]??n);await wacht(900);if(!actief(r))return;
+ dekenWeg();await wacht(350);if(!actief(r))return;await wacht(speel('st:kiekeboe')+350);if(!actief(r))return;await noem(n,r)}
+async function nacht(r){slaapt=true;dekenWeg();spel.classList.add('nacht');toon(`<div class="ding" data-is="nacht">${PLAAT.woord('maan')}</div>`);await wacht(900);if(!actief(r))return;speel('st:welterusten');await wacht(1300);if(!actief(r))return;speel('fx:maan')}
+
+// Is er al iets bezig? Dan geeft het plaatje alleen een klein knikje: nooit chaos, wel altijd antwoord.
+function knik(){const e=deken.classList.contains('op')?deken:toneel.querySelector('.ding:not(.bubbel),.appels');if(!e)return;const s=e.querySelector('svg')||e;s.classList.remove('tik');s.getBoundingClientRect();s.classList.add('tik')}
+async function doe(actie){if(slaapt)return;if(bezig)return knik();bezig=true;const r=ronde;
+ try{await actie(r);if(actief(r))await wacht(200)}catch(e){console.error(e)}
+ if(!actief(r))return;bezig=false;if(einde&&Date.now()>=einde)nacht(r)}
+function kiesActie(e){
+ const c=e.code,k=(e.key||'').toLowerCase(),cijfer=/^(?:Digit|Numpad)(\d)$/.exec(c);
+ if(FAM[c]||FAM[e.key]){const f=FAM[c]||FAM[e.key];return inst.famAan.includes(f)?r=>toonWoord(f,r):bubbel}
+ if(c==='Space'||k===' ')return kiekeboe;
+ if(PIJL[c]||PIJL[e.key]&&!cijfer)return r=>rijd(PIJL[c]||PIJL[e.key],r);
+ if(cijfer){const n=+cijfer[1];return n>=1&&n<=5?r=>tel(n,r):r=>kleur(n,r)}
+ if(WOORD[k]&&inst.aan.includes(WOORD[k]))return r=>toonWoord(WOORD[k],r);
+ return bubbel}
+function toets(e){
+ if(spel.hidden)return; e.preventDefault();e.stopPropagation();
+ const k=(e.key||'').toLowerCase(),nu=Date.now();
+ if(!e.repeat){getikt.push([k,nu]);getikt=getikt.slice(-5);if(getikt.map(x=>x[0]).join('')==='klaar'&&nu-getikt[0][1]<5000)return stop();
+  if(!document.fullscreenElement&&e.key!=='Escape')volScherm()}
+ const rijdt=PIJL[e.key]; if(e.repeat&&!rijdt)return; if(rijdt&&bezig&&trek)return;
+ doe(kiesActie(e))}
+addEventListener('keydown',toets,true);
+addEventListener('keyup',e=>{if(!spel.hidden)e.preventDefault()},true);
+let hoek;
+spel.addEventListener('pointerdown',e=>{e.preventDefault();clearTimeout(hoek);if(e.clientX<110&&e.clientY<110){hoek=setTimeout(stop,3000);return}
+ const rij=[...inst.aan,...inst.famAan,'?'];const n=rij[tikNr%rij.length];doe(r=>{tikNr++;return n==='?'?kiekeboe(r):toonWoord(n,r)})});
+['pointerup','pointercancel','pointerleave'].forEach(x=>spel.addEventListener(x,()=>clearTimeout(hoek)));
+spel.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('beforeunload',e=>{if(!spel.hidden){e.preventDefault();e.returnValue=''}});
+addEventListener('resize',()=>{if(trek)zetTrek()});
+async function volScherm(){try{await document.documentElement.requestFullscreen({navigationUI:'hide'});await navigator.keyboard?.lock?.()}catch(e){}}
+$('start').onclick=async()=>{$('start').disabled=true;$('start').blur();const vs=volScherm();await audio();await Promise.all(Object.keys(opname).map(laadOpname));await vs;$('start').disabled=false;
+ ronde++;bezig=slaapt=false;trek=null;getikt=[];tikNr=0;vorige='';spel.classList.remove('nacht');toneel.innerHTML='';deken.className='op adem';$('ouder').hidden=true;spel.hidden=false;
+ einde=+inst.duur?Date.now()+inst.duur*60000:0;const r=ronde;
+ if(einde)setTimeout(()=>{if(actief(r)&&!bezig&&!slaapt)nacht(r)},inst.duur*60000+50);
+ try{slot=await navigator.wakeLock?.request('screen')}catch(e){}};
+function stop(){clearTimeout(hoek);ronde++;bezig=false;stil();spel.hidden=true;$('ouder').hidden=false;try{navigator.keyboard?.unlock?.()}catch(e){}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});slot?.release?.().catch(()=>{});slot=null;$('start').focus()}
+
+/* ---------- ouderscherm ---------- */
+$('kopbeeld').innerHTML=PLAAT.woord('eend');
+const wissel=(lijst,n,aan)=>{const i=lijst.indexOf(n);if(aan&&i<0)lijst.push(n);if(!aan&&i>=0)lijst.splice(i,1);bewaar()};
+function stemKnop(n){const b=document.createElement('button');b.className=opname[n]?'eigen':'';b.textContent=opname[n]?'Eigen stem':'Inspreken';b.setAttribute('aria-label',`${b.textContent}: ${inst.naam[n]??n}`);b.onclick=()=>openStem(n);return b}
+function teken(){
+ $('fam').replaceChildren(...Object.keys(FAMTOETS).map(n=>{const d=document.createElement('div');d.className='kaart'+(inst.famAan.includes(n)?'':' uit');
+  d.innerHTML=`<div class="beeld">${PLAAT.familie(n,foto[n])}</div><label><input type="checkbox"><span class="toets">toets ${FAMTOETS[n]}</span></label><input type="text" maxlength="12" aria-label="Naam op toets ${FAMTOETS[n]}">`;
+  const v=d.querySelector('[type=checkbox]'),t=d.querySelector('[type=text]');v.checked=inst.famAan.includes(n);v.onchange=()=>{wissel(inst.famAan,n,v.checked);d.classList.toggle('uit',!v.checked)};
+  t.value=inst.naam[n];t.onchange=()=>{inst.naam[n]=t.value.trim()||n;t.value=inst.naam[n];bewaar()};
+  const f=document.createElement('button');f.textContent=foto[n]?'Foto weghalen':'Foto kiezen';f.onclick=async()=>{if(foto[n]){if(!confirm('Deze foto weghalen?'))return;delete foto[n];await dbZet('foto:'+n,null).catch(()=>{});teken()}else{fotoVoor=n;$('kies').value='';$('kies').click()}};
+  d.append(f,stemKnop(n));return d}));
+ $('wrd').replaceChildren(...Object.entries(WOORD).map(([l,n])=>{const d=document.createElement('div');d.className='kaart'+(inst.aan.includes(n)?'':' uit');d.innerHTML=`<div class="beeld">${PLAAT.woord(n)}</div><label><input type="checkbox">${n}</label>`;
+  const v=d.querySelector('input');v.checked=inst.aan.includes(n);v.onchange=()=>{wissel(inst.aan,n,v.checked);d.classList.toggle('uit',!v.checked)};d.append(stemKnop(n));return d}));
+}
+$('duur').value=inst.duur;$('duur').onchange=e=>{inst.duur=+e.target.value;bewaar()};
+$('vol').value=inst.vol;$('vol').onchange=async e=>{inst.vol=+e.target.value;bewaar();await audio();stil();zeg('eend')};
+$('tonen').checked=inst.tonen;$('tonen').onchange=e=>{inst.tonen=e.target.checked;bewaar()};
+
+/* stem opnemen */
+let stemVan,rec=null,stroom,recT;
+const stemStand=t=>{const eigen=!!opname[stemVan];$('hoor').disabled=$('wisStem').disabled=!!rec;$('wisStem').hidden=!eigen;$('neem').textContent=rec?'Stop':eigen?'Opnieuw opnemen':'Opnemen';$('neem').classList.toggle('neemt',!!rec);if(t!=null)$('stemUitleg').textContent=t};
+async function openStem(n){stemVan=n;$('stemTitel').textContent=`Stem voor "${inst.naam[n]??n}"`;stemStand(opname[n]?'Je eigen opname wordt gebruikt.':'Zeg het woord rustig en duidelijk, bijvoorbeeld één keer. Maximaal 5 seconden.');$('dStem').showModal();await audio();await laadOpname(n)}
+$('neem').onclick=async()=>{if(rec){rec.stop();return}
+ try{stroom=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return stemStand('De microfoon is niet beschikbaar. Geef de browser toestemming en probeer het opnieuw.')}
+ if(!$('dStem').open){stroom.getTracks().forEach(t=>t.stop());return}
+ const n=stemVan,delen=[];stil();const m=rec=new MediaRecorder(stroom);m.ondataavailable=e=>delen.push(e.data);
+ m.onstop=async()=>{clearTimeout(recT);stroom.getTracks().forEach(t=>t.stop());rec=null;const oud=opname[n];opname[n]=new Blob(delen,{type:m.mimeType});await laadOpname(n);
+  if(!buf['op:'+n]){if(oud)opname[n]=oud;else delete opname[n];await laadOpname(n);return stemStand('Ik hoorde niets. Probeer het nog eens, iets dichter bij de microfoon.')}
+  let t='Bewaard.';try{await dbZet('opname:'+n,opname[n])}catch(e){t='Opgenomen, maar bewaren lukt niet in deze browser. Na het sluiten is de opname weg.'}
+  stemStand(t);teken();if($('dStem').open)zeg(n)};
+ m.start();recT=setTimeout(()=>m.state==='recording'&&m.stop(),5000);stemStand('Spreek nu in…')};
+$('hoor').onclick=()=>{stil();zeg(stemVan)};
+$('wisStem').onclick=async()=>{delete opname[stemVan];delete buf['op:'+stemVan];await dbZet('opname:'+stemVan,null).catch(()=>{});stemStand('Gewist. De ingebouwde stem wordt weer gebruikt.');teken()};
+$('stemKlaar').onclick=()=>$('dStem').close();$('dStem').addEventListener('close',()=>{if(rec)rec.stop();stil()});
+
+/* foto uitsnijden */
+let fotoVoor,img,px=0,py=0;const cv=$('fotoVlak'),cx=cv.getContext('2d');
+function tekenFoto(){const s=Math.max(480/img.width,480/img.height)*$('zoom').value/100,w=img.width*s,h=img.height*s;px=Math.max(-(w-480)/2,Math.min((w-480)/2,px));py=Math.max(-(h-480)/2,Math.min((h-480)/2,py));cx.fillStyle='#fff';cx.fillRect(0,0,480,480);cx.drawImage(img,240-w/2+px,240-h/2+py,w,h)}
+$('kies').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{img=await createImageBitmap(f)}catch(x){alert('Deze foto kan de browser niet openen. Probeer een JPG of PNG.');return}px=py=0;$('zoom').value=100;$('dFoto').showModal();tekenFoto()};
+$('zoom').oninput=tekenFoto;let sleep=null;
+cv.onpointerdown=e=>{sleep=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!sleep)return;const k=480/cv.clientWidth;px+=(e.clientX-sleep[0])*k;py+=(e.clientY-sleep[1])*k;sleep=[e.clientX,e.clientY];tekenFoto()};
+cv.onpointerup=cv.onpointercancel=()=>sleep=null;
+$('fotoNee').onclick=()=>$('dFoto').close();
+$('fotoOk').onclick=async()=>{foto[fotoVoor]=cv.toDataURL('image/jpeg',.88);$('dFoto').close();teken();try{await dbZet('foto:'+fotoVoor,foto[fotoVoor])}catch(e){alert('De foto werkt nu wel, maar bewaren lukt niet in deze browser.')}};
+
+teken();dbKlaar.then(teken);
+</script>
+</body>
+</html>

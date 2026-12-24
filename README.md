@@ -7,3 +7,4 @@ Aparte repo voor probeersels zonder elke keer een bieuwe repo te maken voor klei
 - [`leerwiel/`](leerwiel/) – Nederlandstalig leertraject over Claude met lessen, herhaalkaartjes en toetsen. Live: https://jlmree.github.io/Sandbox/leerwiel/
 - [`kattenvoer/`](kattenvoer/) – ESP32-weegschaal onder de kattenvoerton: pushbericht via ntfy als het voer bijna op is, met automatische nulpuntcorrectie tegen drift. Installeren: https://jlmree.github.io/Sandbox/kattenvoer/
 - [`headtracker/`](headtracker/) – ESP32 met bewegingssensor als headtracker voor vliegsimulators, via USB of wifi. Live: https://jlmree.github.io/Sandbox/headtracker/
+- [`druk-maar/`](druk-maar/) – Rustig toetsenbordspel voor dreumesen: elke toets doet iets, één ding tegelijk. Live: https://jlmree.github.io/Sandbox/druk-maar/

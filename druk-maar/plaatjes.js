@@ -1,0 +1,60 @@
+// Alle tekeningen, vlak 400 x 400: dikke lijn, effen kleuren, één duidelijke vorm.
+(function(){
+const L='#33303a', wit='#fffdf6';
+const oog=(x,y,r=11)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${L}" stroke="none"/>`;
+const wang=(x,y)=>`<circle cx="${x}" cy="${y}" r="17" fill="#f2a0a0" stroke="none"/>`;
+const lach=(x,y,b=26)=>`<path d="M${x-b} ${y}Q${x} ${y+b} ${x+b} ${y}" fill="none"/>`;
+const T={
+hond:`<path d="M96 120C40 118 28 200 52 262c12 28 48 24 56-6z" fill="#8a5a3c"/><path d="M304 120c56-2 68 80 44 142-12 28-48 24-56-6z" fill="#8a5a3c"/>
+<path d="M200 66c-80 0-116 52-116 130 0 84 48 140 116 140s116-56 116-140c0-78-36-130-116-130z" fill="#d79a62"/><ellipse cx="200" cy="262" rx="66" ry="54" fill="${wit}"/>
+<path d="M200 286v-26" fill="none"/><path d="M160 284q20 22 40 2q20 20 40-2" fill="none"/><ellipse cx="200" cy="240" rx="25" ry="18" fill="${L}"/>${oog(154,178,13)}${oog(246,178,13)}`,
+poes:`<path d="M92 172L84 60l78 50zM308 172l8-112-78 50z" fill="#f0a04b"/><path d="M200 98C120 98 76 146 76 212c0 74 54 120 124 120s124-46 124-120c0-66-44-114-124-114z" fill="#f0a04b"/>
+<path d="M200 102v44M168 108v28M232 108v28" fill="none" stroke="#c46f24"/>${oog(150,204,14)}${oog(250,204,14)}<path d="M184 236h32l-16 18z" fill="#f08a92"/><path d="M166 268q18 16 34-6q16 22 34 6" fill="none"/>
+<path d="M96 240L34 228M98 264l-60 12M304 240l62-12M302 264l60 12" fill="none" stroke-width="6"/>`,
+koe:`<path d="M126 92C96 92 84 70 88 44c24 4 48 18 58 40zM274 92c30 0 42-22 38-48-24 4-48 18-58 40z" fill="#f3e3b8"/><path d="M106 130C62 104 30 124 26 154c26 26 62 24 84 6zM294 130c44-26 76-6 80 24-26 26-62 24-84 6z" fill="${L}"/>
+<path d="M200 80c-62 0-98 32-98 90 0 40 8 60 10 90h176c2-30 10-50 10-90 0-58-36-90-98-90z" fill="${wit}"/><path d="M214 82c50 2 82 34 84 86-2 26-20 44-44 44-34 0-50-34-46-66 2-24 6-40 6-64z" fill="${L}" stroke="none"/>
+<ellipse cx="200" cy="276" rx="104" ry="66" fill="#f4b3b0"/><ellipse cx="160" cy="264" rx="11" ry="15" fill="${L}" stroke="none"/><ellipse cx="240" cy="264" rx="11" ry="15" fill="${L}" stroke="none"/>${lach(200,302,34)}${oog(152,170,13)}<circle cx="250" cy="170" r="19" fill="${wit}" stroke="none"/>${oog(250,170,13)}`,
+eend:`<path d="M56 236c44 6 74-6 100-26 60-24 130-10 172 34 8 62-46 104-126 104-88 0-142-38-146-112z" fill="#ffd34e"/><circle cx="258" cy="142" r="78" fill="#ffd34e"/><path d="M326 132c26-4 46 4 58 16-10 22-38 32-64 24z" fill="#f28a2e"/>${oog(276,124,13)}
+<path d="M128 262c36 40 90 38 118-8" fill="none"/><path d="M168 346v30h-26M232 346v30h-26" fill="none" stroke="#d9701c"/>`,
+geit:`<path d="M150 104C146 60 120 34 92 34c-2 34 14 72 38 88zM250 104c4-44 30-70 58-70 2 34-14 72-38 88z" fill="#b99b78"/><path d="M118 150C80 132 44 140 30 168c26 22 64 22 92 8zM282 150c38-18 74-10 88 18-26 22-64 22-92 8z" fill="#e3d6c2"/>
+<path d="M176 306l24 66 24-66z" fill="${wit}"/><path d="M200 86c-56 0-86 34-84 86 2 60 34 142 84 142s82-82 84-142c2-52-28-86-84-86z" fill="#f1e8d8"/>${oog(158,184,13)}${oog(242,184,13)}<path d="M184 254h32l-16 16z" fill="#e59a94"/><path d="M178 288q22 14 44 0" fill="none"/>`,
+olifant:`<path d="M128 92C54 58 16 116 22 180c6 60 62 86 112 56zM272 92c74-34 112 24 106 88-6 60-62 86-112 56z" fill="#a9bccb"/><path d="M58 128c-14 40 4 76 44 80M342 128c14 40-4 76-44 80" fill="none" stroke="#e6a8ad"/>
+<path d="M200 62c-64 0-96 44-96 104 0 50 24 84 60 96 0 40 4 84 42 96 34 8 62-14 58-44-22 10-32 2-30-18l4-36c36-14 58-48 58-98 0-60-32-100-96-100z" fill="#8fa6b8"/><path d="M172 296h52M170 268h58" fill="none" stroke-width="6"/>${oog(156,166,13)}${oog(244,166,13)}`,
+uil:`<path d="M92 122L84 52l68 34h96l68-34-8 70c20 40 22 90 10 136-14 54-60 86-118 86s-104-32-118-86c-12-46-10-96 10-136z" fill="#a9744a"/><path d="M200 214c-48 0-68 30-68 64 0 38 28 60 68 60s68-22 68-60c0-34-20-64-68-64z" fill="#ecd2a8"/>
+<path d="M188 246l12 12 12-12M160 272l12 12 12-12M216 272l12 12 12-12M188 298l12 12 12-12" fill="none" stroke="#a9744a" stroke-width="7"/><circle cx="148" cy="156" r="48" fill="${wit}"/><circle cx="252" cy="156" r="48" fill="${wit}"/>${oog(154,158,20)}${oog(246,158,20)}<path d="M182 186h36l-18 32z" fill="#f2a33a"/><path d="M160 344v22M240 344v22" fill="none" stroke="#d98a22"/>`,
+vis:`<path d="M286 200l84-72v144z" fill="#e8683f"/><path d="M150 112c20-40 70-44 98-26l-14 40z" fill="#e8683f"/><path d="M32 204c44-78 102-100 158-100 62 0 100 46 120 96-20 50-58 100-120 100-56 0-114-20-158-96z" fill="#f58b55"/><path d="M146 116c30 50 30 124 0 176" fill="none"/><path d="M190 180q22 20 0 42M234 180q22 20 0 42" fill="none"/>${oog(98,182,14)}<path d="M52 228q22 14 42 4" fill="none"/>`,
+bal:`<circle cx="200" cy="200" r="142" fill="#e9524a"/><path d="M100 100c60 50 60 150 0 200A142 142 0 0 1 100 100z" fill="${wit}"/><path d="M300 100c-60 50-60 150 0 200A142 142 0 0 0 300 100z" fill="#3f8fd0"/><circle cx="200" cy="200" r="142" fill="none"/>`,
+fiets:`<g fill="none"><circle cx="102" cy="264" r="72" fill="${wit}" stroke-width="13"/><circle cx="298" cy="264" r="72" fill="${wit}" stroke-width="13"/><g stroke="#d8433c" stroke-width="17"><path d="M102 264l50-112h112l-72 112zM152 152l40 112M264 152l34 112"/></g><path d="M152 152l-12-34M264 152l-12-48h42" stroke-width="13"/></g><path d="M106 104h68q4 20-18 20h-40q-14-6-10-20z" fill="#8a5a3c"/><circle cx="192" cy="264" r="17" fill="#ffd34e"/>`,
+maan:`<path d="M250 46C150 40 74 112 74 204s78 158 170 150c30-2 56-14 76-32-86 2-146-50-146-128 0-66 28-116 76-148z" fill="#ffd968"/><path d="M106 190q14 14 28 0" fill="none"/><path d="M118 250q20 22 42 8" fill="none"/>`,
+regen:`<path d="M112 216c-48 0-78-28-78-66s32-62 66-60c14-38 50-56 88-52 34 4 60 26 68 56 56-10 104 18 106 64 0 38-28 58-66 58z" fill="#b7c3cf"/><g fill="#3f8fd0" stroke-width="7"><path d="M104 250c-20 30-22 58 0 58s20-28 0-58z"/><path d="M200 250c-20 30-22 58 0 58s20-28 0-58z"/><path d="M296 250c-20 30-22 58 0 58s20-28 0-58z"/><path d="M152 310c-20 30-22 58 0 58s20-28 0-58z"/><path d="M248 310c-20 30-22 58 0 58s20-28 0-58z"/></g>`,
+trekker:`<path d="M296 160V98" fill="none" stroke-width="16"/><path d="M96 200V74h116l18 90" fill="#cfe9f3"/><path d="M78 74h146" fill="none" stroke-width="16"/><path d="M64 190h48l24-28h208q18 4 18 24v84H64z" fill="#d8433c"/><path d="M286 196h52M286 222h52" fill="none"/><circle cx="126" cy="268" r="86" fill="#4a4652"/><circle cx="126" cy="268" r="40" fill="#ffd34e"/><circle cx="310" cy="298" r="56" fill="#4a4652"/><circle cx="310" cy="298" r="24" fill="#ffd34e"/>`,
+wolk:`<path d="M112 300c-50 0-84-30-84-74 0-40 34-68 74-66 12-48 52-76 98-72 42 4 72 30 82 68 52-8 92 24 92 70 0 44-32 74-78 74z" fill="${wit}"/>${oog(160,214)}${oog(246,214)}${lach(203,240)}`,
+zon:`<g fill="none" stroke="#f0a020" stroke-width="20"><path d="M200 26v40M200 334v40M26 200h40M334 200h40M77 77l28 28M295 295l28 28M77 323l28-28M295 105l28-28"/></g><circle cx="200" cy="200" r="100" fill="#ffd34e"/>${oog(166,186)}${oog(234,186)}${lach(200,220,34)}`,
+appel:`<path d="M204 112c-2-30 6-52 22-70" fill="none" stroke-width="13"/><path d="M224 86c18-40 62-46 88-34-8 38-46 56-88 34z" fill="#6fb04a"/><path d="M200 118c-34-26-128-24-134 72-4 82 56 162 104 162 14 0 18-8 30-8s16 8 30 8c48 0 108-80 104-162-6-96-100-98-134-72z" fill="#dd4640"/><path d="M106 192c0-22 10-36 26-42" fill="none" stroke="#f7a7a0" stroke-width="13"/>`,
+citroen:`<path d="M60 214c-22-4-32-18-30-30 14-10 28-10 42-4 26-60 76-88 130-88 60 0 108 34 128 90 16-2 34 4 40 20-2 14-18 22-36 20-22 54-72 86-130 86-60 0-116-34-144-94z" fill="#ffe14d"/><path d="M118 176c14-24 34-36 58-40" fill="none" stroke="#fff6b8" stroke-width="13"/><path d="M262 96c10-38 46-52 80-44-6 38-40 58-80 44z" fill="#6fb04a"/>`,
+deur:`<path d="M84 370V34h232v336z" fill="${wit}"/><path d="M110 370V60h180v310z" fill="#3e9a8c"/><path d="M140 92h120v90H140zM140 222h120v110H140z" fill="#57b5a6"/><circle cx="266" cy="204" r="13" fill="#ffd34e"/><path d="M50 370h300" fill="none"/>`,
+ijsje:`<path d="M116 190h168l-84 188z" fill="#e2a85c"/><path d="M150 196l78 118M250 196l-78 118" fill="none" stroke="#b97a34" stroke-width="7"/><path d="M116 190h168l-84 188z" fill="none"/><path d="M94 176C84 90 134 34 200 34s116 56 106 142c-4 28-36 32-46 10-8 34-48 34-58 4-10 30-50 30-58-4-12 22-46 18-50-10z" fill="#f59ab0"/>`,
+jas:`<path d="M126 84L50 142l-18 156 50 12 32-116v156h172V194l32 116 50-12-18-156-76-58c-40 24-108 24-148 0z" fill="#f0b429"/><path d="M126 84c18-44 130-44 148 0-30 40-118 40-148 0z" fill="#d6961a"/><path d="M200 116v234" fill="none"/><path d="M136 260h38v44h-38zM226 260h38v44h-38z" fill="#d6961a"/>`,
+lamp:`<path d="M200 190v138" fill="none" stroke-width="18"/><path d="M130 356q0-32 70-32t70 32z" fill="#8a5a3c"/><path d="M142 50h116l62 148H80z" fill="#ffd34e"/><path d="M262 200v44" fill="none" stroke-width="6"/><circle cx="262" cy="252" r="9" fill="#d8433c"/>`,
+neus:`<path d="M184 48c-4 80-22 126-66 172-32 36-20 88 28 92 18 2 28-4 36-10 12 14 44 14 56 0 10 8 22 12 38 10 42-6 48-52 20-84-36-42-52-92-52-180" fill="#f2bd96"/><path d="M156 278q16-20 32 0zM222 278q16-20 32 0z" fill="#8f5540"/>`,
+schoen:`<path d="M54 106h116c4 40 34 62 84 78 58 18 104 30 108 98H54z" fill="#3f8fd0"/><path d="M44 282h326v20q0 24-24 24H68q-24 0-24-24z" fill="${wit}"/><path d="M184 160l-26 34M216 178l-24 36M250 190l-20 36" fill="none" stroke="${wit}" stroke-width="13"/><path d="M54 142h118" fill="none"/>`,
+};
+const gez=(haar,huid,extra,achter='')=>`<circle cx="200" cy="200" r="176" fill="#fff1c9"/>${achter}<path d="M118 186c0-58 36-92 82-92s82 34 82 92v44c0 60-40 90-82 90s-82-30-82-90z" fill="${huid}"/>${haar}${oog(166,214)}${oog(234,214)}${wang(146,248)}${wang(254,248)}${lach(200,262,28)}${extra}`;
+const bril=`<g fill="none" stroke-width="7"><circle cx="166" cy="214" r="29"/><circle cx="234" cy="214" r="29"/><path d="M195 212h10"/></g>`;
+const F={
+mama:gez(`<path d="M112 196c-6-70 34-108 88-108s94 38 88 108c-34-6-66-22-86-50-22 30-54 46-90 50z" fill="#7b4a2c"/>`,'#f2c4a0','',`<path d="M200 82c-76 0-108 52-108 122 0 50-8 84-20 104h256c-12-20-20-54-20-104 0-70-32-122-108-122z" fill="#7b4a2c"/>`),
+papa:gez(`<path d="M112 194c-8-68 26-106 88-106s96 38 88 106l-20-32H134z" fill="#4a352a"/>`,'#eab98f',`<path d="M122 236c4 66 40 88 78 88s74-22 78-88c-12 14-22 18-30 14-28-14-68-14-96 0-8 4-18 0-30-14z" fill="#4a352a"/><path d="M174 270q26 22 52 0" fill="none" stroke="#f2a0a0"/>`),
+oma:gez(`<path d="M110 200c-18-66 28-108 90-108s108 42 90 108c-20-34-50-46-90-46s-70 12-90 46z" fill="#e4e2e6"/>`,'#f2c4a0',bril,`<circle cx="200" cy="76" r="34" fill="#e4e2e6"/>`),
+opa:gez(`<path d="M118 230c-32-6-34-62-2-70 4 20 6 44 2 70zM282 230c32-6 34-62 2-70-4 20-6 44-2 70z" fill="#e4e2e6"/>`,'#eab98f',bril+`<path d="M200 248c-20-14-46-6-56 14 24 8 44 4 56-6 12 10 32 14 56 6-10-20-36-28-56-14z" fill="#e4e2e6"/>`)
+};
+const wrap=(s,k='')=>`<svg class="t ${k}" viewBox="0 0 400 400" aria-hidden="true"><g stroke="${L}" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">${s}</g></svg>`;
+let n=0;
+window.PLAAT={
+ woord:k=>wrap(T[k],k),
+ familie:(k,foto)=>{ if(!foto) return wrap(F[k],k); const id='f'+(++n);
+  return wrap(`<clipPath id="${id}"><circle cx="200" cy="200" r="176"/></clipPath><image href="${foto}" width="352" height="352" x="24" y="24" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/><circle cx="200" cy="200" r="176" fill="none"/>`,k);},
+ bal:kleur=>wrap(`<circle cx="200" cy="200" r="142" fill="${kleur}"/><path d="M112 176c8-36 32-62 66-72" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="16"/>`),
+ bel:()=>wrap(`<circle cx="200" cy="200" r="150" fill="#fff" fill-opacity=".38" stroke="#fff"/><path d="M96 180c8-44 38-74 78-84" fill="none" stroke="#fff" stroke-width="18"/>`,'bel'),
+ deken:()=>wrap(`<path d="M14 40q46 22 93 0t93 0 93 0 93 0v330q-46-24-93 0t-93 0-93 0-93 0z" fill="#8fbf8a"/><g fill="#e6f1cf" stroke="none"><circle cx="90" cy="120" r="19"/><circle cx="200" cy="120" r="19"/><circle cx="310" cy="120" r="19"/><circle cx="145" cy="205" r="19"/><circle cx="255" cy="205" r="19"/><circle cx="90" cy="290" r="19"/><circle cx="200" cy="290" r="19"/><circle cx="310" cy="290" r="19"/></g>`,'deken')
+};
+})();
