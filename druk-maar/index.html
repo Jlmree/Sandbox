@@ -2,7 +2,10 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c6dfe8">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icoon-192.png">
 <title>Druk maar!</title>
 <meta name="description" content="Rustig toetsenbordspel voor dreumesen: elke toets doet iets, één ding tegelijk.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='9' fill='%23c6dfe8'/><circle cx='20' cy='20' r='11' fill='%23ffd34e' stroke='%2333303a' stroke-width='2'/></svg>">
@@ -15,6 +18,7 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:4px solid #1f6aa5;outline-offset:3px}
 [hidden]{display:none!important}
+.vinger .alleenToets,body:not(.vinger) .alleenVinger{display:none!important}
 svg.t{display:block;width:100%;height:auto;overflow:visible}
 
 /* ouderscherm */
@@ -71,10 +75,14 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #deken{position:absolute;left:50%;top:50%;width:min(98vh,98vw);margin-left:calc(min(98vh,98vw)/-2);margin-top:calc(min(98vh,98vw)/-2);transform:translateY(130vh);transition:transform .8s ease-in-out}
 #deken.op{transform:none}
 #spel:has(#deken.op) #tekst{visibility:hidden}
-@media(orientation:portrait){#deken{top:calc(50% - 9vw)}}
+@media(orientation:portrait){.appels div{width:min(38vw,23vh)}#deken{top:calc(50% - 9vw)}}
 #deken.adem{animation:adem 5s ease-in-out infinite}
 #trek{position:absolute;width:min(40vh,46vw);left:0;top:0;transition:transform .55s ease-in-out}
 #trek>div{transition:none}
+.drijf{position:absolute;width:min(44vh,46vw);animation:op .5s ease-out,drijf 5s ease-in-out .5s infinite}
+.drijf.plop{animation:plop .22s ease-out forwards}
+@keyframes drijf{50%{transform:translateY(-3vh)}}
+@keyframes plop{to{transform:scale(1.25);opacity:0}}
 .tik{animation:tik .3s ease-in-out!important}
 .nacht .ding{animation:adem 7s ease-in-out infinite}
 .nacht #tekst{color:#e9e2c8}
@@ -90,9 +98,9 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
   <div class="kop">
     <div>
       <h1>Druk maar!</h1>
-      <p>Elke toets doet iets, en altijd één ding tegelijk. Ga er samen voor zitten en vertel wat jullie zien.</p>
+      <p><span class="alleenToets">Elke toets doet iets</span><span class="alleenVinger">Elke tik doet iets</span>, en altijd één ding tegelijk. Ga er samen voor zitten en vertel wat jullie zien.</p>
       <button class="knop groot" id="start">Start</button>
-      <p class="stop"><strong>Stoppen:</strong> typ het woord <kbd>klaar</kbd>. Op een telefoon of tablet: houd de linkerbovenhoek 3 seconden vast.</p>
+      <p class="stop"><strong>Stoppen:</strong> <span class="alleenToets">typ het woord <kbd>klaar</kbd>.</span><span class="alleenVinger">houd de linkerbovenhoek 3 seconden vast.</span></p>
     </div>
     <div id="kopbeeld"></div>
   </div>
@@ -102,7 +110,7 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
   <div class="rij" id="fam"></div>
 
   <h2>Woordjes</h2>
-  <p>Begin met een stuk of 8 en zet er af en toe een bij. Een letter die uit staat, geeft een zeepbel.</p>
+  <p>Begin met een stuk of 8 en zet er af en toe een bij. <span class="alleenToets">Een letter die uit staat, geeft een zeepbel.</span></p>
   <div class="rij" id="wrd"></div>
 
   <h2>Tijd en geluid</h2>
@@ -111,8 +119,21 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     <label>Geluid <input type="range" id="vol" min="0" max="100"></label>
     <label><input type="checkbox" id="tonen"> Woord in beeld</label>
   </div>
-  <p style="margin-top:12px">Na de speeltijd gaat de maan slapen en reageren de toetsen niet meer. Dan is het klaar.</p>
+  <p style="margin-top:12px">Na de speeltijd gaat de maan slapen en gebeurt er niets meer. Dan is het klaar.</p>
 
+  <section class="alleenVinger">
+  <h2>Wat gebeurt er bij een tik?</h2>
+  <p>Meestal komt er een nieuw woordje. Daartussendoor komen vanzelf kleine spelletjes voorbij:</p>
+  <table>
+    <tr><td>Kiekeboe</td><td>tik het dekentje weg</td></tr>
+    <tr><td>Tellen</td><td>elke tik geeft een appel erbij</td></tr>
+    <tr><td>Zeepbellen</td><td>tik ze kapot, drie keer</td></tr>
+    <tr><td>Trekker</td><td>rijdt naar je vinger toe</td></tr>
+    <tr><td>Kleuren</td><td>een bal in één kleur</td></tr>
+  </table>
+  <p style="margin-top:14px">Tikken mag overal op het scherm, ook naast het plaatje. Wil je dat je kind niet in andere apps terechtkomt? Zet de app dan vast: zoek in de instellingen van je telefoon op "vastzetten".</p>
+  </section>
+  <section class="alleenToets">
   <h2>Wat doet welke toets?</h2>
   <table>
     <tr><td>Letters</td><td>een woordje met geluid</td></tr>
@@ -125,6 +146,7 @@ dialog .knoppen{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
     <tr><td>De rest</td><td>een zeepbel</td></tr>
   </table>
   <p style="margin-top:14px">In Chrome worden ook de meeste systeemtoetsen opgevangen zolang het spel in volledig scherm staat. Zit er een losse toets op het toetsenbord? Haal die eerst weg, want een dreumes kan erin stikken.</p>
+  </section>
 </main>
 
 <div id="spel" hidden><div id="toneel"></div><div id="deken"></div></div>
@@ -202,18 +224,43 @@ async function bubbel(r){dekenWeg();toon(`<div class="ding bubbel" data-is="bel"
 async function tel(n,r){dekenWeg();toon('<div class="appels" data-is="tel"></div>',String(n));const v=toneel.querySelector('.appels'),t=toneel.querySelector('#tekst b');
  for(let i=0;i<n;i++){const d=document.createElement('div');d.innerHTML=PLAAT.woord('appel');v.append(d);if(t)t.textContent=i+1;await wacht(120);if(!actief(r))return;await wacht(Math.max(850,speel('st:'+TEL[i])+250));if(!actief(r))return}}
 async function kleur(k,r){const [w,h]=KLEUR[k];dekenWeg();toon(`<div class="ding" data-is="${w}">${PLAAT.bal(h)}</div>`,w);await wacht(180);if(!actief(r))return;await wacht(zeg(w)+200)}
-function zetTrek(kijk){const b=innerWidth,h=innerHeight,s=trek.offsetWidth;trek.style.transform=`translate(${tx*(b-s)}px,${ty*(h-s)}px)`;if(kijk)trek.firstChild.style.transform=kijk<0?'scaleX(-1)':''}
+function zetTrek(kijk){const b=innerWidth,h=innerHeight,s=trek.offsetWidth;trek.style.transform=`translate(${tx*(b-s)}px,${ty*(h-trek.offsetHeight)}px)`;if(kijk)trek.firstChild.style.transform=kijk<0?'scaleX(-1)':''}
+function zetNeer(){toon('');tx=ty=.5;kijkt=1;trek=document.createElement('div');trek.id='trek';trek.dataset.is='trekker';trek.innerHTML='<div>'+PLAAT.woord('trekker')+'</div>';toneel.append(trek);trek.style.transition='none';zetTrek();trek.offsetWidth;trek.style.transition=''}
 async function rijd([x,y],r){dekenWeg();
- if(!trek){toon('');tx=ty=.5;trek=document.createElement('div');trek.id='trek';trek.dataset.is='trekker';trek.innerHTML='<div>'+PLAAT.woord('trekker')+'</div>';toneel.append(trek);trek.style.transition='none';zetTrek();trek.offsetWidth;trek.style.transition=''}
+ if(!trek)zetNeer();
  tx=Math.min(1,Math.max(0,tx+x*.2));ty=Math.min(1,Math.max(0,ty+y*.25));zetTrek(x);speel('fx:rijden');await wacht(560)}
-async function kiekeboe(r){const keus=[...inst.famAan,...inst.aan.filter(w=>DIEREN.includes(w))].filter(w=>w!==vorige);const n=keus.length?keus[Math.random()*keus.length|0]:'poes';vorige=n;
- deken.classList.remove('adem');if(!deken.classList.contains('op')){deken.classList.add('op');await wacht(850);if(!actief(r))return}
- toon(beeld(n),inst.naam[n]??n);await wacht(900);if(!actief(r))return;
+const kiesUit=l=>l[Math.random()*l.length|0];
+async function dekenOp(r){deken.classList.remove('adem');if(!deken.classList.contains('op')){deken.classList.add('op');await wacht(850)}}
+async function onthul(r,pauze){const keus=[...inst.famAan,...inst.aan.filter(w=>DIEREN.includes(w))].filter(w=>w!==vorige);const n=keus.length?kiesUit(keus):'poes';vorige=n;
+ toon(beeld(n),inst.naam[n]??n);await wacht(pauze);if(!actief(r))return;
  dekenWeg();await wacht(350);if(!actief(r))return;await wacht(speel('st:kiekeboe')+350);if(!actief(r))return;await noem(n,r)}
-async function nacht(r){slaapt=true;dekenWeg();spel.classList.add('nacht');toon(`<div class="ding" data-is="nacht">${PLAAT.woord('maan')}</div>`);await wacht(900);if(!actief(r))return;speel('st:welterusten');await wacht(1300);if(!actief(r))return;speel('fx:maan')}
+async function kiekeboe(r){await dekenOp(r);if(actief(r))await onthul(r,900)}
+
+/* ---------- aanraken: een tik gaat naar het lopende spelletje (stap), anders komt het volgende ---------- */
+const VOLGORDE=['w','w','tel','w','deken','w','bel','w','trek','w','kleur','w','deken'];
+let stap=null,rit=0,stapel=[],telNr=0,kleurNr=0,ritGeluid=0;const vingers=new Set();
+function volgendWoord(){if(!stapel.length){stapel=[...inst.aan,...inst.famAan];for(let i=stapel.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[stapel[i],stapel[j]]=[stapel[j],stapel[i]]}if(stapel.length>1&&stapel.at(-1)===vorige)stapel.reverse()}
+ return vorige=stapel.pop()??'poes'}
+const SPEL={
+ w:r=>toonWoord(volgendWoord(),r),
+ kleur:r=>kleur([6,7,8,9,0][kleurNr++%5],r),
+ async deken(r){await dekenOp(r);if(!actief(r))return;toneel.innerHTML='';trek=null;deken.classList.add('adem');stap=async r=>{stap=null;deken.classList.remove('adem');await onthul(r,120)}},
+ async tel(r){const n=[2,3,1,4,5][telNr++%5];let i=0;dekenWeg();toon('<div class="appels" data-is="tel"></div>','0');
+  const erbij=async r=>{const v=toneel.querySelector('.appels'),t=toneel.querySelector('#tekst b');i++;const d=document.createElement('div');d.innerHTML=PLAAT.woord('appel');v.append(d);if(t)t.textContent=i;if(i>=n)stap=null;await wacht(120);if(actief(r))await wacht(speel('st:'+TEL[i-1]))};
+  if(n>1)stap=erbij;await erbij(r)},
+ async bel(r){let i=0;dekenWeg();const nieuw=()=>{toon(`<div class="drijf" data-is="bel" style="left:${12+Math.random()*36}%;top:${14+Math.random()*32}%">${PLAAT.bel()}</div>`)};nieuw();
+  stap=async r=>{toneel.querySelector('.drijf')?.classList.add('plop');speel('fx:plop');if(++i>=3)stap=null;await wacht(320);if(!actief(r))return;if(i<3){nieuw();await wacht(350)}else await toonWoord(volgendWoord(),r)};await wacht(450)},
+ async trek(r){dekenWeg();zetNeer();await wacht(180);if(!actief(r))return;await wacht(zeg('trekker'));if(actief(r))rit=5}
+};
+function stuur(e){const s=trek.offsetWidth,b=innerWidth-s,h=innerHeight-trek.offsetHeight,oud=tx,k=(x,m)=>Math.min(1,Math.max(0,x/m));tx=k(e.clientX-s/2,b);ty=k(e.clientY-trek.offsetHeight/2,h);
+ const dx=(tx-oud)*b;if(Math.abs(dx)>8||kijkt===0){if(Math.abs(dx)>2)kijkt=dx<0?-1:1}zetTrek(kijkt);if(Date.now()>ritGeluid){ritGeluid=Date.now()+620;speel('fx:rijden')}}
+let kijkt=1;
+function tik(e){if(slaapt)return;if(trek&&rit>0){vingers.add(e.pointerId);stuur(e);return}
+ if(!bezig)stil();doe(r=>stap?stap(r):SPEL[VOLGORDE[tikNr++%VOLGORDE.length]](r))}
+async function nacht(r){slaapt=true;stap=null;rit=0;dekenWeg();spel.classList.add('nacht');toon(`<div class="ding" data-is="nacht">${PLAAT.woord('maan')}</div>`);await wacht(900);if(!actief(r))return;speel('st:welterusten');await wacht(1300);if(!actief(r))return;speel('fx:maan')}
 
 // Is er al iets bezig? Dan geeft het plaatje alleen een klein knikje: nooit chaos, wel altijd antwoord.
-function knik(){const e=deken.classList.contains('op')?deken:toneel.querySelector('.ding:not(.bubbel),.appels');if(!e)return;const s=e.querySelector('svg')||e;s.classList.remove('tik');s.getBoundingClientRect();s.classList.add('tik')}
+function knik(){const e=deken.classList.contains('op')?deken:toneel.querySelector('.ding:not(.bubbel),.appels,#trek>div,.drijf');if(!e)return;const s=e.querySelector('svg')||e;s.classList.remove('tik');s.getBoundingClientRect();s.classList.add('tik')}
 async function doe(actie){if(slaapt)return;if(bezig)return knik();bezig=true;const r=ronde;
  try{await actie(r);if(actief(r))await wacht(200)}catch(e){console.error(e)}
  if(!actief(r))return;bezig=false;if(einde&&Date.now()>=einde)nacht(r)}
@@ -231,23 +278,29 @@ function toets(e){
  if(!e.repeat){getikt.push([k,nu]);getikt=getikt.slice(-5);if(getikt.map(x=>x[0]).join('')==='klaar'&&nu-getikt[0][1]<5000)return stop();
   if(!document.fullscreenElement&&e.key!=='Escape')volScherm()}
  const rijdt=PIJL[e.key]; if(e.repeat&&!rijdt)return; if(rijdt&&bezig&&trek)return;
- doe(kiesActie(e))}
+ const a=kiesActie(e);doe(r=>{stap=null;rit=0;return a(r)})}
 addEventListener('keydown',toets,true);
 addEventListener('keyup',e=>{if(!spel.hidden)e.preventDefault()},true);
-let hoek;
-spel.addEventListener('pointerdown',e=>{e.preventDefault();clearTimeout(hoek);if(e.clientX<110&&e.clientY<110){hoek=setTimeout(stop,3000);return}
- const rij=[...inst.aan,...inst.famAan,'?'];const n=rij[tikNr%rij.length];doe(r=>{tikNr++;return n==='?'?kiekeboe(r):toonWoord(n,r)})});
-['pointerup','pointercancel','pointerleave'].forEach(x=>spel.addEventListener(x,()=>clearTimeout(hoek)));
+let hoek=null;
+spel.addEventListener('pointerdown',e=>{e.preventDefault();if(e.clientX<110&&e.clientY<110&&!hoek){hoek={id:e.pointerId,t:setTimeout(stop,3000)};return}tik(e)});
+spel.addEventListener('pointermove',e=>{if(vingers.has(e.pointerId)&&trek&&rit>0)stuur(e)});
+function los(e){if(vingers.delete(e.pointerId)&&rit>0)rit--;
+ if(hoek&&hoek.id===e.pointerId){clearTimeout(hoek.t);hoek=null;if(!spel.hidden&&e.type==='pointerup'){tik(e);if(vingers.delete(e.pointerId)&&rit>0)rit--}}
+ if(!spel.hidden&&e.type==='pointerup'&&!document.fullscreenElement)volScherm()}
+['pointerup','pointercancel'].forEach(x=>spel.addEventListener(x,los));
+spel.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+// De terugknop van Android mag het spel niet sluiten.
+addEventListener('popstate',()=>{if(!spel.hidden)history.pushState('spel','')});
 spel.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('beforeunload',e=>{if(!spel.hidden){e.preventDefault();e.returnValue=''}});
 addEventListener('resize',()=>{if(trek)zetTrek()});
 async function volScherm(){try{await document.documentElement.requestFullscreen({navigationUI:'hide'});await navigator.keyboard?.lock?.()}catch(e){}}
 $('start').onclick=async()=>{$('start').disabled=true;$('start').blur();const vs=volScherm();await audio();await Promise.all(Object.keys(opname).map(laadOpname));await vs;$('start').disabled=false;
- ronde++;bezig=slaapt=false;trek=null;getikt=[];tikNr=0;vorige='';spel.classList.remove('nacht');toneel.innerHTML='';deken.className='op adem';$('ouder').hidden=true;spel.hidden=false;
+ ronde++;bezig=slaapt=false;trek=null;getikt=[];tikNr=0;vorige='';stapel=[];rit=0;vingers.clear();stap=async r=>{stap=null;deken.classList.remove('adem');await onthul(r,120)};history.pushState('spel','');spel.classList.remove('nacht');toneel.innerHTML='';deken.className='op adem';$('ouder').hidden=true;spel.hidden=false;
  einde=+inst.duur?Date.now()+inst.duur*60000:0;const r=ronde;
  if(einde)setTimeout(()=>{if(actief(r)&&!bezig&&!slaapt)nacht(r)},inst.duur*60000+50);
  try{slot=await navigator.wakeLock?.request('screen')}catch(e){}};
-function stop(){clearTimeout(hoek);ronde++;bezig=false;stil();spel.hidden=true;$('ouder').hidden=false;try{navigator.keyboard?.unlock?.()}catch(e){}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});slot?.release?.().catch(()=>{});slot=null;$('start').focus()}
+function stop(){if(hoek)clearTimeout(hoek.t);hoek=null;stap=null;rit=0;ronde++;bezig=false;stil();spel.hidden=true;$('ouder').hidden=false;try{navigator.keyboard?.unlock?.()}catch(e){}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});slot?.release?.().catch(()=>{});slot=null;if(history.state==='spel')history.back();$('start').focus()}
 
 /* ---------- ouderscherm ---------- */
 $('kopbeeld').innerHTML=PLAAT.woord('eend');
@@ -255,7 +308,7 @@ const wissel=(lijst,n,aan)=>{const i=lijst.indexOf(n);if(aan&&i<0)lijst.push(n);
 function stemKnop(n){const b=document.createElement('button');b.className=opname[n]?'eigen':'';b.textContent=opname[n]?'Eigen stem':'Inspreken';b.setAttribute('aria-label',`${b.textContent}: ${inst.naam[n]??n}`);b.onclick=()=>openStem(n);return b}
 function teken(){
  $('fam').replaceChildren(...Object.keys(FAMTOETS).map(n=>{const d=document.createElement('div');d.className='kaart'+(inst.famAan.includes(n)?'':' uit');
-  d.innerHTML=`<div class="beeld">${PLAAT.familie(n,foto[n])}</div><label><input type="checkbox"><span class="toets">toets ${FAMTOETS[n]}</span></label><input type="text" maxlength="12" aria-label="Naam op toets ${FAMTOETS[n]}">`;
+  d.innerHTML=`<div class="beeld">${PLAAT.familie(n,foto[n])}</div><label><input type="checkbox"><span class="toets alleenToets">toets ${FAMTOETS[n]}</span><span class="toets alleenVinger">meedoen</span></label><input type="text" maxlength="12" aria-label="Naam van ${n}">`;
   const v=d.querySelector('[type=checkbox]'),t=d.querySelector('[type=text]');v.checked=inst.famAan.includes(n);v.onchange=()=>{wissel(inst.famAan,n,v.checked);d.classList.toggle('uit',!v.checked)};
   t.value=inst.naam[n];t.onchange=()=>{inst.naam[n]=t.value.trim()||n;t.value=inst.naam[n];bewaar()};
   const f=document.createElement('button');f.textContent=foto[n]?'Foto weghalen':'Foto kiezen';f.onclick=async()=>{if(foto[n]){if(!confirm('Deze foto weghalen?'))return;delete foto[n];await dbZet('foto:'+n,null).catch(()=>{});teken()}else{fotoVoor=n;$('kies').value='';$('kies').click()}};
@@ -295,7 +348,9 @@ cv.onpointerup=cv.onpointercancel=()=>sleep=null;
 $('fotoNee').onclick=()=>$('dFoto').close();
 $('fotoOk').onclick=async()=>{foto[fotoVoor]=cv.toDataURL('image/jpeg',.88);$('dFoto').close();teken();try{await dbZet('foto:'+fotoVoor,foto[fotoVoor])}catch(e){alert('De foto werkt nu wel, maar bewaren lukt niet in deze browser.')}};
 
+const grof=matchMedia('(pointer:coarse)'),bediening=()=>document.body.classList.toggle('vinger',grof.matches);grof.addEventListener('change',bediening);bediening();
 teken();dbKlaar.then(teken);
+if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
