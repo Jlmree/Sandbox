@@ -55,6 +55,10 @@ label.zet{display:flex;justify-content:space-between;align-items:center;gap:12px
 <div id="paneel" hidden><header></header><div id="lijf"></div></div>
 <div id="titel"><h1>Lichtjaar</h1><p>Miljarden sterren, één oud schip en een bericht van iemand die al twaalf jaar weg is.</p><div id="startknoppen"></div><span id="lader"><i></i></span></div>
 <div id="draai"><svg viewBox="0 0 100 100" fill="none" stroke="#8ff5d2" stroke-width="4"><rect x="34" y="12" width="32" height="56" rx="6"/><path d="M14 74c10 18 50 22 68 4m0 0v-15m0 15H67" stroke-linecap="round"/></svg>Draai je telefoon een kwartslag. Een cockpit is breder dan hoog.<button id="tochstaand">Toch staand spelen</button></div>
+<script>
+addEventListener('error',()=>{const k=document.getElementById('startknoppen');if(k.children.length)return;let g;try{g=document.createElement('canvas').getContext('webgl2')}catch{}
+document.getElementById('lader').hidden=true;document.getElementById('draai').remove();k.textContent=g?'Het spel kon niet laden. Ververs de pagina om het opnieuw te proberen.':'Deze browser kan geen 3D tekenen (WebGL 2 ontbreekt). Probeer het in een recente versie van Chrome.'});
+</script>
 <script type="module" src="js/spel.js"></script>
 </body>
 </html>
