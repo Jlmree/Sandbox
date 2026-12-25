@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Lichtjaar</title>
+<meta name="description" content="Ruimtespel vanuit de cockpit: vlieg tussen miljarden sterren, land op planeten en rijd rond met je rover.">
+<meta name="theme-color" content="#07090c">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icoon-192.png"><link rel="apple-touch-icon" href="icoon-192.png">
+<style>
+@font-face{font-family:"Saira Condensed";font-weight:400;font-display:swap;src:url(lib/saira-condensed-latin-400-normal.woff2)}
+@font-face{font-family:"Saira Condensed";font-weight:500;font-display:swap;src:url(lib/saira-condensed-latin-500-normal.woff2)}
+@font-face{font-family:"Saira Condensed";font-weight:600;font-display:swap;src:url(lib/saira-condensed-latin-600-normal.woff2)}
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(lib/saira-condensed-latin-700-normal.woff2)}
+@font-face{font-family:Saira;font-weight:300;font-display:swap;src:url(lib/saira-latin-300-normal.woff2)}
+:root{--ink:#f1ece0;--zacht:#b9b5a9;--mint:#8ff5d2;--koraal:#ff6f4f;--zand:#ffb95e;--vlak:rgba(16,18,20,.94);--lijn:rgba(241,236,224,.2);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#07090c;color:var(--ink);font:500 16px/1.4 "Saira Condensed",system-ui,sans-serif;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas#beeld,canvas#hud,#vlak{position:fixed;inset:0;width:100%;height:100%}#hud{pointer-events:none}
+button{font:600 16px/1.1 "Saira Condensed",system-ui,sans-serif;color:var(--ink);background:rgba(20,24,26,.76);border:1.5px solid var(--lijn);border-radius:9px;min-height:44px;padding:6px 13px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.96)}button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:disabled{opacity:.42}
+.hoofd{background:var(--koraal);border-color:var(--koraal);color:#1a0c07}.aan{border-color:var(--mint);color:var(--mint)}
+[hidden]{display:none!important}
+#stuur>*{position:fixed;z-index:3}
+#opdracht{left:calc(10px + var(--l));top:10px;max-width:min(33vw,300px);text-align:left;display:flex;gap:8px;align-items:center;font-size:15px;font-weight:500;line-height:1.2}#opdracht i{flex:none;width:9px;height:9px;background:var(--koraal);transform:rotate(45deg)}
+#boven{right:calc(10px + var(--r));top:10px;display:flex;gap:6px}#boven button{padding:6px 10px;font-size:15px}
+#praat{left:calc(10px + var(--l));top:66px;width:min(33vw,300px);background:rgba(12,15,16,.84);border:1.5px solid var(--lijn);border-radius:9px;padding:7px 12px;font-size:16px;line-height:1.25;text-align:left;font-weight:400}#praat b{display:block;color:var(--zand);font-size:14px;font-weight:600}#praat em{float:right;font-style:normal;color:var(--mint);font-size:13px;margin-left:8px}
+#stok{width:118px;height:118px;border-radius:50%;border:1.5px solid rgba(241,236,224,.28);left:calc(26px + var(--l));bottom:20px;pointer-events:none;background:rgba(10,12,14,.16)}#stok i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(241,236,224,.3);border:1.5px solid rgba(241,236,224,.6)}
+#gas{right:calc(12px + var(--r));bottom:16px;width:54px;height:min(190px,48vh);border:1.5px solid rgba(241,236,224,.32);border-radius:12px;background:rgba(10,12,14,.42);touch-action:none}#gas i{position:absolute;left:4px;right:4px;bottom:4px;border-radius:8px;background:linear-gradient(#ffb95e,#a8542c);opacity:.72}#gas b{position:absolute;left:-5px;right:-5px;height:16px;margin-bottom:-8px;border-radius:5px;background:var(--ink)}#gas span{position:absolute;left:0;right:0;top:-21px;text-align:center;font-size:14px;color:var(--ink);text-shadow:0 1px 3px #000}#gas u{position:absolute;left:0;right:0;text-align:center;font-size:13px;text-decoration:none;pointer-events:none;text-shadow:0 1px 3px #000}
+#knoppen{right:calc(78px + var(--r));bottom:16px;display:flex;flex-direction:column;gap:7px;align-items:stretch;width:122px}
+#buik{border:2px solid rgba(241,236,224,.55);border-radius:8px;pointer-events:none}#buik span{position:absolute;left:6px;top:3px;font-size:13px;text-shadow:0 1px 3px #000}
+#zwart{position:fixed;inset:0;background:#040506;opacity:0;pointer-events:none;transition:opacity .45s;z-index:5}#zwart.dicht{opacity:1}
+#paneel{position:fixed;inset:0;z-index:8;background:var(--vlak);display:flex;flex-direction:column;padding:10px calc(14px + var(--r)) 10px calc(14px + var(--l))}
+#paneel header{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex:none}#paneel h2{margin:0 auto 0 0;font-size:25px;line-height:1.05;font-weight:700}#paneel h2 small{display:block;font-size:14px;font-weight:500;color:var(--zacht)}
+.tabs{display:flex;gap:6px}#lijf{flex:1;overflow-y:auto;touch-action:pan-y;min-height:0}
+.rij{display:flex;gap:10px;align-items:center;padding:7px 2px;border-top:1px solid var(--lijn)}.rij>div{flex:1;min-width:0}.rij b{font-size:18px;font-weight:600;line-height:1.15}.rij small{display:block;color:var(--zacht);font-size:15px;line-height:1.25}.rij .n{flex:none;width:auto;text-align:right;font-size:17px}.rij button{flex:none}.stip{flex:none;width:16px;height:16px;border-radius:50%}
+.kol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:26px;align-content:start}@media(max-width:620px){.kol{grid-template-columns:minmax(0,1fr)}}
+.verhaal{max-width:640px;font-size:19px;font-weight:400;line-height:1.42}.verhaal b{color:var(--zand);font-weight:600}
+#kaartvak{position:absolute;inset:0;touch-action:none}#kaartinfo{position:absolute;right:calc(12px + var(--r));bottom:12px;width:250px;background:rgba(14,17,19,.9);border:1.5px solid var(--lijn);border-radius:10px;padding:10px 12px}#kaartinfo b{font-size:21px;line-height:1.1}#kaartinfo p{margin:2px 0 8px;color:var(--zacht);font-size:15px;line-height:1.3}#kaartinfo button{width:100%;margin-top:6px}
+#titel{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:0 calc(34px + var(--r)) 26px calc(34px + var(--l));background:linear-gradient(78deg,rgba(4,6,8,.86),rgba(4,6,8,.1) 62%)}#titel h1{font:300 min(20vw,clamp(52px,12.5vh + 3vw,104px))/.95 "Saira","Saira Condensed",sans-serif;margin:0 0 6px;letter-spacing:-.02em}#titel p{margin:0 0 16px;font-size:19px;max-width:430px;line-height:1.32;font-weight:400}#titel div{display:flex;gap:10px;flex-wrap:wrap}#titel button{min-height:50px;font-size:19px;padding:8px 22px}
+#draai{position:fixed;inset:0;z-index:20;background:#07090c;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:30px;text-align:center;font-size:21px}#draai svg{width:84px}
+@media(orientation:portrait) and (max-width:800px){body:not(.staand) #draai{display:flex}#praat{width:84vw}#opdracht{top:auto;bottom:230px;max-width:46vw}}
+label.zet{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 2px;border-top:1px solid var(--lijn);font-size:18px;min-height:48px}label.zet input{width:26px;height:26px;accent-color:#8ff5d2}
+#lader{height:4px;width:min(320px,60vw);background:var(--lijn);border-radius:2px;margin-top:14px}#lader i{display:block;height:100%;width:0;background:var(--mint);border-radius:2px;transition:width .3s}
+</style>
+</head>
+<body>
+<canvas id="beeld"></canvas><canvas id="hud"></canvas><div id="vlak"></div>
+<div id="stuur" hidden>
+  <button id="opdracht"><i></i><span></span></button><div id="praat" hidden></div>
+  <div id="boven"><button data-p="kaart">Kaart</button><button data-p="stelsel">Stelsel</button><button data-p="log">Logboek</button><button data-p="menu">Menu</button></div>
+  <div id="stok"><i></i></div><div id="knoppen"></div><div id="gas"><span></span><i></i><b></b></div><div id="buik" hidden><span>Buikcamera</span></div>
+</div>
+<div id="zwart"></div>
+<div id="paneel" hidden><header></header><div id="lijf"></div></div>
+<div id="titel"><h1>Lichtjaar</h1><p>Miljarden sterren, één oud schip en een bericht van iemand die al twaalf jaar weg is.</p><div id="startknoppen"></div><span id="lader"><i></i></span></div>
+<div id="draai"><svg viewBox="0 0 100 100" fill="none" stroke="#8ff5d2" stroke-width="4"><rect x="34" y="12" width="32" height="56" rx="6"/><path d="M14 74c10 18 50 22 68 4m0 0v-15m0 15H67" stroke-linecap="round"/></svg>Draai je telefoon een kwartslag. Een cockpit is breder dan hoog.<button id="tochstaand">Toch staand spelen</button></div>
+<script type="module" src="js/spel.js"></script>
+</body>
+</html>
