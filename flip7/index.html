@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Flip 7 scorebord</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Onofficiële score-tracker voor het kaartspel Flip 7: tik de kaarten aan en de rondescore wordt uitgerekend.">
+<meta name="theme-color" content="#ffcb3d" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#21143b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffcb3d,#21143b);--ink:light-dark(#21143b,#fff4d9);
+  --panel:light-dark(#fffaf0,#33225a);--line:light-dark(#21143b26,#fff4d92b);
+  --soft:light-dark(#5a4d74,#c9bce6);--red:light-dark(#c92a2f,#ff8086);
+  --btn:light-dark(#21143b,#ffcb3d);--btnink:light-dark(#fff4d9,#21143b);
+  --bar:light-dark(#0b7f79,#3fd0c5);--card:#fffdf7}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:620px;margin:auto;padding:16px 16px 110px}
+h1,h2,h3,.num{font-family:"Lilita One",Rubik,system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px}h3{font-size:21px}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn{min-height:52px;padding:10px 18px;border-radius:14px;background:var(--btn);color:var(--btnink);font-weight:700;font-size:17px;width:100%}
+.btn:disabled{opacity:.45;cursor:default}
+.ghost{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);font-weight:500}
+.icon{width:44px;height:44px;border-radius:12px;font-size:22px;line-height:1;flex:none}
+.soft{color:var(--soft)}
+input{height:48px;border-radius:12px;border:2px solid var(--line);background:var(--panel);padding:0 14px;font-size:17px;width:100%}
+header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+header>div{flex:1}
+.foot{position:fixed;inset:auto 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg);z-index:2}
+.foot>*{max-width:588px;margin:auto;display:block}
+/* spelers */
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 12px;width:100%;text-align:left;background:var(--panel);border-radius:16px;padding:12px 14px}
+.row b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{font-size:14px;color:var(--soft);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .num{font-size:32px;min-width:58px;text-align:right}
+.chip{border-radius:10px;padding:5px 10px;font-weight:700;font-size:15px;white-space:nowrap;border:2px dashed var(--line)}
+.chip.ok{background:var(--bar);color:light-dark(#fff,#21143b);border-color:transparent}
+.chip.bust{color:var(--red);border:2px solid}
+.bar{grid-column:1/-1;height:8px;border-radius:9px;background:var(--line);overflow:hidden;display:flex;margin-top:6px}
+.bar i{background:var(--bar);transition:width .3s}.bar i+i{opacity:.45}
+.edit{display:flex;gap:6px;margin-bottom:8px}
+/* winnaar */
+.win{text-align:center;padding:18px 0 24px}
+.win .cards{display:flex;justify-content:center;margin-bottom:34px}
+.win .cards span{width:50px;height:70px;margin:0 -5px;border-radius:9px;background:var(--card);display:grid;place-items:center;font-size:32px;box-shadow:0 2px 6px #0004;animation:deal .5s backwards}
+@keyframes deal{from{transform:translateY(60px) rotateY(180deg);opacity:0}}
+.win h1{font-size:44px;overflow-wrap:anywhere}
+/* tabel */
+.scroll{overflow-x:auto;background:var(--panel);border-radius:16px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:center;padding:0 4px;border-bottom:1px solid var(--line);height:44px}
+th{font-weight:700;padding:0 8px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr:last-child>*{border:0}
+td button{width:100%;min-width:48px;height:44px;text-decoration:underline dotted;text-underline-offset:4px}
+/* invoer */
+dialog{border:0;padding:0;color:var(--ink);background:var(--bg);width:100%;max-width:620px;max-height:100dvh;margin:auto auto 0;border-radius:22px 22px 0 0;overflow:auto}
+dialog::backdrop{background:#120a24b3}
+.sheet{padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.top{display:flex;align-items:center;gap:8px}.top>div{flex:1}
+.top h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .num{font-size:46px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.mods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.c{height:60px;border-radius:12px;background:var(--card);color:var(--k);font:400 30px/1 "Lilita One",Rubik,sans-serif;box-shadow:0 2px 0 #0003;border:3px solid transparent}
+.mods .c{height:48px;font-size:20px;--k:#a34700}
+.c[aria-pressed=true]{background:var(--k);color:#fff;border-color:var(--ink);animation:flip .25s}
+.c:disabled{opacity:.35}
+@keyframes flip{from{transform:rotateY(180deg)}}
+.seven{grid-column:span 2;display:grid;align-content:center;justify-items:center;gap:6px;font-size:14px;font-weight:700}
+.seven div{display:flex;gap:4px}
+.seven i{width:11px;height:16px;border-radius:3px;border:2px solid var(--ink)}
+.seven i.on{background:var(--ink)}
+.calc{min-height:42px;font-size:15px}
+.warn{color:light-dark(#9c161b,#ffb0b4);font-weight:500}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.bustbtn{background:light-dark(#b92328,#ff8086);color:light-dark(#fff,#21143b)}
+.link{text-decoration:underline;min-height:44px;font-size:15px}
+#ask{max-width:380px;margin:auto;border-radius:22px;width:calc(100% - 32px)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<dialog id="sheet" aria-label="Score invoeren"></dialog>
+<dialog id="ask" aria-label="Bevestigen"></dialog>
+<script>
+{
+const KEY='flip7-score', $=s=>document.querySelector(s), app=$('#app'), sheet=$('#sheet'), ask=$('#ask');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const KL=['#5b5566','#8a5a00','#7a7000','#b3261e','#0b7285','#2b7a0b','#8b1fa9','#c2410c','#2f7d4f','#a8226b','#c92a2f','#1d4ed8','#5b34b5'];
+const MODS=[2,4,6,8,10];
+let S={players:[],target:200,rounds:[],cur:{},wins:{},playing:false,nid:1};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.players))S={...S,...o}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let setup=!S.playing;
+
+/* ---- telling: getallen, dan x2, dan plusjes, dan +15 ---- */
+const calc=e=>{
+  if(!e||e.bust)return 0;
+  if(e.man!=null)return e.man;
+  const n=e.c.reduce((a,b)=>a+b,0);
+  return n*(e.x?2:1)+e.m.reduce((a,b)=>a+b,0)+(e.c.length===7?15:0);
+};
+const isF7=e=>!!e&&!e.bust&&e.man==null&&e.c.length===7;
+const total=id=>S.rounds.reduce((a,r)=>a+calc(r[id]),0);
+const standings=()=>S.players.map(p=>({...p,t:total(p.id)})).sort((a,b)=>b.t-a.t);
+const winner=()=>{
+  if(!S.rounds.length||Object.keys(S.cur).length)return null;
+  const s=standings();
+  return s[0].t>=S.target&&s[0].t>(s[1]?.t??-1)?s[0]:null;
+};
+const tied=()=>{const s=standings();return S.rounds.length&&s.length>1&&s[0].t>=S.target&&s[0].t===s[1].t};
+
+/* ---- schermen ---- */
+const draw=()=>{setup?drawSetup():drawBoard();save()};
+
+function drawSetup(){
+  const mid=S.playing;
+  app.innerHTML=`<header><div><h1>${mid?'Spelers':'Flip 7 scorebord'}</h1></div></header>
+  <p style="margin-bottom:14px">${mid?'Namen aanpassen of iemand laten aanschuiven. Een nieuwe speler begint op 0.':'Wie doen er mee? Zet ze op volgorde van de tafel, met de klok mee. De bovenste deelt als eerste.'}</p>
+  <div>${S.players.map((p,i)=>`<div class="edit">
+    <input id="n${p.id}" data-name="${p.id}" value="${esc(p.name)}" maxlength="20" aria-label="Naam speler ${i+1}" autocomplete="off">
+    <button class="ghost icon" data-up="${p.id}" aria-label="${esc(p.name)} omhoog" ${i?'':'disabled style="opacity:.3"'}>↑</button>
+    <button class="ghost icon" data-del="${p.id}" aria-label="${esc(p.name)} verwijderen">×</button></div>`).join('')}</div>
+  <form id="add" class="edit"><input id="newname" maxlength="20" placeholder="Naam toevoegen" aria-label="Naam nieuwe speler" autocomplete="off" enterkeyhint="done"><button class="ghost" style="background:var(--panel)">Erbij</button></form>
+  <label style="display:flex;align-items:center;gap:12px;margin-top:20px"><span style="flex:1">Spelen tot</span><input id="target" type="number" inputmode="numeric" min="50" max="999" value="${S.target}" style="width:100px;text-align:center"><span>punten</span></label>
+  <div class="foot"><button class="btn" id="go" ${S.players.length<2?'disabled':''}>${S.players.length<2?'Voeg minstens 2 spelers toe':mid?'Terug naar het spel':'Beginnen'}</button></div>`;
+  $('#add').onsubmit=e=>{e.preventDefault();addName();$('#newname').focus()};
+  $('#target').onchange=e=>{S.target=Math.min(999,Math.max(50,Math.round(+e.target.value)||200));e.target.value=S.target;save()};
+  $('#go').onclick=()=>{addName();S.playing=true;setup=false;scrollTo(0,0);draw();awake()};
+  app.querySelectorAll('[data-name]').forEach(i=>i.onchange=()=>{
+    const p=S.players.find(p=>p.id==i.dataset.name),v=i.value.trim();
+    if(v&&!dup(v,p.id)){if(S.wins[p.name]){S.wins[v]=S.wins[p.name];delete S.wins[p.name]}p.name=v}
+    i.value=p.name;save()});
+  app.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const i=S.players.findIndex(p=>p.id==b.dataset.up);S.players.splice(i-1,0,...S.players.splice(i,1));draw()});
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    const p=S.players.find(p=>p.id==b.dataset.del);
+    const rm=()=>{S.players=S.players.filter(q=>q!==p);delete S.cur[p.id];S.rounds.forEach(r=>delete r[p.id]);draw()};
+    S.rounds.length||S.cur[p.id]?confirmBox(`${p.name} verwijderen?`,'De punten van deze speler verdwijnen ook.','Verwijderen',rm):rm()});
+}
+const dup=(n,id)=>S.players.some(p=>p.id!==id&&p.name.toLowerCase()===n.toLowerCase());
+function addName(){
+  const f=$('#newname');let v=f.value.trim();if(!v)return;
+  if(dup(v)){let i=2;while(dup(v+' '+i))i++;v+=' '+i}
+  S.players.push({id:S.nid++,name:v});draw();
+}
+
+function drawBoard(){
+  const w=winner(),st=standings(),nr=S.rounds.length+1,left=S.players.filter(p=>!S.cur[p.id]).length;
+  const dealer=S.players[S.rounds.length%S.players.length];
+  const order=w?st:S.players;
+  const wins=n=>{const k=(S.wins[n]||0);return k?`${k}× gewonnen`:''};
+  app.innerHTML=(w?`<section class="win"><div class="cards" aria-hidden="true">${[1,3,5,7,9,10,12].map((n,i)=>`<span class="num" style="color:${KL[n]};rotate:${(i-3)*7}deg;translate:0 ${(i-3)**2*2}px;animation-delay:${i*70}ms">${n}</span>`).join('')}</div>
+    <h1>${esc(w.name)} wint!</h1><p style="margin-top:8px">Met ${w.t} punten na ${S.rounds.length} ${S.rounds.length>1?'rondes':'ronde'}</p></section>`
+  :`<header><div><h1 style="white-space:nowrap">Ronde ${nr}</h1></div>
+    <button class="ghost" id="people">Spelers</button><button class="ghost" id="restart">Opnieuw</button></header><p style="margin:-6px 0 14px">${esc(dealer.name)} deelt. Spelen tot ${S.target}.</p>
+    ${tied()?`<p style="margin-bottom:12px"><b>Gelijkspel bovenaan.</b> Speel nog een ronde om te beslissen.</p>`:''}`)
+  +`<div class="rows">${order.map(p=>{
+    const t=total(p.id),e=S.cur[p.id],s=calc(e),rank=1+st.filter(q=>q.t>t).length,pc=v=>Math.min(100,Math.max(0,v/S.target*100));
+    const sub=[S.rounds.length?rank+'e plek':'',wins(p.name)].filter(Boolean).join(', ')||'Nog geen punten';
+    const inner=`<span><b style="display:block">${esc(p.name)}</b><small>${sub}</small></span>
+      ${w?'<span></span>':`<span class="chip ${e?(e.bust?'bust':'ok'):''}">${e?(e.bust?'Bust':isF7(e)?'Flip 7 +'+s:'+'+s):'Invullen'}</span>`}
+      <span class="num">${t}</span><span class="bar"><i style="width:${pc(t)}%"></i><i style="width:${pc(t+s)-pc(t)}%"></i></span>`;
+    return w?`<div class="row">${inner}</div>`:`<button class="row" data-p="${p.id}">${inner}</button>`}).join('')}</div>`
+  +(S.rounds.length?`<h3 style="margin-top:26px">Vorige rondes</h3><p style="font-size:15px">Foutje? Tik op een score om hem te verbeteren.</p>
+    <div class="scroll"><table><thead><tr><th scope="col">#</th>${S.players.map(p=>`<th scope="col">${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+    ${S.rounds.map((r,i)=>`<tr><th scope="row">${i+1}</th>${S.players.map(p=>`<td><button data-r="${i}" data-q="${p.id}" aria-label="Ronde ${i+1}, ${esc(p.name)}: verbeteren">${r[p.id]?(r[p.id].bust?'Bust':calc(r[p.id])+(isF7(r[p.id])?' ★':'')):'–'}</button></td>`).join('')}</tr>`).reverse().join('')}</tbody></table></div>`:'')
+  +`<div class="foot">${w?'<button class="btn" id="again">Nieuw potje</button>':`<button class="btn" id="end" ${left?'disabled':''}>${left?`Nog ${left} ${left>1?'spelers':'speler'} invullen`:`Ronde ${nr} afsluiten`}</button>`}</div>`;
+  app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openSheet(+b.dataset.p,null));
+  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>openSheet(+b.dataset.q,+b.dataset.r));
+  if(w){$('#again').onclick=()=>{S.wins[w.name]=(S.wins[w.name]||0)+1;fresh()};return}
+  $('#people').onclick=()=>{setup=true;scrollTo(0,0);draw()};
+  $('#restart').onclick=()=>confirmBox('Opnieuw beginnen?','Alle punten van dit potje gaan weg. De spelers blijven staan.','Opnieuw beginnen',fresh);
+  $('#end').onclick=()=>{S.rounds.push(S.cur);S.cur={};draw();scrollTo(0,0)};
+}
+function fresh(){S.rounds=[];S.cur={};S.playing=false;setup=true;scrollTo(0,0);draw()}
+
+function confirmBox(t,d,ok,fn){
+  ask.innerHTML=`<div class="sheet"><h2>${esc(t)}</h2><p>${esc(d)}</p><button class="btn bustbtn" id="yes">${esc(ok)}</button><button class="ghost" id="no">Annuleren</button></div>`;
+  $('#yes').onclick=()=>{ask.close();fn()};$('#no').onclick=()=>ask.close();ask.showModal();
+}
+
+/* ---- kaarten invoeren ---- */
+function openSheet(pid,ri){
+  const R=ri==null?S.cur:S.rounds[ri],p=S.players.find(p=>p.id===pid),old=R[pid];
+  const d=old&&!old.bust?{c:[...old.c],m:[...old.m],x:old.x,man:old.man??null}:{c:[],m:[],x:false,man:null};
+  const others=S.players.filter(q=>q.id!==pid&&R[q.id]&&!R[q.id].bust&&R[q.id].man==null);
+  const i0=S.players.indexOf(p);
+  const next=ri==null?[...S.players.slice(i0+1),...S.players.slice(0,i0)].find(q=>!S.cur[q.id]):null;
+  const warnings=()=>{
+    const w=[],full=(label,max,has)=>{const o=others.filter(has);if(o.length>=max)w.push(max===1?`De ${label} ligt al bij ${o[0].name}.`:`Alle ${max} kaarten met een ${label} liggen al bij anderen.`)};
+    if(d.man!=null)return w;
+    d.c.forEach(n=>full(n,Math.max(1,n),q=>R[q.id].c.includes(n)));
+    d.m.forEach(n=>full('+'+n,1,q=>R[q.id].m.includes(n)));
+    if(d.x)full('x2',1,q=>R[q.id].x);
+    const f=others.find(q=>isF7(R[q.id]));if(f&&isF7(d))w.push(`${f.name} had deze ronde al Flip 7.`);
+    return w;
+  };
+  const store=e=>{R[pid]=e;draw();next?openSheet(next.id,null):sheet.close()};
+  const manual=()=>d.man!=null;
+  sheet.innerHTML=`<div class="sheet">
+    <div class="top"><div><h2>${esc(p.name)}</h2><p style="font-size:15px">Ronde ${ri==null?S.rounds.length+1:ri+1}${ri==null?'':' verbeteren'}</p></div><span class="num" id="sum" aria-live="polite"></span><button class="icon" id="x" aria-label="Sluiten">×</button></div>
+    <div id="cards" class="sheet" style="padding:0">
+      <div class="grid">${KL.map((k,n)=>`<button class="c" data-c="${n}" style="--k:${k}">${n}</button>`).join('')}<div class="seven"><div>${'<i></i>'.repeat(7)}</div><span id="cnt"></span></div></div>
+      <div class="mods">${MODS.map(n=>`<button class="c" data-m="${n}">+${n}</button>`).join('')}<button class="c" data-x style="--k:#0b6e69">x2</button></div>
+    </div>
+    <label id="manbox">Punten van deze ronde<input id="man" type="number" inputmode="numeric" min="0" max="171"></label>
+    <div class="calc" id="calc"></div>
+    <div class="two"><button class="btn bustbtn" id="bust">Bust</button><button class="btn" id="ok"></button></div>
+    <button class="link" id="mode"></button></div>`;
+  const upd=()=>{
+    const s=calc(d),f=isF7(d),n=d.c.reduce((a,b)=>a+b,0),bad=manual()&&!(Number.isInteger(d.man)&&d.man>=0&&d.man<=171);
+    $('#cards').hidden=manual();$('#manbox').hidden=!manual();
+    $('#mode').textContent=manual()?'Toch kaarten aantikken':'Punten zelf intypen';
+    $('#sum').textContent=bad?'–':s;
+    sheet.querySelectorAll('[data-c]').forEach(b=>{const on=d.c.includes(+b.dataset.c);b.setAttribute('aria-pressed',on);b.disabled=!on&&d.c.length===7});
+    sheet.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',d.m.includes(+b.dataset.m)));
+    $('[data-x]').setAttribute('aria-pressed',d.x);
+    sheet.querySelectorAll('.seven i').forEach((i,k)=>i.classList.toggle('on',k<d.c.length));
+    $('#cnt').textContent=f?'Flip 7!':d.c.length+' van 7';
+    const parts=[];
+    if(!manual()&&(d.c.length||d.m.length||d.x)){parts.push(d.x?`${n} x 2`:n);d.m.forEach(m=>parts.push(m));if(f)parts.push('15 bonus')}
+    $('#calc').innerHTML=(bad?'<p class="warn">Vul een heel getal in van 0 tot en met 171.</p>':'')+(parts.length>1||d.x?`<p>${parts.join(' + ')} = <b>${s}</b></p>`:!manual()&&!parts.length?'<p>Tik de kaarten aan die voor je liggen.</p>':'')+warnings().map(w=>`<p class="warn">${esc(w)} Klopt dit?</p>`).join('');
+    $('#ok').disabled=bad;
+    $('#ok').textContent=next?`Opslaan, door naar ${next.name}`:'Opslaan';
+  };
+  const tog=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);a.sort((x,y)=>x-y)};
+  sheet.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{tog(d.c,+b.dataset.c);upd()});
+  sheet.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{tog(d.m,+b.dataset.m);upd()});
+  $('[data-x]').onclick=()=>{d.x=!d.x;upd()};
+  $('#x').onclick=()=>sheet.close();
+  $('#bust').onclick=()=>store({c:[],m:[],x:false,man:null,bust:true});
+  $('#ok').onclick=()=>store({...d,bust:false});
+  $('#man').oninput=e=>{d.man=e.target.value===''?NaN:+e.target.value;upd()};
+  $('#mode').onclick=()=>{if(manual())d.man=null;else{d.man=calc(d);$('#man').value=d.man}upd();if(manual())$('#man').select()};
+  if(manual())$('#man').value=d.man;
+  upd();
+  if(!sheet.open)sheet.showModal();
+  sheet.scrollTop=0;
+}
+sheet.onclick=e=>{if(e.target===sheet)sheet.close()};
+
+/* scherm aan houden tijdens het spelen */
+let lock;async function awake(){try{if(S.playing&&!document.hidden&&(!lock||lock.released))lock=await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',awake);document.addEventListener('click',awake);
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+draw();
+}
+</script>
+</body>
+</html>
