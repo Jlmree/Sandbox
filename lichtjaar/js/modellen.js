@@ -2,8 +2,8 @@
 import { THREE, V, Bouw, balk, slijtage, afgerond } from './bouw.js';
 import { rng } from './wereld.js';
 const PI = Math.PI; let mats;
-function M() { if (mats) return mats; const m = (k, r, me, map) => new THREE.MeshStandardMaterial({ color: k, roughness: r, metalness: me, ...(map && { map }) }), l = slijtage(21, '#c4c0b6', 'rgba(60,55,50,.8)', 256);
-  mats = { wit: m('#e4ded0', .55, .15, l), oranje: m('#d2562c', .55, .15, l), donker: m('#4b4f54', .6, .5, l), alu: m('#b9b6ae', .38, .85, l), rubber: m('#26272a', .92, 0), glas: m('#10202c', .08, .7), goud: m('#d8a94a', .3, .9, l), licht: new THREE.MeshBasicMaterial() }; for (const k in mats) mats[k].vertexColors = true; return mats; }
+function M() { if (mats) return mats; const m = (k, r, me, map) => new THREE.MeshStandardMaterial({ color: k, roughness: r, metalness: me, ...(map && { map }) }), l = slijtage(21, '#b3ada0', 'rgba(60,55,50,.8)', 512, 1.3);
+  mats = { wit: m('#d3cab8', .7, .15, l), oranje: m('#b34a28', .7, .15, l), donker: m('#4b4f54', .6, .5, l), alu: m('#b9b6ae', .38, .85, l), rubber: m('#26272a', .92, 0), glas: m('#10202c', .08, .7), goud: m('#d8a94a', .3, .9, l), licht: new THREE.MeshBasicMaterial() }; for (const k in mats) mats[k].vertexColors = true; return mats; }
 
 export function schip() { // lengte ~22 m, neus naar -Z, onderkant poten op y=0
   const m = M(), B = new Bouw(), y0 = 3.6, sp = f => { f(1); f(-1); };
@@ -16,6 +16,9 @@ export function schip() { // lengte ~22 m, neus naar -Z, onderkant poten op y=0
   B.buis(m.alu, .14, .18, 2.6, [0, 1.5, -5.6], [.15, 0, 0], null, 10); B.buis(m.donker, .65, .75, .22, [0, .12, -5.8], [0, 0, 0], null, 14); B.doos(m.donker, 1.8, .12, 4.4, [0, 1.35, 1.2], [.6, 0, 0]); for (let i = 0; i < 9; i++) B.doos(m.alu, 1.6, .06, .12, [0, .3 + i * .27, -.6 + i * .4], [.6, 0, 0]);
   B.buis(m.alu, .03, .03, 2.4, [.9, y0 + 2.6, 4], [0, 0, .1], null, 5); return B.klaar();
 }
+let J; export function jager() { // piratenschip: hoekig, scheef en opgelapt
+  if (J) return J.clone(); const m = M(), B = new Bouw(), sp = f => { f(1); f(-1); }; B.doos(m.donker, 3.4, 2.2, 15, [0, 0, 0]); B.doos(m.oranje, 2.2, 1.2, 6, [.3, 1.4, 2.4], [.08, .05, .05]); B.voeg(m.donker, new THREE.ConeGeometry(2, 7, 5), [0, -.1, -10.5], [-PI / 2, 0, 0], [1, 1, .6]); B.voeg(m.licht, afgerond(1.5, .22, .3), [0, .8, -6.9], [0, 0, 0], 1, '#ff3c1e');
+  sp(z => { B.doos(m.donker, 9, .35, 4.6, [z * 5.4, -.3, 2.8], [0, z * -.42, z * -.24]); B.doos(m.alu, 5, .5, .7, [z * 5, -.2, .4], [0, z * -.42, z * -.24]); B.buis(m.alu, .28, .28, 8, [z * 8.8, -1.4, -.6], [PI / 2, 0, 0], null, 8); B.buis(m.donker, 1.3, 1, 5, [z * 2.3, .3, 6.8], [PI / 2, 0, 0], null, 12); B.voeg(m.licht, new THREE.CircleGeometry(.95, 14), [z * 2.3, .3, 9.4], [0, 0, 0], 1, '#ff9a4a'); }); B.doos(m.wit, 1.6, 3.4, .3, [-1.4, 2.4, 5], [.3, 0, .2]); J = B.klaar(); return J.clone(); }
 export function rover() {
   const m = M(), g = new THREE.Group(), B = new Bouw(); B.doos(m.wit, 1.7, .42, 3, [0, .95, 0]); B.doos(m.oranje, 1.74, .16, 2.2, [0, 1.2, .1]); B.doos(m.donker, 1.3, .3, 3.4, [0, .7, 0]);
   const c = [[-.8, 1.2, -1.1], [-.72, 1.75, -.85], [-.66, 2.15, -.1], [-.7, 2.05, .8], [-.8, 1.2, 1.2]]; B.voeg(m.alu, balk(c, .04, .04, 18, V(1, 0, 0))); B.voeg(m.alu, balk(c.map(p => [-p[0], p[1], p[2]]), .04, .04, 18, V(1, 0, 0))); for (const [x, y, z] of [[.72, 1.75, -.85], [.66, 2.15, -.1], [.7, 2.05, .8]]) B.buis(m.alu, .04, .04, x * 2, [0, y, z], [0, 0, PI / 2], null, 8);

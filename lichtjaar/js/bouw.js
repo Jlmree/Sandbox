@@ -34,12 +34,15 @@ export function balk(pt, b, h, n = 20, op = V(0, 0, 1)) {
 }
 export function doek(w, h, f, herhaal = 0) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (herhaal) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(herhaal); } return t; }
 // versleten lak: krassen, vlekken en stof
-export function slijtage(seed, basis, kras, n = 512) {
+export function slijtage(seed, basis, kras, n = 512, vuil = 0) {
   const r = rng(seed); return doek(n, n, c => {
     c.fillStyle = basis; c.fillRect(0, 0, n, n);
     for (let i = 0; i < 260; i++) { const x = r() * n, y = r() * n, R = 8 + r() * 70, g = c.createRadialGradient(x, y, 0, x, y, R), a = (r() * .1).toFixed(3); g.addColorStop(0, r() < .5 ? `rgba(0,0,0,${a})` : `rgba(255,245,225,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - R, y - R, 2 * R, 2 * R); }
     for (let i = 0; i < 5000; i++) { c.fillStyle = r() < .5 ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.07)'; c.fillRect(r() * n, r() * n, 1.4, 1.4); }
     c.lineCap = 'round'; for (let i = 0; i < 150; i++) { const x = r() * n, y = r() * n, h = r() * 6.3, l = 4 + r() * r() * 90; c.strokeStyle = r() < .6 ? kras : 'rgba(0,0,0,.25)'; c.globalAlpha = .1 + r() * .4; c.lineWidth = .4 + r() * .9; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(h) * l, y + Math.sin(h) * l); c.stroke(); } c.globalAlpha = 1;
+    // afgebladderde lak met roest eronder, uitgelopen strepen en vet
+    for (let i = 0; i < 46 * vuil; i++) { const x = r() * n, y = r() * n, R = 3 + r() * r() * 30; c.beginPath(); for (let k = 0; k < 11; k++) { const h = k / 11 * 6.283, q = R * (.5 + r() * .7); c.lineTo(x + Math.cos(h) * q, y + Math.sin(h) * q); } c.closePath(); c.fillStyle = r() < .55 ? '#6e3d22' : r() < .5 ? '#4a3a30' : '#a9a296'; c.fill(); c.strokeStyle = 'rgba(20,14,10,.55)'; c.lineWidth = 1.2; c.stroke(); if (r() < .6) { const g = c.createLinearGradient(0, y, 0, y + R * 5); g.addColorStop(0, 'rgba(100,50,22,.55)'); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(x - R * .3, y, R * (.2 + r() * .5), R * 5); } }
+    for (let i = 0; i < 26 * vuil; i++) { const x = r() * n, y = r() * n, R = 20 + r() * 80, g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, `rgba(12,9,6,${.2 + r() * .3})`); g.addColorStop(1, 'transparent'); c.fillStyle = g; c.fillRect(x - R, y - R, 2 * R, 2 * R); }
   }, 1);
 }
 export { THREE, V };

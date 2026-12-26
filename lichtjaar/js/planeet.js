@@ -56,7 +56,7 @@ class Knoop {
 export class Nabij {
   constructor(scene, werkers) {
     this.scene = scene; this.werkers = werkers; this.b = null; this.det = detailTex(); this.g = new THREE.Group(); scene.add(this.g); this.kw = 1.9; this.klaar = false;
-    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) } };
+    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
     const terr = lucht => new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 5, LUCHT: lucht ? 1 : 0 },
       vertexShader: `${LUCHT_GLSL}
@@ -69,7 +69,7 @@ export class Nabij {
             vIn=vec3(0.); vTr=vec3(1.); vZ=vec3(1.);
           #endif
           gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `uniform sampler2D uDet; uniform vec3 uZon,uZonK,uBeta,uVloei; uniform float uTijd,uLava,uI; uniform vec4 uSchip,uLamp; uniform vec3 uLampD;
+      fragmentShader: `uniform sampler2D uDet; uniform vec3 uZon,uZonK,uBeta,uVloei; uniform float uTijd,uLava,uI; uniform vec4 uSchip,uLamp,uMist; uniform vec3 uLampD;
         varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; ${TOON}
         void main(){ float L=length(vP); vec3 v=-vP/L, op=normalize(vOp), n=normalize(vN); float nat=1.-vK.a;
           vec3 t1=normalize(cross(vec3(.31,.95,.07),op)), t2=cross(op,t1);
@@ -80,7 +80,7 @@ export class Nabij {
             vec2 g=(texture2D(uDet,vUv/13.2+uTijd*vec2(.013,.02)).rg-.5)*fa*.5+(texture2D(uDet,vUv/99.-uTijd*vec2(.006,.003)).rg-.5)*fb*.34+(texture2D(uDet,vUv/1320.+uTijd*.0008).rg-.5)*fc*.12;
             n=normalize(op+t1*g.x+t2*g.y); vec3 h=normalize(v+uZon); float ruw=mix(420.,60.,1.-fb); glans=pow(max(dot(n,h),0.),ruw)*mix(5.,1.1,1.-fb);
           } else {
-            vec2 g=(a.rg-.5)*fa*.95+(b.rg-.5)*fb*.75+(c.rg-.5)*fc*.4; n=normalize(n+t1*g.x+t2*g.y);
+            vec2 g=(a.rg-.5)*fa*1.3+(b.rg-.5)*fb*1.05+(c.rg-.5)*fc*.6; n=normalize(n+t1*g.x+t2*g.y);
             k*=mix(1.,.52+.96*a.b,fa*.75)*mix(1.,.62+.76*b.b,fb*.8)*mix(1.,.7+.6*c.a,fc*.7); k=mix(k,k*vec3(1.12,1.,.86),(b.a-.5)*fb);
             if(uLava>.5){ float q=clamp(nat*1.5-.18+(b.b-.5)*nat*1.1*fb+(a.b-.5)*nat*.5*fa,0.,1.); q*=q; em=mix(vec3(.55,.04,.004),vec3(3.4,1.05,.14),q)*q*(1.05+.2*sin(uTijd*.7+c.b*20.)); k*=1.-q; }
           }
@@ -95,17 +95,18 @@ export class Nabij {
           if(uLava<.5&&nat>.5){ float f=.02+.98*pow(1.-max(dot(v,mix(op,n,.6)),0.),5.); c0=mix(c0,(lk*1.2+.15)*smoothstep(-.2,.4,hor)*uI*.09*uZonK,f*.85)+glans*zl*smoothstep(-.02,.1,hor); }
           if(uLamp.w>0.){ vec3 q=vP-uLamp.xyz; float l=length(q); q/=l; c0+=k*vec3(1.,.93,.8)*uLamp.w*smoothstep(.72,.95,dot(q,uLampD))*max(dot(n,-q)+.12,0.)*26./(9.+l*l*.028); }
           if(uSchip.w>0.){ vec3 q=vP-uSchip.xyz; q-=uZon*dot(q,uZon); float s=length(q)/uSchip.w; c0*=mix(.34,1.,smoothstep(.55,1.05,s)); }
-          c0=c0*vTr+vIn*uZonK; gl_FragColor=vec4(toon(c0),1.); }`,
+          c0=c0*vTr+vIn*uZonK; c0=mix(uMist.rgb,c0,exp(-L*uMist.w)); gl_FragColor=vec4(toon(c0),1.); }`,
     });
     this.mat = [terr(false), terr(true)];
     // lucht: één driehoek over het hele scherm, vóór het terrein getekend
     this.lucht = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 9 }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
       vertexShader: `uniform mat4 uIv; uniform vec2 uProj; varying vec3 vD; void main(){ vD=(uIv*vec4(position.xy*uProj,-1.,0.)).xyz; gl_Position=vec4(position.xy,.5,1.); }`,
-      fragmentShader: `${LUCHT_GLSL} ${TOON} uniform vec3 uZonK; varying vec3 vD;
+      fragmentShader: `${LUCHT_GLSL} ${TOON} uniform vec3 uZonK; uniform vec4 uMist; varying vec3 vD;
         void main(){ vec3 d=normalize(vD); vec2 s=bol(uCam,d,1.+6.5*uH); float a=max(s.x,0.); if(s.y<=a) discard;
           vec2 g=bol(uCam,d,.9995); float b=s.y; if(g.x>0.&&g.y>g.x) b=g.x; vec3 tr; vec3 c=lucht(uCam,d,a,b,tr)*uZonK;
           float mu=dot(d,uZon); if(g.x<=0.||g.y<g.x) c+=tr*uZonK*(smoothstep(.99985,.99993,mu)*30.+.22*pow(max(mu,0.),900.))*smoothstep(0.,.02,tr.r+tr.g)*step(length(uCam),1.+6.*uH);
+          float mi=1.-exp(-uMist.w*mix(5200.,900.,clamp(dot(d,normalize(uCam))*1.6,0.,1.))); c=mix(c,uMist.rgb,mi); tr*=1.-mi;
           c=toon(c); float h=max(c.r,max(c.g,c.b)); float t=dot(tr,vec3(.33))*pow(1.-h,2.2);
           gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)-.5)/255.,t); }`,
     })); this.lucht.frustumCulled = false; this.luchtScene = new THREE.Scene(); this.luchtScene.add(this.lucht);

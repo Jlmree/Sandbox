@@ -94,9 +94,9 @@ export function maakTerrein(b) {
   const fijn = (x, y, z, st, ruw) => {
     let h = 0, k;
     if (st < 1500) { k = R / 1700; h += 85 * fbm(x * k, y * k, z * k, st > 400 ? 2 : 4) * ruw; }
-    if (st < 200) { k = R / 210; h += 7 * n(x * k, y * k, z * k) * (.35 + ruw); }
-    if (st < 40) { k = R / 47; h += 1.1 * n(x * k, y * k, z * k); }
-    if (st < 10) { k = R / 11; h += .16 * n(x * k, y * k, z * k); }
+    if (st < 200) { k = R / 210; h += 9 * n(x * k, y * k, z * k) * (.35 + ruw); }
+    if (st < 40) { k = R / 47; h += 1.75 * n(x * k, y * k, z * k); }
+    if (st < 10) { k = R / 11; h += .27 * n(x * k, y * k, z * k); }
     return h;
   };
   function ruwHoogte(x, y, z, st) {
@@ -107,7 +107,8 @@ export function maakTerrein(b) {
       const l = c - zee, land = glad(-.01, .05, l);
       const berg = glad(.04, .3, l + .12 * n(x * 5, y * 5, z * 5));
       let h = l * (l < 0 ? 2600 : 1500);
-      if (berg > 0) { const k = kam(wx * 8, wy * 8, wz * 8, st > 900 ? 4 : 7); h += k * k * A * berg * 1.6; }
+      if (berg > 0) { const k = kam(wx * 8, wy * 8, wz * 8, st > 900 ? 4 : 7); h += k * k * A * berg * 2.05; }
+      if (l > .03) h -= Math.pow(1 - Math.abs(n(wx * 15, wy * 15, wz * 15)), 22) * A * .13 * glad(.03, .12, l);
       return h + land * fijn(x, y, z, st, .15 + .85 * Math.max(vlak, berg * .8)) + land * 3;
     }
     if (S === 'woest') {
@@ -116,13 +117,15 @@ export function maakTerrein(b) {
       const m = glad(-.05, .25, n(x * 3.1, y * 3.1, z * 3.1));
       let h = c * 1300 + tafel * A * .55 * m;
       if (st < 260) { const k = R / 520, q = n(x * k * .35, y * k * .35, z * k * .35); let d = 1 - Math.abs(n(x * k + q, y * k * .45, z * k + q)); h += d * d * 26 * (1 - m); }
-      return h + fijn(x, y, z, st, .12 + .4 * m);
+      h -= Math.pow(1 - Math.abs(n(wx * 12, wy * 12, wz * 12)), 16) * A * .3; h += Math.pow(Math.max(0, n(x * 60, y * 60, z * 60)), 3) * 420 * m;
+      return h + fijn(x, y, z, st, .2 + .55 * m);
     }
     if (S === 'ijs') {
       const s1 = 1 - Math.abs(n(wx * 9, wy * 9, wz * 9)), s2 = 1 - Math.abs(n(wx * 27, wy * 27, wz * 27));
       let h = c * 900 + kam(wx * 6, wy * 6, wz * 6, 6) * A * .5 * glad(0, .3, c);
       h -= Math.pow(s1, 26) * 420 + Math.pow(s2, 22) * 130;
-      return h + fijn(x, y, z, st, .1 + .5 * vlak);
+      h += Math.pow(Math.max(0, n(x * 70, y * 70, z * 70)), 4) * 700;
+      return h + fijn(x, y, z, st, .18 + .6 * vlak);
     }
     if (S === 'lava') {
       const k = kam(wx * 7, wy * 7, wz * 7, st > 900 ? 4 : 7);
@@ -135,7 +138,8 @@ export function maakTerrein(b) {
     h += krater(x * 3.1, y * 3.1, z * 3.1) * A * 1.1 + krater(x * 9.7 + 40, y * 9.7, z * 9.7) * A * .38;
     if (st < 1500) h += krater(x * 34 + 9, y * 34, z * 34) * A * .1;
     if (st < 250) { const k = R / 520; h += krater(x * k + 77, y * k, z * k) * 60; }
-    return h + fijn(x, y, z, st, .1 + .35 * vlak);
+    h -= Math.pow(1 - Math.abs(n(wx * 8, wy * 8, wz * 8)), 24) * A * .22;
+    return h + fijn(x, y, z, st, .18 + .5 * vlak);
   }
   const vloei = nat || S === 'lava';
   const hoogte = (x, y, z, st = 0) => { const h = ruwHoogte(x, y, z, st); return vloei && h < 0 ? 0 : h; };

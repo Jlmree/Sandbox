@@ -16,7 +16,7 @@
 :root{--ink:#f1ece0;--zacht:#b9b5a9;--mint:#8ff5d2;--koraal:#ff6f4f;--zand:#ffb95e;--vlak:rgba(16,18,20,.94);--lijn:rgba(241,236,224,.2);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#07090c;color:var(--ink);font:500 16px/1.4 "Saira Condensed",system-ui,sans-serif;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas#beeld,canvas#hud,#vlak{position:fixed;inset:0;width:100%;height:100%}#hud{pointer-events:none}
+canvas#beeld,canvas#hud,#vlak{position:fixed;inset:0;width:100%;height:100%}#hud,#rand,#pijn{pointer-events:none}#rand,#pijn{position:fixed;inset:0;z-index:1}#rand{background:radial-gradient(ellipse at 50% 45%,transparent 42%,rgba(6,4,2,.5) 74%,#040302 100%)}#pijn{opacity:0;background:radial-gradient(ellipse at 50% 45%,transparent 40%,rgba(170,24,6,.75) 100%)}
 button{font:600 16px/1.1 "Saira Condensed",system-ui,sans-serif;color:var(--ink);background:rgba(20,24,26,.76);border:1.5px solid var(--lijn);border-radius:9px;min-height:44px;padding:6px 13px;cursor:pointer;touch-action:manipulation}
 button:active{transform:scale(.96)}button:focus-visible{outline:2px solid var(--mint);outline-offset:2px}button:disabled{opacity:.42}
 .hoofd{background:var(--koraal);border-color:var(--koraal);color:#1a0c07}.aan{border-color:var(--mint);color:var(--mint)}
@@ -45,7 +45,7 @@ label.zet{display:flex;justify-content:space-between;align-items:center;gap:12px
 </style>
 </head>
 <body>
-<canvas id="beeld"></canvas><canvas id="hud"></canvas><div id="vlak"></div>
+<canvas id="beeld"></canvas><canvas id="hud"></canvas><div id="rand"></div><div id="pijn"></div><div id="vlak"></div>
 <div id="stuur" hidden>
   <button id="opdracht"><i></i><span></span></button><div id="praat" hidden></div>
   <div id="boven"><button data-p="kaart">Kaart</button><button data-p="stelsel">Stelsel</button><button data-p="log">Logboek</button><button data-p="menu">Menu</button></div>
