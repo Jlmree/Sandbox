@@ -115,7 +115,7 @@ export function maakTerrein(b) {
     const c = fbm(wx * 1.6, wy * 1.6, wz * 1.6, 5), vlak = glad(-.25, .45, n(x * 11, y * 11, z * 11)), e = f => erosie(wx * f * F0 + 7, wy * f * F0, wz * f * F0, oct(st));
     if (nat) {
       const l = c - zee, land = glad(-.005, .06, l), berg = glad(.02, .32, l + .2 * n(x * 3.7, y * 3.7, z * 3.7)) * (V.berg ?? 1);
-      let h = l * (l < 0 ? 2600 : 620); if (berg > 0) h += (e(5.2) + .62) * A * .62 * berg * (.35 + .65 * berg);
+      let h = l * (l < 0 ? 2600 : 620); if (berg > 0) { let v = e(5.2) + .62; if (v > .62) v = .62 + (v - .62) * .5; h += v * A * .68 * berg * (.35 + .65 * berg); }
       if (l > .02) h -= Math.pow(1 - Math.abs(n(wx * 9 * F0, wy * 9 * F0, wz * 9 * F0)), 14) * 190 * land * (V.rivier ?? 1);
       return h + land * fijn(x, y, z, st, .22 + .6 * Math.max(vlak * .6, berg)) + land * 5;
     }

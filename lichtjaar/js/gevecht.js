@@ -25,7 +25,7 @@ export class Gevecht {
     const G = this.G; if (this.actief || G.modus !== 'vlucht' || G.O.stap < 2 || G.alt < 6e4 || G.near && G.alt < 1e5 || G.S.stations.some(s => s.pos.distanceTo(G.p) < 4e5)) return; if ((this.rust -= dt) > 0) return;
     this.druk += dt * (.006 + .0009 * G.inRuim()); if (Math.random() < this.druk * dt) { const O = G.O; this.start(!O.gevecht ? 1 : 1 + (Math.random() * Math.min(3, 1 + O.stap * .3) | 0)); }
   }
-  knal(p, s) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, rotation: Math.random() * 6 })); this.scene.add(m); this.P.push({ m, p: p.clone(), t: 0, d: s > 20 ? 1.5 : .3, s }); }
+  knal(p, s) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, color: new THREE.Color(5, 4, 3), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, rotation: Math.random() * 6 })); this.scene.add(m); this.P.push({ m, p: p.clone(), t: 0, d: s > 20 ? 1.5 : .3, s }); }
   schiet(p, d, v, mij, dmg) { if (this.K.length < this.n) this.K.push({ p: p.clone(), v: d.clone().multiplyScalar(KOGEL).add(v), mij, dmg, t: 0 }); }
   // dichtste vijand bij het vizier
   vizier() { const G = this.G, f = VOOR.clone().applyQuaternion(G.q); let b = null, bh = .3; for (const e of this.L) { const d = e.p.clone().sub(G.p), h = f.angleTo(d); if (h < bh && d.length() < 3200) { bh = h; b = e; } } return b && { e: b, h: bh }; }
@@ -51,6 +51,6 @@ export class Gevecht {
   }
   teken(kp) { // plaatst alles ten opzichte van de camera
     for (const e of this.L) { e.m.position.copy(e.p).sub(kp); e.m.quaternion.copy(e.q); } for (const q of this.P) { q.m.position.copy(q.p).sub(kp); q.m.scale.setScalar(q.s * (.4 + 1.3 * Math.sqrt(q.t))); q.m.material.opacity = 1 - q.t; }
-    this.lijn.visible = this.K.length > 0; if (!this.lijn.visible) return; const a = this.lijn.geometry.attributes, P = a.position.array, C = a.color.array; P.fill(0); this.K.forEach((k, i) => { const p = k.p.clone().sub(kp), d = k.v.clone().sub(this.G.v).normalize().multiplyScalar(k.mij ? 26 : 32); P.set([p.x, p.y, p.z, p.x - d.x, p.y - d.y, p.z - d.z], i * 6); C.set(k.mij ? [1, .85, .5, .5, .2, 0] : [1, .3, .15, .5, 0, 0], i * 6); }); a.position.needsUpdate = a.color.needsUpdate = true; this.lijn.geometry.setDrawRange(0, this.K.length * 2);
+    this.lijn.visible = this.K.length > 0; if (!this.lijn.visible) return; const a = this.lijn.geometry.attributes, P = a.position.array, C = a.color.array; P.fill(0); this.K.forEach((k, i) => { const p = k.p.clone().sub(kp), d = k.v.clone().sub(this.G.v).normalize().multiplyScalar(k.mij ? 26 : 32); P.set([p.x, p.y, p.z, p.x - d.x, p.y - d.y, p.z - d.z], i * 6); C.set(k.mij ? [9, 6, 2.6, 2, .6, 0] : [9, 1.6, .6, 2, 0, 0], i * 6); }); a.position.needsUpdate = a.color.needsUpdate = true; this.lijn.geometry.setDrawRange(0, this.K.length * 2);
   }
 }

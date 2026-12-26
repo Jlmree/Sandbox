@@ -19,7 +19,7 @@ vec3 lucht(vec3 o,vec3 d,float a,float b,out vec3 tr){
 vec2 bol(vec3 o,vec3 d,float R){ float b=dot(o,d),c=dot(o,o)-R*R,q=b*b-c; if(q<0.) return vec2(1.,-1.); q=sqrt(q); return vec2(-b-q,-b+q); }
 `;
 // ruwe filmkleur: minder verzadigd, donkerder schaduwen
-export const TOON = `vec3 toon(vec3 c){ c=1.-exp(-c*1.06); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.8); return mix(c,c*c*(3.-2.*c),.42); }`;
+export const TOON = `vec3 toon(vec3 c){ return c; }`; // belichting gebeurt pas aan het eind, in licht.js
 
 function detailTex() {
   const n = 512, r = rng(5), px = new Uint8Array(n * n * 4), H = new Float32Array(n * n), Q = new Float32Array(n * n);
@@ -58,7 +58,7 @@ class Knoop {
 export class Nabij {
   constructor(scene, werkers) {
     this.scene = scene; this.werkers = werkers; this.b = null; this.det = detailTex(); this.g = new THREE.Group(); scene.add(this.g); this.kw = 1.9; this.klaar = false;
-    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uRots: { value: new THREE.Vector3() }, uAlt: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uEnv: { value: 0 }, uBodem: { value: new THREE.Vector3() }, uSM: { value: null }, uSMm: { value: new THREE.Matrix4() }, uSMa: { value: 0 }, uSMt: { value: 1 / 2048 }, uRots: { value: new THREE.Vector3() }, uAlt: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
     const terr = lucht => new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 5, LUCHT: lucht ? 1 : 0 },
       vertexShader: `${LUCHT_GLSL}
@@ -71,7 +71,9 @@ export class Nabij {
             vIn=vec3(0.); vTr=vec3(1.); vZ=vec3(1.);
           #endif
           gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: `uniform sampler2D uDet; uniform vec3 uZon,uZonK,uBeta,uVloei; uniform float uTijd,uLava,uI; uniform vec4 uSchip,uLamp,uMist; uniform vec3 uLampD;
+      fragmentShader: `#include <packing>
+        uniform sampler2D uSM; uniform mat4 uSMm; uniform float uSMa,uSMt; float slag(vec3 p,float L){ if(uSMa<=0.||L>75.) return 1.; vec4 q=uSMm*vec4(p,1.); vec3 s=q.xyz/q.w; vec2 r=abs(s.xy-.5); if(max(r.x,r.y)>.495||s.z>1.) return 1.; float h=fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)*6.283, v=0.; mat2 m=mat2(cos(h),sin(h),-sin(h),cos(h)); for(int i=0;i<9;i++){ float a=float(i)*2.4,d=sqrt((float(i)+.5)/9.)*2.3*uSMt; v+=step(s.z-.0007,unpackRGBAToDepth(texture2D(uSM,s.xy+m*vec2(cos(a),sin(a))*d))); } return mix(v/9.,1.,max(smoothstep(.4,.49,max(r.x,r.y)),1.-uSMa)); }
+        uniform sampler2D uDet; uniform vec3 uZon,uZonK,uBeta,uVloei; uniform float uTijd,uLava,uI; uniform vec4 uSchip,uLamp,uMist; uniform vec3 uLampD;
         varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv,vS; varying float vH; uniform float uAlt; uniform vec3 uRots; ${TOON}
         void main(){ float L=length(vP); vec3 v=-vP/L, op=normalize(vOp), n=normalize(vN); float nat=1.-vK.a;
           // raakvlak langs de tegel, zodat reliëf en licht kloppen; steile wanden krijgen hun textuur van opzij
@@ -94,14 +96,14 @@ export class Nabij {
             k=mix(k,k*vec3(1.13,1.,.84),(b.a-.5)*fb*1.2+(c.b-.5)*fc*.9); float droog=smoothstep(-.02,.06,(k.r-k.g)/max(k.r,.01)); k*=1.-.2*droog*smoothstep(.045,.0,abs(b.a-.5))*exp(-L/500.)*(1.-zy);
             if(uLava>.5){ float q=clamp(nat*1.5-.18+(b.b-.5)*nat*1.1*fb+(a.b-.5)*nat*.5*fa,0.,1.); q*=q; em=mix(vec3(.55,.04,.004),vec3(3.4,1.05,.14),q)*q*(1.05+.2*sin(uTijd*.7+c.b*20.)); k*=1.-q; }
           }
-          float nl=max(dot(n,uZon),0.), hor=dot(op,uZon); nl*=smoothstep(-.03,.06,hor)*smoothstep(0.,1.,vS.x); float ao=mix(.42,1.12,smoothstep(.15,.75,hol));
+          float nl=max(dot(n,uZon),0.), hor=dot(op,uZon); nl*=smoothstep(-.03,.06,hor)*smoothstep(0.,1.,vS.x)*slag(vP+op*.05,L); float ao=mix(.42,1.12,smoothstep(.15,.75,hol));
           vec3 lk=uBeta/max(uBeta.b+uBeta.g+uBeta.r,.001);
           #if LUCHT
-            vec3 amb=ao*(lk*.95+.16)*smoothstep(-.22,.5,hor)*uI*.075+vec3(.004,.005,.008);
+            vec3 amb=ao*(.62+.38*dot(n,op))*(lk*.95+.16)*smoothstep(-.22,.5,hor)*uI*.075+vec3(.004,.005,.008);
           #else
             vec3 amb=ao*(vec3(.006,.007,.01)+.018*smoothstep(-.05,.5,hor));
           #endif
-          vec3 zl=vZ*uZonK*2.15; vec3 c0=k*(zl*nl+amb*uZonK)+em;
+          vec3 zl=vZ*uZonK*2.15; vec3 c0=k*(zl*nl+amb*uZonK+zl*max(hor,0.)*.055*(1.-dot(n,op)*.6)*vec3(1.,.9,.78))+em*2.2;
           if(uLava<.5&&nat>.5){ float f=.02+.98*pow(1.-max(dot(v,mix(op,n,.6)),0.),5.); c0=mix(c0,(lk*1.2+.15)*smoothstep(-.2,.4,hor)*uI*.09*uZonK,f*.85)+glans*zl*smoothstep(-.02,.1,hor); }
           if(uLamp.w>0.){ vec3 q=vP-uLamp.xyz; float l=length(q); q/=l; c0+=k*vec3(1.,.93,.8)*uLamp.w*smoothstep(.72,.95,dot(q,uLampD))*max(dot(n,-q)+.12,0.)*26./(9.+l*l*.028); }
           if(uSchip.w>0.){ vec3 q=vP-uSchip.xyz; q-=uZon*dot(q,uZon); float s=length(q)/uSchip.w; c0*=mix(.34,1.,smoothstep(.55,1.05,s)); }
@@ -112,14 +114,14 @@ export class Nabij {
     this.lucht = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 9 }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
       vertexShader: `uniform mat4 uIv; uniform vec2 uProj; varying vec3 vD; void main(){ vD=(uIv*vec4(position.xy*uProj,-1.,0.)).xyz; gl_Position=vec4(position.xy,.5,1.); }`,
-      fragmentShader: `${LUCHT_GLSL} ${TOON} uniform vec3 uZonK; uniform vec4 uMist; varying vec3 vD;
+      fragmentShader: `${LUCHT_GLSL} ${TOON} uniform vec3 uZonK; uniform vec4 uMist; uniform float uEnv; uniform vec3 uBodem; varying vec3 vD;
         void main(){ vec3 d=normalize(vD); vec2 s=bol(uCam,d,1.+6.5*uH); float a=max(s.x,0.); if(s.y<=a) discard;
           vec2 g=bol(uCam,d,.9995); float b=s.y; if(g.x>0.&&g.y>g.x) b=g.x; vec3 tr; vec3 c=lucht(uCam,d,a,b,tr)*uZonK;
-          float mu=dot(d,uZon); if(g.x<=0.||g.y<g.x) c+=tr*uZonK*(smoothstep(.99985,.99993,mu)*30.+.22*pow(max(mu,0.),900.))*smoothstep(0.,.02,tr.r+tr.g)*step(length(uCam),1.+6.*uH);
+          float mu=dot(d,uZon); if(g.x<=0.||g.y<g.x) c+=tr*uZonK*(smoothstep(.99985,.99993,mu)*140.+.5*pow(max(mu,0.),1800.))*(1.-uEnv)*smoothstep(0.,.02,tr.r+tr.g)*step(length(uCam),1.+6.*uH);
           float mi=1.-exp(-uMist.w*mix(5200.,900.,clamp(dot(d,normalize(uCam))*1.6,0.,1.))); c=mix(c,uMist.rgb,mi); tr*=1.-mi;
-          c=toon(c); float h=max(c.r,max(c.g,c.b)); float t=dot(tr,vec3(.33))*pow(1.-h,2.2);
+          c=toon(c); float h=max(c.r,max(c.g,c.b)); float t=dot(tr,vec3(.333))*pow(1.-clamp(max(c.r,max(c.g,c.b))*3.2,0.,1.),2.5); if(uEnv>.5){ t=1.; if(g.x>0.&&g.y>g.x) c+=uBodem*tr; }
           gl_FragColor=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)-.5)/255.,t); }`,
-    })); this.lucht.frustumCulled = false; this.luchtScene = new THREE.Scene(); this.luchtScene.add(this.lucht);
+    })); this.lucht.frustumCulled = false; this.lucht.onBeforeRender = (r, s, c) => { this.U.uIv.value.extractRotation(c.matrixWorld); const e = c.projectionMatrix.elements; this.U.uProj.value.set(1 / e[0], 1 / e[5]); this.lucht.material.uniformsNeedUpdate = true; }; this.luchtScene = new THREE.Scene(); this.luchtScene.add(this.lucht);
     this.wolk = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 72), new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 4 }, transparent: true, depthWrite: false,
       vertexShader: `${LUCHT_GLSL} uniform float uR; varying vec2 vUv; varying vec3 vTr,vIn,vZ,vOp,vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vUv=uv; vec3 p=uCam+w.xyz/uR,d=w.xyz/uR; vOp=normalize(p); float L=length(d); d/=max(L,1e-9); vec2 s=bol(uCam,d,1.+6.*uH); vTr=vec3(1.); vIn=lucht(uCam,d,max(s.x,0.),L,vTr); vZ=zonlicht(p); gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -187,6 +189,6 @@ export function maakRing(r) {
   const g = new THREE.RingGeometry(r.in, r.uit, 160, 1), m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { t: { value: t }, a: { value: r.in }, b: { value: r.uit }, uZon: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uR: { value: 1 }, uS: { value: 1 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     vertexShader: `varying float r; varying vec3 vP; uniform float a,b; void main(){ r=(length(position.xy)-a)/(b-a); vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-    fragmentShader: `uniform sampler2D t; uniform vec3 uZon,uC; uniform float uR; varying float r; varying vec3 vP; void main(){ vec4 c=texture2D(t,vec2(r,.5)); vec3 p=vP-uC; float l=dot(p,uZon),q=length(p-uZon*l)/uR; float s=l<0.?smoothstep(.97,1.03,q):1.; float dicht=smoothstep(0.,1.,length(vP)/(uR*.02)); gl_FragColor=vec4(pow(c.rgb*(.05+s*1.1),vec3(.8)),c.a*mix(.35,1.,dicht)); }`,
+    fragmentShader: `uniform sampler2D t; uniform vec3 uZon,uC; uniform float uR; varying float r; varying vec3 vP; void main(){ vec4 c=texture2D(t,vec2(r,.5)); vec3 p=vP-uC; float l=dot(p,uZon),q=length(p-uZon*l)/uR; float s=l<0.?smoothstep(.97,1.03,q):1.; float dicht=smoothstep(0.,1.,length(vP)/(uR*.02)); gl_FragColor=vec4(c.rgb*c.rgb*(.02+s*1.5),c.a*mix(.35,1.,dicht)); }`,
   })); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), r.kant); m.renderOrder = 15; m.frustumCulled = false; return m;
 }

@@ -7,6 +7,7 @@ Ruimtespel vanuit de cockpit, voor de telefoon (liggend). Spelen: https://jlmree
 - Rover, vindplaatsen en planten (`js/strooi.js`, `js/modellen.js`)
 - 159 sterren binnen de eerste sprong, zo'n 34 bestemmingen per stelsel: 35 soorten werelden, manen, asteroïden (`js/gordel.js`), kometen, wrakken en ruïnes
 - Landschap met erosie en bergschaduwen, begroeiing in `js/flora.js`
+- Lichtketen met HDR, zon- en hemellicht, slagschaduwen, gloed en automatische belichting (`js/licht.js`)
 - Piraten en gevechten (`js/gevecht.js`), stormen (`js/weer.js`), schade en storingen
 - Versleten materialen met reliëf, gebakken door een werker (`js/lak.js`)
 - Verhaal in acht delen, handel, opdrachten en verbeteringen (`js/verhaal.js`, `js/ui.js`)
