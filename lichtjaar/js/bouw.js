@@ -1,6 +1,7 @@
 // Hulpjes om modellen uit losse vormen op te bouwen en per materiaal samen te voegen.
 import * as THREE from '../lib/three.module.min.js';
 import { rng, klem } from './wereld.js';
+import { doosUV } from './lak.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export class Bouw {
@@ -15,6 +16,7 @@ export class Bouw {
     for (const [mat, L] of this.d) {
       let n = 0; for (const g of L) n += g.attributes.position.count; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 3).fill(1); let o = 0;
       for (const g of L) { const c = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); g.attributes.uv && U.set(g.attributes.uv.array, o * 2); if (g.kl) { const k = new THREE.Color(g.kl); for (let i = 0; i < c; i++) C.set([k.r, k.g, k.b], (o + i) * 3); } o += c; }
+      doosUV(P, U, n);
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.BufferAttribute(U, 2)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); mat.vertexColors = true;
       const m = new THREE.Mesh(G, mat); m.castShadow = m.receiveShadow = schaduw; groep.add(m);
     } return groep;

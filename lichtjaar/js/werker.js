@@ -1,5 +1,5 @@
 // Rekenwerker: maakt terreinstukken en planeetkaarten buiten de tekenlus om.
-import { maakTerrein, maakRuis, kubus, klem, glad } from './wereld.js';
+import { maakTerrein, maakRuis, rng, kubus, klem, glad } from './wereld.js';
 
 const N = 33, M = N + 2; // 33x33 punten plus een rand voor normalen en 'schorten' tegen kieren
 const terreinen = new Map(), o = [0, 0, 0];
@@ -46,8 +46,34 @@ function kaart(W, H, f) {
   return px;
 }
 
+// Versleten oppervlak: kleur (alfa = lak, dus kleurbaar), reliëf en ruwheid/metaal. Naadloos herhaalbaar.
+function lak(m) {
+  const n = m.n, q = n * n, s = m.stijl, r = rng(m.seed), w = n - 1;
+  const veld = (p, oct, gain) => { const F = new Float32Array(q); let a = 1, t = 0; for (let o = 0; o < oct && p <= n / 2; o++, p *= 2, a *= gain) { t += a; const g = Float32Array.from({ length: p * p }, () => r() * 2 - 1), X0 = new Uint16Array(n), X1 = new Uint16Array(n), W = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / n * p, k = x | 0, f = x - k; X0[i] = k; X1[i] = (k + 1) % p; W[i] = f * f * (3 - 2 * f); } for (let j = 0; j < n; j++) { const a0 = X0[j] * p, a1 = X1[j] * p, v = W[j]; for (let i = 0; i < n; i++) { const u = W[i], c = g[a0 + X0[i]], d = g[a1 + X0[i]]; F[j * n + i] += a * ((c + (g[a0 + X1[i]] - c) * u) * (1 - v) + (d + (g[a1 + X1[i]] - d) * u) * v); } } } for (let i = 0; i < q; i++) F[i] /= t * .62; return F; };
+  const A = veld(5, 8, .62), G = veld(3, 6, .6), D = veld(24, 6, .72), H = new Float32Array(q), naad = new Float32Array(q), nagel = new Float32Array(q), tint = new Float32Array(q).fill(1), kras = new Float32Array(q);
+  if (s.platen) { // onregelmatige beplating met naden en klinknagels
+    const e = n / 1024, deel = (x, y, b, h, d) => { if (d && (b > n * .2 || h > n * .2) && (d > 2 || r() < .7)) { if (b > h * (.7 + r() * .6)) { const k = b * (.3 + r() * .4) | 0; deel(x, y, k, h, d - 1); deel(x + k, y, b - k, h, d - 1); } else { const k = h * (.3 + r() * .4) | 0; deel(x, y, b, k, d - 1); deel(x, y + k, b, h - k, d - 1); } return; }
+      const t = .8 + r() * .36, hg = (r() - .5) * 1.6, br = 3 * e, st = (22 + r() * 16) * e, ng = r() < .72; for (let j = 0; j < h; j++) for (let i = 0; i < b; i++) { const k = (y + j) * n + x + i, f = Math.min(i, j, b - 1 - i, h - 1 - j); tint[k] = t; H[k] += hg; if (f < br * 3) naad[k] = Math.max(naad[k], 1 - f / (br * 3)); }
+      if (ng) { const R = 5.2 * e, zet = (X, Y) => { for (let j = -R - 1 | 0; j <= R + 1; j++) for (let i = -R - 1 | 0; i <= R + 1; i++) { const d = Math.hypot(i, j) / R; if (d < 1.35) { const k = ((Y + j) & w) * n + ((X + i) & w); if (d < 1) nagel[k] = Math.sqrt(1 - d * d); else naad[k] = Math.max(naad[k], .55); } } }; for (let i = st; i < b - st * .6; i += st) { zet(x + i | 0, y + 13 * e | 0); zet(x + i | 0, y + h - 13 * e | 0); } for (let j = st; j < h - st * .6; j += st) { zet(x + 13 * e | 0, y + j | 0); zet(x + b - 13 * e | 0, y + j | 0); } } };
+    deel(0, 0, n, n, 5);
+  }
+  for (let i = 0; i < s.krassen; i++) { let x = r() * n, y = r() * n, h = r() * 6.283; const l = (8 + r() * r() * 260) * n / 1024, a = .35 + r() * .75, br = r() < .15 ? 2 : 1, kr = (r() - .5) * .006; for (let k = 0; k < l; k++) { x += Math.cos(h); y += Math.sin(h); h += kr; for (let z = 0; z < br; z++) { const p = ((y + z) & w) * n + (x & w); kras[p] = Math.max(kras[p], a * Math.min(1, (l - k) / 12)); } } }
+  const kaal = new Float32Array(q), roest = new Float32Array(q), loop = new Float32Array(q);
+  for (let k = 0; k < q; k++) { const v = A[k] * .8 + D[k] * .3 + naad[k] * .3 + nagel[k] * .16 + kras[k] * .52; kaal[k] = glad(s.grens, s.grens + .055, v); roest[k] = glad(-.12, .3, G[k] + D[k] * .5 + (s.roest - .5) * 1.4); }
+  for (let i = 0; i < n; i++) { let v = 0; const kans = .35 + .65 * r(); for (let j = 2 * n - 1; j >= 0; j--) { const k = (j & w) * n + i; v = Math.max(v * .9935, kaal[k] * roest[k] * kans); if (j < n) loop[k] = v; } }
+  const col = new Uint8Array(q * 4), nor = new Uint8Array(q * 4), orm = new Uint8Array(q * 4), K = s.kleur || [.62, .61, .58], b1 = v => klem(v * 255, 0, 255);
+  for (let k = 0; k < q; k++) {
+    const ka = kaal[k], ro = roest[k], vuil = klem(naad[k] * .75 + glad(.0, .75, -G[k] + D[k] * .3) * s.vuil, 0, 1), lp = loop[k] * (1 - ka) * s.loop; let l = tint[k] * (1 + .16 * D[k] + .1 * A[k]) * (1 - vuil * .62); const mt = .5 + .16 * D[k], rv = .75 + .5 * D[k];
+    const R0 = .42 * rv + .06, R1 = .2 * rv + .02, R2 = .09 * rv; for (let c = 0; c < 3; c++) { let v = K[c] * l; v += ([.34, .17, .08][c] * rv - v) * lp * .8; const kl = mt * [1, .97, .92][c] * (1 - vuil * .4), rr = [R0, R1, R2][c]; col[k * 4 + c] = b1(v + (kl + (rr - kl) * ro - v) * ka); }
+    col[k * 4 + 3] = b1((1 - ka) * (1 - lp * .75)); H[k] += (1 - ka) * 2.2 + ka * ro * D[k] * 3.2 - naad[k] * 4.2 + nagel[k] * 5 + A[k] * s.bult + D[k] * s.korrel;
+    orm[k * 4] = 255; orm[k * 4 + 1] = b1((s.ruw + .14 * D[k] + vuil * .22) * (1 - ka) + ka * (.34 + ro * .6 + .15 * D[k])); orm[k * 4 + 2] = b1(ka * (1 - ro) * .95); orm[k * 4 + 3] = 255;
+  }
+  const z = s.diep * n / 1024; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, dx = (H[j * n + ((i + 1) & w)] - H[j * n + ((i - 1) & w)]) * z, dy = (H[((j + 1) & w) * n + i] - H[((j - 1) & w) * n + i]) * z, l = 1 / Math.sqrt(dx * dx + dy * dy + 1); nor[k * 4] = 127.5 - dx * l * 127; nor[k * 4 + 1] = 127.5 - dy * l * 127; nor[k * 4 + 2] = 127.5 + l * 127; nor[k * 4 + 3] = 255; }
+  return { col, nor, orm };
+}
+
 onmessage = e => {
-  const m = e.data, b = m.b;
+  const m = e.data, b = m.b; if (m.t === 'lak') { const r = lak(m); postMessage({ id: m.id, n: m.n, ...r }, [r.col.buffer, r.nor.buffer, r.orm.buffer]); return; }
   if (m.t === 'stuk') { const [r, tr] = stuk(m); postMessage({ id: m.id, ...r }, tr); return; }
   let px, W = 512, H = 256;
   if (m.t === 'bol') {

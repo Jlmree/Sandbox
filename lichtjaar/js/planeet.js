@@ -18,17 +18,19 @@ vec3 lucht(vec3 o,vec3 d,float a,float b,out vec3 tr){
   tr=exp(-be*od); return uI*som*(uBeta*(pr+.012)+uMie*pm); }
 vec2 bol(vec3 o,vec3 d,float R){ float b=dot(o,d),c=dot(o,o)-R*R,q=b*b-c; if(q<0.) return vec2(1.,-1.); q=sqrt(q); return vec2(-b-q,-b+q); }
 `;
-export const TOON = `vec3 toon(vec3 c){ c=1.-exp(-c); return pow(c,vec3(1./2.2)); }`;
+// ruwe filmkleur: minder verzadigd, donkerder schaduwen
+export const TOON = `vec3 toon(vec3 c){ c=1.-exp(-c*1.06); c=pow(c,vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,.8); return mix(c,c*c*(3.-2.*c),.42); }`;
 
 function detailTex() {
-  const n = 256, r = rng(5), px = new Uint8Array(n * n * 4), H = new Float32Array(n * n), Q = new Float32Array(n * n);
+  const n = 512, r = rng(5), px = new Uint8Array(n * n * 4), H = new Float32Array(n * n), Q = new Float32Array(n * n);
   for (const [T, p0] of [[H, 4], [Q, 8]]) {
-    let a = 1, p = p0; for (let o = 0; o < 6 && p <= 128; o++, p *= 2, a *= .56) {
+    let a = 1, p = p0; for (let o = 0; o < 7 && p <= 256; o++, p *= 2, a *= .62) {
       const g = Float32Array.from({ length: p * p }, () => r() * 2 - 1);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let x = i / n * p, y = j / n * p; const X = x | 0, Y = y | 0; x -= X; y -= Y; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); const X1 = (X + 1) % p, Y1 = (Y + 1) % p; T[j * n + i] += a * ((g[Y * p + X] * (1 - x) + g[Y * p + X1] * x) * (1 - y) + (g[Y1 * p + X] * (1 - x) + g[Y1 * p + X1] * x) * y); }
     }
   }
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, a = (H[j * n + (i + 1) % n] - H[j * n + (i + n - 1) % n]) * 2.4, b = (H[((j + 1) % n) * n + i] - H[((j + n - 1) % n) * n + i]) * 2.4; px[k * 4] = klem(128 - a * 90, 0, 255); px[k * 4 + 1] = klem(128 - b * 90, 0, 255); px[k * 4 + 2] = klem(128 + H[k] * 82, 0, 255); px[k * 4 + 3] = klem(128 + Q[k] * 82, 0, 255); }
+  for (let k = 0; k < n * n; k++) { const v = 1 - Math.abs(Q[k]) * 2.6; if (v > 0) H[k] -= v * v * .55; } // barsten
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, a = (H[j * n + (i + 1) % n] - H[j * n + (i + n - 1) % n]) * 2.4, b = (H[((j + 1) % n) * n + i] - H[((j + n - 1) % n) * n + i]) * 2.4; px[k * 4] = klem(128 - a * 150, 0, 255); px[k * 4 + 1] = klem(128 - b * 150, 0, 255); px[k * 4 + 2] = klem(128 + H[k] * 96, 0, 255); px[k * 4 + 3] = klem(128 + Q[k] * 82, 0, 255); }
   const t = new THREE.DataTexture(px, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
@@ -56,13 +58,13 @@ class Knoop {
 export class Nabij {
   constructor(scene, werkers) {
     this.scene = scene; this.werkers = werkers; this.b = null; this.det = detailTex(); this.g = new THREE.Group(); scene.add(this.g); this.kw = 1.9; this.klaar = false;
-    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uAlt: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
     const terr = lucht => new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 5, LUCHT: lucht ? 1 : 0 },
       vertexShader: `${LUCHT_GLSL}
-        attribute vec4 kleur; varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; uniform float uR;
+        attribute vec4 kleur; varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; varying float vH; uniform float uR;
         void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vK=vec4(kleur.rgb*kleur.rgb,kleur.a); vN=normal; vUv=uv;
-          vec3 p=uCam+w.xyz/uR; vOp=normalize(p);
+          vec3 p=uCam+w.xyz/uR; vOp=normalize(p); vH=dot(w.xyz,vOp);
           #if LUCHT
             vec3 d=w.xyz/uR; float L=length(d); d/=max(L,1e-9); vec2 s=bol(uCam,d,1.+6.*uH); float a=max(s.x,0.); vIn=vec3(0.); vTr=vec3(1.); if(L>a) vIn=lucht(uCam,d,a,L,vTr); vZ=zonlicht(p);
           #else
@@ -70,18 +72,18 @@ export class Nabij {
           #endif
           gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D uDet; uniform vec3 uZon,uZonK,uBeta,uVloei; uniform float uTijd,uLava,uI; uniform vec4 uSchip,uLamp,uMist; uniform vec3 uLampD;
-        varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; ${TOON}
+        varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; varying float vH; uniform float uAlt; ${TOON}
         void main(){ float L=length(vP); vec3 v=-vP/L, op=normalize(vOp), n=normalize(vN); float nat=1.-vK.a;
           vec3 t1=normalize(cross(vec3(.31,.95,.07),op)), t2=cross(op,t1);
           vec4 a=texture2D(uDet,vUv/7.92), b=texture2D(uDet,vUv/99.), c=texture2D(uDet,vUv/1320.);
-          float fa=exp(-L/70.), fb=exp(-L/1300.), fc=exp(-L/26000.);
+          vec4 e=texture2D(uDet,vUv/1.32), d4=texture2D(uDet,vUv/3960.); float fe=exp(-L/13.),fd=exp(-L/3.e5),st=smoothstep(.1,.32,1.-dot(n,op)),laag=texture2D(uDet,vec2(vUv.x/330.,(vH+uAlt)/46.)).b; float fa=exp(-L/70.), fb=exp(-L/1300.), fc=exp(-L/26000.);
           vec3 k=vK.rgb; float glans=0.; vec3 em=vec3(0.);
           if(uLava<.5 && nat>.5){
             vec2 g=(texture2D(uDet,vUv/13.2+uTijd*vec2(.013,.02)).rg-.5)*fa*.5+(texture2D(uDet,vUv/99.-uTijd*vec2(.006,.003)).rg-.5)*fb*.34+(texture2D(uDet,vUv/1320.+uTijd*.0008).rg-.5)*fc*.12;
             n=normalize(op+t1*g.x+t2*g.y); vec3 h=normalize(v+uZon); float ruw=mix(420.,60.,1.-fb); glans=pow(max(dot(n,h),0.),ruw)*mix(5.,1.1,1.-fb);
           } else {
-            vec2 g=(a.rg-.5)*fa*1.3+(b.rg-.5)*fb*1.05+(c.rg-.5)*fc*.6; n=normalize(n+t1*g.x+t2*g.y);
-            k*=mix(1.,.52+.96*a.b,fa*.75)*mix(1.,.62+.76*b.b,fb*.8)*mix(1.,.7+.6*c.a,fc*.7); k=mix(k,k*vec3(1.12,1.,.86),(b.a-.5)*fb);
+            vec2 g=(a.rg-.5)*fa*1.3+(b.rg-.5)*fb*1.05+(c.rg-.5)*fc*.6; g+=(e.rg-.5)*fe*1.5+(d4.rg-.5)*fd*.5; n=normalize(n+t1*g.x+t2*g.y);
+            k*=mix(1.,.52+.96*a.b,fa*.75)*mix(1.,.62+.76*b.b,fb*.8)*mix(1.,.7+.6*c.a,fc*.7); k=mix(k,k*vec3(1.12,1.,.86),(b.a-.5)*fb); k*=mix(1.,.4+1.2*e.b,fe*.8)*mix(1.,.55+.9*d4.b,fd*.75); k*=mix(1.,.42+1.2*laag,st*exp(-L/9000.)); float droog=smoothstep(-.02,.06,(k.r-k.g)/max(k.r,.01)); k*=1.-(.12+.24*droog)*smoothstep(.05,.0,abs(b.a-.5))*fb*(1.-st)-(.12+.2*droog)*smoothstep(.04,.0,abs(a.a-.5))*fa;
             if(uLava>.5){ float q=clamp(nat*1.5-.18+(b.b-.5)*nat*1.1*fb+(a.b-.5)*nat*.5*fa,0.,1.); q*=q; em=mix(vec3(.55,.04,.004),vec3(3.4,1.05,.14),q)*q*(1.05+.2*sin(uTijd*.7+c.b*20.)); k*=1.-q; }
           }
           float nl=max(dot(n,uZon),0.), hor=dot(op,uZon); nl*=smoothstep(-.03,.06,hor);
@@ -141,7 +143,7 @@ export class Nabij {
     U.uCam.value.copy(cam).multiplyScalar(1 / b.R); U.uZon.value.copy(zon); U.uZonK.value.copy(zonK); U.uTijd.value = t % 5000;
     U.uIv.value.makeRotationFromQuaternion(camera.quaternion); const f = Math.tan(camera.fov * Math.PI / 360); U.uProj.value.set(f * camera.aspect, f);
     const hoek = Math.acos(Math.min(1, b.R * .998 / D)) + Math.acos(b.R / (b.R + this.top)), cd = cam.clone().divideScalar(D), wil = [], P = new THREE.Vector3(), zicht = [];
-    const camH = D - b.R;
+    const camH = D - b.R; U.uAlt.value = camH;
     const vraag = (k, d) => { if (!k.st) wil.push([d / k.maat - k.l * .0001, k]); };
     const loop = k => {
       k.t = nu; const h = Math.acos(klem(k.d.dot(cd), -1, 1)), af = k.maat / b.R * .75; if (h - af > hoek && k.l > 0) return;

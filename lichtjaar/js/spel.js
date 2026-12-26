@@ -12,6 +12,7 @@ import { Strooi } from './strooi.js';
 import { maakUI } from './ui.js';
 import { Gevecht } from './gevecht.js';
 import { Weer } from './weer.js';
+import { zetWerkers } from './lak.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document.querySelector(s), Q = () => new THREE.Quaternion();
 const OOG = 4.9; // hoogte van het oog boven de landingspoten
@@ -26,8 +27,8 @@ G.U = U; G.inRuim = () => Object.values(O.lading).reduce((a, b) => a + b, 0) + O
 // ---------- tekenaar ----------
 const R3 = new THREE.WebGLRenderer({ canvas: $('#beeld'), antialias: true, powerPreference: 'high-performance' }); R3.autoClear = false; R3.shadowMap.enabled = true; R3.shadowMap.type = THREE.PCFSoftShadowMap; R3.toneMapping = THREE.ACESFilmicToneMapping; R3.toneMappingExposure = 1;
 const werkers = new Werkers(klem((navigator.hardwareConcurrency || 4) - 2, 1, 4)), wereld = new THREE.Scene(), cam = new THREE.PerspectiveCamera(64, 2, .5, 1e6); cam.rotation.order = 'YXZ';
-const nabij = new Nabij(wereld, werkers), hemel = new Hemel(R3, werkers), cockpit = new Cockpit(R3), strooi = new Strooi(wereld), weer = new Weer(wereld);
-const zonL = new THREE.DirectionalLight(0xffffff, 3), hemiL = new THREE.HemisphereLight(0x9ab, 0x443, .4), lampL = new THREE.PointLight(0xfff0d0, 0, 60, 1.2); wereld.add(zonL, zonL.target, hemiL, lampL); wereld.environment = cockpit.scene.environment; wereld.environmentIntensity = .3;
+zetWerkers(werkers); const nabij = new Nabij(wereld, werkers), hemel = new Hemel(R3, werkers), cockpit = new Cockpit(R3), strooi = new Strooi(wereld), weer = new Weer(wereld);
+const zonL = new THREE.DirectionalLight(0xffffff, 3), hemiL = new THREE.HemisphereLight(0x9ab, 0x443, .4), lampL = new THREE.PointLight(0xfff0d0, 0, 60, 1.2); wereld.add(zonL, zonL.target, hemiL, lampL); wereld.environment = cockpit.scene.environment; wereld.environmentIntensity = .55;
 const gev = G.gev = new Gevecht(G, wereld, { schade: (x, k) => schade(x, k), premie }); G.weer = weer;
 const mSchip = MOD.schip(), mRover = MOD.rover(), dingen = []; mSchip.visible = mRover.visible = false; wereld.add(mSchip, mRover);
 const streep = (() => { const n = 260, g = new THREE.BufferGeometry(), p = new Float32Array(n * 6), z = []; for (let i = 0; i < n; i++) z.push(V((Math.random() - .5) * 200, (Math.random() - .5) * 200, (Math.random() - .5) * 200)); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xbfd4e8, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })); m.frustumCulled = false; m.z = z; m.off = V(); wereld.add(m); return m; })();
