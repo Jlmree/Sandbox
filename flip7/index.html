@@ -38,6 +38,7 @@ header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
 header>div{flex:1}
 .foot{position:fixed;inset:auto 0 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--bg);z-index:2}
 .foot>*{max-width:588px;margin:auto;display:block}
+@media(max-width:430px){header h1{font-size:27px}header .ghost{padding:8px 9px;font-size:15px}}
 /* spelers */
 .rows{display:grid;gap:10px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:2px 12px;width:100%;text-align:left;background:var(--panel);border-radius:16px;padding:12px 14px}
@@ -127,7 +128,7 @@ const draw=()=>{setup?drawSetup():drawBoard();save()};
 
 function drawSetup(){
   const mid=S.playing;
-  app.innerHTML=`<header><div><h1>${mid?'Spelers':'Flip 7 scorebord'}</h1></div></header>
+  app.innerHTML=`<header><div><h1 style="font-size:34px">${mid?'Spelers':'Flip 7 scorebord'}</h1></div></header>
   <p style="margin-bottom:14px">${mid?'Namen aanpassen of iemand laten aanschuiven. Een nieuwe speler begint op 0.':'Wie doen er mee? Zet ze op volgorde van de tafel, met de klok mee. De bovenste deelt als eerste.'}</p>
   <div>${S.players.map((p,i)=>`<div class="edit">
     <input id="n${p.id}" data-name="${p.id}" value="${esc(p.name)}" maxlength="20" aria-label="Naam speler ${i+1}" autocomplete="off">
