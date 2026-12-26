@@ -25,15 +25,15 @@ export const UPG = {
 export function legVast() {
   const W = {}, bezet = new Set(), leg = (s, o) => { Object.assign(s, VAST[s.id] = { ...VAST[s.id], ...o }); bezet.add(s.id); return s; };
   const mid = { x: 18600, y: 26, z: 5200 };
-  const zoek = (van, min, max, f) => { for (const [s, d] of rond(van, max)) if (d >= min && !bezet.has(s.id) && !'ZNR'.includes(s.k)) { const S = maakStelsel(s), r = f(S, s); if (r) return [s, S, r]; } throw Error('geen plek voor het verhaal'); };
+  const zoek = (van, min, max, f) => { for (const [s, d] of rond(van, max, true)) if (d >= min && !bezet.has(s.id) && !'ZNR'.includes(s.k)) { const S = maakStelsel(s, true), r = f(S, s); if (r) return [s, S, r]; } throw Error('geen plek voor het verhaal'); };
   const vast = b => !b.gas && !b.ouder;
   let [s, S, p] = zoek(mid, 0, 70, (S, s) => 'GFK'.includes(s.k) && S.lichamen.find(b => b.soort === 'levend' && vast(b) && b.wolken && b.R > 60e3) && S.lichamen.length > 4 && S.lichamen.find(b => b.soort === 'levend' && vast(b) && b.wolken));
-  W.s0 = leg(s, { naam: 'Aurelia', station: 'Haven Lindt', econ: 'akker' }); W.p0 = p.id;
+  W.s0 = leg(s, { naam: 'Aurelia', station: 'Haven Lindt', econ: 'akker', thuis: p.id }); W.p0 = p.id;
   [s, S, p] = zoek(W.s0, 6, 17, S => S.lichamen.find(b => b.soort === 'ijs') && S.lichamen.find(vast) && S.lichamen.find(b => b.soort === 'ijs')); W.s1 = leg(s, { station: 'Kade Morel', econ: 'kennis' }); W.p1 = p.id;
   [s, S, p] = zoek(W.s1, 6, 40, S => S.lichamen.find(b => b.soort === 'woest' && vast(b))); W.s2 = leg(s, {}); W.p2 = p.id;
   [s, S, p] = zoek(W.s2, 6, 45, S => S.lichamen.find(b => b.gas && b.ring)); W.s3 = leg(s, {}); W.p3 = p.id;
   [s, S, p] = zoek(W.s3, 6, 50, S => S.lichamen.find(b => b.soort === 'lava' && vast(b))); W.s4 = leg(s, {}); W.p4 = p.id;
-  const c = rond(W.s4, 60).find(([q, d]) => d > 22 && !bezet.has(q.id)); W.s5 = leg(c[0], { naam: 'De Stille Put', k: 'Z' }); return W;
+  const c = rond(W.s4, 60, true).find(([q, d]) => d > 22 && !bezet.has(q.id)); W.s5 = leg(c[0], { naam: 'De Stille Put', k: 'Z' }); return W;
 }
 // stappen: soort plek (rover), dok, scan (ruimte), lever (goederen), bij (aankomen)
 export const STAPPEN = [
@@ -49,7 +49,7 @@ export const STAPPEN = [
 export const NA = 'Het verhaal van Roos is rond. Het heelal is nog lang niet op.';
 
 export function opdrachten(st, S, beurt) {
-  const r = rng(hash(st.id, beurt, 3)), uit = [], id = i => st.id + '/' + beurt + '/' + i, buur = rond(S.ster, 24).slice(1, 40).map(([s, d]) => ({ s, d })).filter(q => q.d > 3 && q.s.k !== 'Z');
+  const r = rng(hash(st.id, beurt, 3)), uit = [], id = i => st.id + '/' + beurt + '/' + i, buur = rond(S.ster, 24).slice(1, 34).map(([s, d]) => ({ s, d })).filter(q => q.d > 3 && q.s.k !== 'Z');
   const metS = []; for (const q of buur) { if (metS.length > 3) break; const T = maakStelsel(q.s); if (T.stations.length) metS.push([q, T.stations[0]]); }
   for (let i = 0; i < Math.min(2, metS.length); i++) { const [q, d] = metS[(r() * metS.length) | 0], n = 1 + (r() * 3 | 0); if (uit.some(o => o.ster === q.s.id)) continue; const w = ['reserveonderdelen', 'post', 'zaaigoed', 'medische monsters', 'een ingepakte piano', 'laboratoriummuizen'][r() * 6 | 0]; uit.push({ id: id('b' + i), k: 'bezorg', ster: q.s.id, st: d.id, n, cr: Math.round((260 + q.d * 34) * (.9 + r() * .5) + n * 60), t: `Bezorg ${w} bij ${d.naam}`, sub: `${q.s.naam}, ${q.d.toFixed(1).replace('.', ',')} lichtjaar, ${n} ${n > 1 ? 'vakken' : 'vak'}` }); }
   const so = ['maan', 'woest', 'ijs', 'lava', 'gas'][r() * 5 | 0], n = 2 + (r() * 2 | 0); uit.push({ id: id('s'), k: 'scan', soort: so, n, nu: 0, cr: 420 * n + (r() * 300 | 0), t: `Scan ${n} keer: ${SOORT[so].toLowerCase()}`, sub: 'Overal, zolang de wereld nog niet gescand is' });

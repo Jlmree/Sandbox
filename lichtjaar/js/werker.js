@@ -18,7 +18,11 @@ function stuk(m) {
     D[i * 3] = o[0]; D[i * 3 + 1] = o[1]; D[i * 3 + 2] = o[2];
     P[i * 3] = o[0] * r - cx; P[i * 3 + 1] = o[1] * r - cy; P[i * 3 + 2] = o[2] * r - cz;
   }
-  const pos = new Float32Array(M * M * 3), nor = new Int8Array(M * M * 4), col = new Uint8Array(M * M * 4), uv = new Float32Array(M * M * 2);
+  // schaduw van bergen: kijk vanaf een grof rooster richting de zon
+  const Z = b.zon || [1, 0, 0], K = 18, sd = new Float32Array(K * K), ho = new Float32Array(K * K); for (let j = 0, i = 0; j < K; j++) for (let k = 0; k < K; k++, i++) {
+    const q = Math.min(1 + j * 2, M - 2) * M + Math.min(1 + k * 2, M - 2), dx = D[q * 3], dy = D[q * 3 + 1], dz = D[q * 3 + 2], mu = dx * Z[0] + dy * Z[1] + dz * Z[2], r0 = R + H[q]; let s = 1; if (mu < -.12) s = 0; else if (mu < .8) { let t = Math.max(st * 2.2, 14); for (let a = 0; a < 11 && s > 0; a++) { const px = dx * r0 + Z[0] * t, py = dy * r0 + Z[1] * t, pz = dz * r0 + Z[2] * t, l = Math.sqrt(px * px + py * py + pz * pz), hr = l - R; if (hr > b.amp * 1.3 + 400) break; const g = T(b).hoogte(px / l, py / l, pz / l, Math.max(st, t * .16)); s = Math.min(s, klem((hr - g + 3 + st * .6) / (t * .045 + st * .5) + .35, 0, 1)); t *= 1.75; } } sd[i] = s;
+    const w = 5, jj = klem(1 + j * 2, 1 + w, M - 2 - w), kk = klem(1 + k * 2, 1 + w, M - 2 - w); ho[i] = klem(.5 + ((H[(jj - w) * M + kk] + H[(jj + w) * M + kk] + H[jj * M + kk - w] + H[jj * M + kk + w]) / 4 - H[jj * M + kk]) / (st * w) * 1.5, 0, 1); }
+  const pos = new Float32Array(M * M * 3), lic = new Uint8Array(M * M * 4), nor = new Int8Array(M * M * 4), col = new Uint8Array(M * M * 4), uv = new Float32Array(M * M * 2);
   const per = 7920, ou = ((u0 * R) % per + per) % per, ov = ((v0 * R) % per + per) % per, schort = R * 2 / n * .03 + 2;
   let r2 = 0;
   for (let j = 0, i = 0; j < M; j++) for (let k = 0; k < M; k++, i++) {
@@ -32,9 +36,10 @@ function stuk(m) {
     nor[i * 4] = nx * 127; nor[i * 4 + 1] = ny * 127; nor[i * 4 + 2] = nz * 127;
     const C = t.kleur(dx, dy, dz, H[q], 1 - (nx * dx + ny * dy + nz * dz));
     col[i * 4] = byte(C[0]); col[i * 4 + 1] = byte(C[1]); col[i * 4 + 2] = byte(C[2]); col[i * 4 + 3] = C[3] * 255;
+    { const a = (kk - 1) / 2, b_ = (jj - 1) / 2, X = Math.min(a | 0, K - 2), Y = Math.min(b_ | 0, K - 2), f = Math.min(a - X, 1), g = Math.min(b_ - Y, 1), m2 = A => (A[Y * K + X] * (1 - f) + A[Y * K + X + 1] * f) * (1 - g) + (A[Y * K + K + X] * (1 - f) + A[Y * K + K + X + 1] * f) * g; lic[i * 4] = m2(sd) * 255; lic[i * 4 + 1] = (1 - m2(ho)) * 255; }
     uv[i * 2] = ou + (kk - 1) * stap * R; uv[i * 2 + 1] = ov + (jj - 1) * stap * R;
   }
-  return [{ m: [cx, cy, cz], r: Math.sqrt(r2), pos, nor, col, uv }, [pos.buffer, nor.buffer, col.buffer, uv.buffer]];
+  return [{ m: [cx, cy, cz], r: Math.sqrt(r2), pos, nor, col, uv, lic }, [lic.buffer, pos.buffer, nor.buffer, col.buffer, uv.buffer]];
 }
 
 function kaart(W, H, f) {
@@ -75,12 +80,12 @@ function lak(m) {
 onmessage = e => {
   const m = e.data, b = m.b; if (m.t === 'lak') { const r = lak(m); postMessage({ id: m.id, n: m.n, ...r }, [r.col.buffer, r.nor.buffer, r.orm.buffer]); return; }
   if (m.t === 'stuk') { const [r, tr] = stuk(m); postMessage({ id: m.id, ...r }, tr); return; }
-  let px, W = 512, H = 256;
+  let px, W = m.W || 512, H = W / 2;
   if (m.t === 'bol') {
     const t = T(b);
     px = kaart(W, H, (x, y, z, p, i) => {
-      const h = t.hoogte(x, y, z, 2500), e = .012, hx = t.hoogte(x + e, y, z, 2500), hy = t.hoogte(x, y + e, z, 2500), s = klem(((h - hx) + (h - hy) * .6) / (b.R * e) * 2.2, -.5, .5);
-      const C = t.kleur(x, y, z, h, 0), k = 1 + s; p[i] = byte(C[0] * k); p[i + 1] = byte(C[1] * k); p[i + 2] = byte(C[2] * k); p[i + 3] = C[3] * 255;
+      const h = t.hoogte(x, y, z, 2500), e = .012, hx = t.hoogte(x + e, y, z, 2500), hy = t.hoogte(x, y + e, z, 2500), s = klem(((h - hx) + (h - hy) * .6) / (b.R * e) * 1.8, -.35, .35);
+      const C = t.kleur(x, y, z, h, Math.min(.3, Math.hypot(h - hx, h - hy) / (b.R * e) * .35)), k = 1 + s; p[i] = byte(C[0] * k); p[i + 1] = byte(C[1] * k); p[i + 2] = byte(C[2] * k); p[i + 3] = C[3] * 255;
     });
   } else if (m.t === 'wolk') {
     W = 1024; H = 512; const { fbm, n } = maakRuis(b.seed + 77), dek = b.wolken;

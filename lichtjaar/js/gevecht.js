@@ -33,7 +33,7 @@ export class Gevecht {
   update(dt) {
     const G = this.G; this.raak = Math.max(0, this.raak - dt * 4);
     for (let i = this.P.length - 1; i >= 0; i--) { const q = this.P[i]; q.t += dt / q.d; if (q.t >= 1) { this.scene.remove(q.m); q.m.material.dispose(); this.P.splice(i, 1); } }
-    if (G.modus !== 'vlucht') { if (this.actief) this.weg(); return; } this.kans(dt); if (!this.actief) return; this.t += dt;
+    if (G.modus !== 'vlucht') { if (this.actief) this.weg(); this.K.length = 0; return; } this.kans(dt); if (!this.actief && !this.K.length && !G.vuur) return; this.t += dt; const strijd = this.actief;
     // eigen kanon, dat een paar graden naar het doel meedraait
     this.vt -= dt; if (G.vuur && this.vt <= 0) { this.vt = .13; const f = VOOR.clone().applyQuaternion(G.q), z = this.vizier(); let d = f; if (z && z.h < .17) d = this.mikpunt(z.e).sub(G.p).normalize(); d.add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.008)).normalize(); this.kant *= -1; this.schiet(G.p.clone().add(V(this.kant * 2.6, -1.5, -7).applyQuaternion(G.q)), d, G.v, true, .045 * G.U('kanon')); G.schud = Math.max(G.schud, .32); G.geluid.speel('schot'); }
     for (const e of this.L) {
@@ -43,11 +43,11 @@ export class Gevecht {
     }
     for (let i = this.K.length - 1; i >= 0; i--) {
       const k = this.K[i]; k.t += dt; let weg = k.t > 2.2; const seg = (c, vc) => { const r = k.v.clone().sub(vc).multiplyScalar(dt), o = k.p.clone().sub(c), l = klem(-o.dot(r) / r.lengthSq(), 0, 1); return o.addScaledVector(r, l).length(); };
-      if (k.mij) { for (const e of this.L) if (seg(e.p, e.v) < 17) { e.hp -= k.dmg; weg = true; this.raak = 1; this.knal(k.p, 12); G.geluid.speel('inslag'); if (e.hp <= 0) e.dood = true; break; } } else if (seg(G.p, G.v) < 10) { weg = true; this.H.schade(k.dmg, true); if (!this.actief || G.modus !== 'vlucht') return; }
+      if (k.mij) { if (this.H.rots(k.p, k.v.clone().multiplyScalar(dt))) { weg = true; this.raak = 1; this.knal(k.p, 10); G.geluid.speel('inslag'); } else for (const e of this.L) if (seg(e.p, e.v) < 17) { e.hp -= k.dmg; weg = true; this.raak = 1; this.knal(k.p, 12); G.geluid.speel('inslag'); if (e.hp <= 0) e.dood = true; break; } } else if (seg(G.p, G.v) < 10) { weg = true; this.H.schade(k.dmg, true); if (!this.actief || G.modus !== 'vlucht') return; }
       if (weg) this.K.splice(i, 1); else k.p.addScaledVector(k.v, dt);
     }
     for (let i = this.L.length - 1; i >= 0; i--) { const e = this.L[i]; if (!e.dood) continue; for (let j = 0; j < 5; j++) this.knal(e.p.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(24)), 60 + Math.random() * 50); this.scene.remove(e.m); this.L.splice(i, 1); G.geluid.speel('plof'); const b = 260 + G.O.stap * 70; G.O.cr += b; G.O.kraaien = (G.O.kraaien || 0) + 1; G.zeg('Premie', `${e.naam} neergehaald. ${b} cr.`); this.H.premie(); }
-    if (!this.L.length) { this.weg(); G.O.gevecht = 1; const v = Math.min(this.buit, G.U('ruim') - G.inRuim()); if (v > 0) G.O.lading.erts = (G.O.lading.erts || 0) + v; G.bes('Het is stil. De motor reageert weer.' + (v > 0 ? ' Ik heb wat platen van het wrak getrokken, daar lap je de romp mee op.' : '')); G.bewaar(); } else if (this.L.every(e => e.p.distanceTo(G.p) > BEREIK)) { this.weg(); G.O.gevecht = 1; G.bes('We hebben ze afgeschud.'); }
+    if (!strijd) return; if (!this.L.length) { this.weg(); G.O.gevecht = 1; const v = Math.min(this.buit, G.U('ruim') - G.inRuim()); if (v > 0) G.O.lading.erts = (G.O.lading.erts || 0) + v; G.bes('Het is stil. De motor reageert weer.' + (v > 0 ? ' Ik heb wat platen van het wrak getrokken, daar lap je de romp mee op.' : '')); G.bewaar(); } else if (this.L.every(e => e.p.distanceTo(G.p) > BEREIK)) { this.weg(); G.O.gevecht = 1; G.bes('We hebben ze afgeschud.'); }
   }
   teken(kp) { // plaatst alles ten opzichte van de camera
     for (const e of this.L) { e.m.position.copy(e.p).sub(kp); e.m.quaternion.copy(e.q); } for (const q of this.P) { q.m.position.copy(q.p).sub(kp); q.m.scale.setScalar(q.s * (.4 + 1.3 * Math.sqrt(q.t))); q.m.material.opacity = 1 - q.t; }

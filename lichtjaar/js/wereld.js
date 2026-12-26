@@ -60,12 +60,22 @@ export function maakRuis(seed) {
       const r = .18 + .5 * q / 255, d = Math.sqrt(dx * dx + dy * dy + dz * dz) / r;
       if (d < 1.7) {
         const kom = d * d * 1.25 - 1, rand = d > 1 ? (1.7 - d) / .7 : 1;
-        h += r * (d < 1.02 ? Math.max(kom, -.72) : .25 * rand * rand);
+        h += r * (d < 1 ? Math.max(kom, -.72) : .25 * rand * rand);
       }
     }
     return h;
   };
-  return { n, fbm, kam, krater };
+  // ruis met helling: waarde plus afgeleide, nodig voor erosie
+  const U = [0, 0, 0, 0];
+  const nd = (x, y, z) => {
+    const s = (x + y + z) / 3, i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s), t = (i + j + k) / 6, x0 = x - i + t, y0 = y - j + t, z0 = z - k + t; let v = 0, a = 0, b = 0, c = 0;
+    const X = x0 >= y0, Y = y0 >= z0, Z = x0 >= z0, i1 = X && Z ? 1 : 0, j1 = !X && Y ? 1 : 0, k1 = i1 || j1 ? 0 : 1, i2 = X || Z ? 1 : 0, j2 = !X || Y ? 1 : 0, k2 = i2 + j2 === 2 ? 0 : 1;
+    for (let q = 0; q < 4; q++) { const di = q === 0 ? 0 : q === 1 ? i1 : q === 2 ? i2 : 1, dj = q === 0 ? 0 : q === 1 ? j1 : q === 2 ? j2 : 1, dk = q === 0 ? 0 : q === 1 ? k1 : q === 2 ? k2 : 1, px = x0 - di + q / 6, py = y0 - dj + q / 6, pz = z0 - dk + q / 6; let r2 = .6 - px * px - py * py - pz * pz; if (r2 <= 0) continue; const g = M[(i + di & 255) + P[(j + dj & 255) + P[k + dk & 255] & 255]], gx = G3[g], gy = G3[g + 1], gz = G3[g + 2], d = gx * px + gy * py + gz * pz, r4 = r2 * r2 * r2 * r2, m = -8 * r2 * r2 * r2 * d; v += r4 * d; a += r4 * gx + m * px; b += r4 * gy + m * py; c += r4 * gz + m * pz; }
+    U[0] = 32 * v; U[1] = 32 * a; U[2] = 32 * b; U[3] = 32 * c; return U;
+  };
+  // erosie: op steile stukken telt fijn reliëf minder mee, zo ontstaan ruggen en gladde dalen
+  const erosie = (x, y, z, o, sl = .55) => { let a = .5, s = 0, dx = 0, dy = 0, dz = 0; for (let i = 0; i < o; i++) { const q = nd(x, y, z), w = Math.sqrt(q[0] * q[0] + .045), v = i < 3 ? 1.2 - 2 * w : q[0], t = i < 3 ? -2 * q[0] / w : 1; dx += q[1] * t * a; dy += q[2] * t * a; dz += q[3] * t * a; s += a * v / (1 + sl * (dx * dx + dy * dy + dz * dz)); a *= .47; const X = .8 * x + .6 * z, Z = -.6 * x + .8 * z; x = X * 2.04 + 3.7; y = y * 2.04 + 9.1; z = Z * 2.04 + 1.3; } return s; };
+  return { n, fbm, kam, krater, erosie };
 }
 
 // ---------- kubusbol ----------
@@ -88,58 +98,46 @@ export function naarKubus(x, y, z) {
 // ---------- terrein ----------
 // Soorten: maan, woest, ijs, lava, levend, oceaan, exotisch. Vloeistof (water of lava) staat op hoogte 0.
 export function maakTerrein(b) {
-  const { n, fbm, kam, krater } = maakRuis(b.seed), R = b.R, A = b.amp, S = b.soort, zee = b.zee ?? -9;
+  const { n, fbm, kam, krater, erosie } = maakRuis(b.seed), R = b.R, A = b.amp, S = b.soort, zee = b.zee ?? -9;
   const nat = S === 'levend' || S === 'oceaan' || S === 'exotisch';
   // fijn reliëf; stappen die kleiner zijn dan de puntafstand worden overgeslagen
   const fijn = (x, y, z, st, ruw) => {
     let h = 0, k;
-    if (st < 1500) { k = R / 1700; h += 85 * fbm(x * k, y * k, z * k, st > 400 ? 2 : 4) * ruw; }
-    if (st < 200) { k = R / 210; h += 9 * n(x * k, y * k, z * k) * (.35 + ruw); }
-    if (st < 40) { k = R / 47; h += 1.75 * n(x * k, y * k, z * k); }
-    if (st < 10) { k = R / 11; h += .27 * n(x * k, y * k, z * k); }
+    if (st < 1500) { k = R / 2300; h += 95 * erosie(x * k, y * k, z * k, st > 400 ? 2 : st > 90 ? 4 : 6, .4) * ruw; }
+    if (st < 200) { k = R / 230; h += 6.5 * n(x * k, y * k, z * k) * (.25 + ruw); }
+    if (st < 40) { k = R / 52; h += 1.3 * n(x * k, y * k, z * k) * (.4 + .6 * ruw); }
+    if (st < 10) { k = R / 12; h += .2 * n(x * k, y * k, z * k); }
     return h;
   };
+  const V = b.vorm || {}, oct = st => st > 2500 ? 5 : st > 900 ? 6 : st > 200 ? 8 : 10, F0 = Math.max(.35, R / 80000); // bergketens zijn op elke wereld ongeveer even breed
   function ruwHoogte(x, y, z, st) {
     const wx = x + .13 * n(x * 2.1, y * 2.1, z * 2.1 + 9), wy = y + .13 * n(x * 2.1 + 5, y * 2.1, z * 2.1), wz = z + .13 * n(x * 2.1, y * 2.1 + 3, z * 2.1);
-    const c = fbm(wx * 1.6, wy * 1.6, wz * 1.6, 5);
-    const vlak = glad(-.25, .45, n(x * 11, y * 11, z * 11));
+    const c = fbm(wx * 1.6, wy * 1.6, wz * 1.6, 5), vlak = glad(-.25, .45, n(x * 11, y * 11, z * 11)), e = f => erosie(wx * f * F0 + 7, wy * f * F0, wz * f * F0, oct(st));
     if (nat) {
-      const l = c - zee, land = glad(-.01, .05, l);
-      const berg = glad(.04, .3, l + .12 * n(x * 5, y * 5, z * 5));
-      let h = l * (l < 0 ? 2600 : 1500);
-      if (berg > 0) { const k = kam(wx * 8, wy * 8, wz * 8, st > 900 ? 4 : 7); h += k * k * A * berg * 2.05; }
-      if (l > .03) h -= Math.pow(1 - Math.abs(n(wx * 15, wy * 15, wz * 15)), 22) * A * .13 * glad(.03, .12, l);
-      return h + land * fijn(x, y, z, st, .15 + .85 * Math.max(vlak, berg * .8)) + land * 3;
+      const l = c - zee, land = glad(-.005, .06, l), berg = glad(.02, .32, l + .2 * n(x * 3.7, y * 3.7, z * 3.7)) * (V.berg ?? 1);
+      let h = l * (l < 0 ? 2600 : 620); if (berg > 0) h += (e(5.2) + .62) * A * .62 * berg * (.35 + .65 * berg);
+      if (l > .02) h -= Math.pow(1 - Math.abs(n(wx * 9 * F0, wy * 9 * F0, wz * 9 * F0)), 14) * 190 * land * (V.rivier ?? 1);
+      return h + land * fijn(x, y, z, st, .22 + .6 * Math.max(vlak * .6, berg)) + land * 5;
     }
     if (S === 'woest') {
-      let t = fbm(wx * 13, wy * 13, wz * 13, 5) * 3.2, tr = Math.floor(t), fr = t - tr;
-      const tafel = (tr + glad(.32, .62, fr)) / 3.2;
-      const m = glad(-.05, .25, n(x * 3.1, y * 3.1, z * 3.1));
-      let h = c * 1300 + tafel * A * .55 * m;
-      if (st < 260) { const k = R / 520, q = n(x * k * .35, y * k * .35, z * k * .35); let d = 1 - Math.abs(n(x * k + q, y * k * .45, z * k + q)); h += d * d * 26 * (1 - m); }
-      h -= Math.pow(1 - Math.abs(n(wx * 12, wy * 12, wz * 12)), 16) * A * .3; h += Math.pow(Math.max(0, n(x * 60, y * 60, z * 60)), 3) * 420 * m;
-      return h + fijn(x, y, z, st, .2 + .55 * m);
+      const m = glad(-.12, .3, n(x * 3.1, y * 3.1, z * 3.1)) * (V.berg ?? 1); let h = c * 900;
+      if (m > 0) { const b0 = e(4.6) + .55, tr = (V.trap ?? .7), t = b0 * 7, tf = Math.floor(t), tt = (tf + glad(.25, .8, t - tf)) / 7; h += meng(b0, tt, tr) * A * .7 * m; h -= Math.pow(1 - Math.abs(n(wx * 6 * F0, wy * 6 * F0, wz * 6 * F0)), 11) * A * .32 * m; }
+      if (st < 260 && (V.duin ?? 1) > 0) { const k = R / 640, q = n(x * k * .3, y * k * .3, z * k * .3) * 1.4, q2 = n(x * k * .16 + 5, y * k * .16, z * k * .16); let d = 1 - Math.abs(n(x * k + q, y * k * .4, z * k * .8 + q)); d = d * d * (3 - 2 * d); h += d * 34 * (1 - m) * glad(-.35, .35, q2) * (V.duin ?? 1); }
+      return h + fijn(x, y, z, st, .06 + .55 * m);
     }
     if (S === 'ijs') {
-      const s1 = 1 - Math.abs(n(wx * 9, wy * 9, wz * 9)), s2 = 1 - Math.abs(n(wx * 27, wy * 27, wz * 27));
-      let h = c * 900 + kam(wx * 6, wy * 6, wz * 6, 6) * A * .5 * glad(0, .3, c);
-      h -= Math.pow(s1, 26) * 420 + Math.pow(s2, 22) * 130;
-      h += Math.pow(Math.max(0, n(x * 70, y * 70, z * 70)), 4) * 700;
-      return h + fijn(x, y, z, st, .18 + .6 * vlak);
+      const s1 = 1 - Math.abs(n(wx * 9, wy * 9, wz * 9)), s2 = 1 - Math.abs(n(wx * 27, wy * 27, wz * 27)), m = glad(-.02, .28, c + .15 * n(x * 4, y * 4, z * 4)); let h = c * 700 + (e(5) + .5) * A * .6 * m;
+      h -= (Math.pow(s1, 26) * 260 + Math.pow(s2, 24) * 70) * (V.scheur ?? 1); return h + fijn(x, y, z, st, .1 + .6 * Math.max(m, vlak * .5));
     }
     if (S === 'lava') {
-      const k = kam(wx * 7, wy * 7, wz * 7, st > 900 ? 4 : 7);
-      let h = (c - zee) * 1700 + k * k * A * glad(-.1, .3, c - zee);
-      const s = 1 - Math.abs(n(wx * 21, wy * 21, wz * 21)); h -= Math.pow(s, 18) * 160;
-      return h + fijn(x, y, z, st, .5) * glad(-.02, .05, c - zee);
+      const l = c - zee, m = glad(-.03, .3, l); let h = l * 900 + (e(5) + .5) * A * .6 * m; const s = 1 - Math.abs(n(wx * 21, wy * 21, wz * 21)); h -= Math.pow(s, 20) * 110;
+      return h + fijn(x, y, z, st, .55) * glad(-.02, .05, l);
     }
-    // maan
-    let h = c * 1500 + kam(wx * 4, wy * 4, wz * 4, 5) * A * .35;
-    h += krater(x * 3.1, y * 3.1, z * 3.1) * A * 1.1 + krater(x * 9.7 + 40, y * 9.7, z * 9.7) * A * .38;
-    if (st < 1500) h += krater(x * 34 + 9, y * 34, z * 34) * A * .1;
-    if (st < 250) { const k = R / 520; h += krater(x * k + 77, y * k, z * k) * 60; }
-    h -= Math.pow(1 - Math.abs(n(wx * 8, wy * 8, wz * 8)), 24) * A * .22;
-    return h + fijn(x, y, z, st, .18 + .5 * vlak);
+    // kale werelden, ook asteroïden
+    const kl = Math.min(1, R / 26000); let h = c * (V.brok ? R * .24 : 1100) + (e(3.6) + .3) * A * .34 * (V.berg ?? 1), q = V.krater ?? 1;
+    h += (krater(x * 3.1, y * 3.1, z * 3.1) * A * .85 + krater(x * 9.7 + 40, y * 9.7, z * 9.7) * A * .34) * q * kl; if (st < 1500) h += krater(x * 31 * F0 / .35 + 9, y * 31 * F0 / .35, z * 31 * F0 / .35) * A * .085 * q * kl;
+    if (st < 250) { const k = R / 560; h += krater(x * k + 77, y * k, z * k) * 46 * q; } if (st < 30) { const k = R / 90; h += krater(x * k + 7, y * k, z * k) * 7 * q; }
+    return h + fijn(x, y, z, st, .12 + .35 * vlak);
   }
   const vloei = nat || S === 'lava';
   const hoogte = (x, y, z, st = 0) => { const h = ruwHoogte(x, y, z, st); return vloei && h < 0 ? 0 : h; };
@@ -158,28 +156,28 @@ export function maakTerrein(b) {
       if (lat > (b.pool ?? .86)) { zet(P.sneeuw, .85); C[3] = 1; }
       return C;
     }
+    const top = A * .72, hv = h + v1 * 130 + v2 * 70;
     if (nat) {
-      zet(P.laag); mix(P.laag2, glad(-.4, .5, va));
-      mix(P.droog, glad(.05, .45, n(x * 4.4, y * 4.4 + 8, z * 4.4) - lat * .3));
-      mix(P.strand, 1 - glad(6, 34 + 14 * v2, h));
-      mix(P.rots, glad(.18, .4, steil + va * .06)); mix(P.rots, glad(A * .28, A * .5, h + va * 300));
-      mix(P.sneeuw, glad(A * .5, A * .62, h + va * 350 + lat * lat * A * .8) * (1 - glad(.35, .6, steil)));
-      mix(P.sneeuw, glad((b.pool ?? .86) - .08, (b.pool ?? .86), lat));
+      const vocht = n(x * 4.4, y * 4.4 + 8, z * 4.4) * .5 + v1 * .3 - lat * .25 + (V.vocht ?? 0);
+      zet(P.laag); mix(P.laag2, glad(-.35, .4, va + vocht * .5)); mix(P.droog, 1 - glad(-.32, .06, vocht));
+      mix(P.strand, (1 - glad(5, 26 + 12 * v2, h)) * .9); mix(P.droog, glad(top * .34, top * .62, hv) * .75);
+      mix(P.rots, glad(top * .55, top * .85, hv) * .8); mix(P.rots, glad(.13, .3, steil + va * .05));
+      const sn = (V.sneeuw ?? 1) * top; mix(P.sneeuw, glad(sn * .72, sn * .92, hv + lat * lat * top * .7) * (1 - glad(.22, .42, steil))); mix(P.sneeuw, glad((b.pool ?? .86) - .1, (b.pool ?? .86), lat) * (1 - glad(.3, .5, steil)));
     } else if (S === 'woest') {
-      const band = Math.sin(h * .021 + v1 * 2) * .5 + .5;
-      zet(P.laag); mix(P.laag2, glad(-.5, .5, va)); mix(P.droog, glad(.0, .5, n(x * 3, y * 3, z * 3)) * .8);
-      mix(P.rots, glad(.1, .3, steil)); if (steil > .1) mix(P.strand, band * glad(.12, .3, steil) * .65);
-      mix(P.sneeuw, glad(.9, .97, lat));
+      const band = Math.sin(h * .034 + v1 * 1.4) * .5 + Math.sin(h * .013 + 2) * .5;
+      zet(P.laag); mix(P.laag2, glad(-.45, .5, va)); mix(P.droog, glad(.0, .5, n(x * 3, y * 3, z * 3)) * .8);
+      mix(P.rots, glad(.07, .22, steil)); mix(P.strand, glad(.1, .7, band) * glad(.06, .2, steil) * .6); mix(P.sneeuw, glad(.9, .97, lat));
     } else if (S === 'ijs') {
-      zet(P.laag); mix(P.laag2, glad(-.4, .5, va)); const s = Math.pow(1 - Math.abs(n(x * 27, y * 27, z * 27)), 10); mix(P.strand, s * .7);
-      mix(P.rots, glad(.16, .4, steil) * .8); mix(P.droog, glad(.2, .6, n(x * 5, y * 5, z * 5)) * .5);
+      zet(P.laag); mix(P.laag2, glad(-.4, .5, va)); const s = Math.pow(1 - Math.abs(n(x * 27, y * 27, z * 27)), 10); mix(P.strand, s * .55 * (V.scheur ?? 1));
+      mix(P.rots, glad(.1, .28, steil) * .85); mix(P.droog, glad(.15, .55, n(x * 5, y * 5, z * 5)) * .6);
     } else if (S === 'lava') {
-      zet(P.laag); mix(P.laag2, glad(-.4, .5, va)); mix(P.rots, glad(.15, .4, steil)); mix(P.droog, glad(.1, .5, v1) * .6);
-      const s = 1 - Math.abs(n(x * 60, y * 60, z * 60)); C[3] = 1 - Math.pow(s, 14) * .75 * glad(.0, .3, n(x * 6, y * 6, z * 6) + .1) - .55 * (1 - glad(0, 22, h)); C[3] = klem(C[3], 0, 1);
+      zet(P.laag); mix(P.laag2, glad(-.4, .5, va)); mix(P.rots, glad(.12, .3, steil)); mix(P.droog, glad(.1, .5, v1) * .6);
+      const s = 1 - Math.abs(n(x * 60, y * 60, z * 60)); C[3] = 1 - Math.pow(s, 18) * .7 * glad(.05, .35, n(x * 6, y * 6, z * 6) + .05) * (1 - glad(.05, .14, steil)) - .55 * (1 - glad(0, 22, h)); C[3] = klem(C[3], 0, 1);
     } else {
-      zet(P.laag); mix(P.laag2, glad(-.35, .45, n(x * 2.2, y * 2.2, z * 2.2) + va * .3)); mix(P.droog, glad(.1, .5, va) * .6); mix(P.rots, glad(.12, .35, steil) * .8);
+      zet(P.laag); mix(P.laag2, glad(-.35, .45, n(x * 2.2, y * 2.2, z * 2.2) + va * .3)); mix(P.droog, glad(.1, .5, va) * .6); mix(P.rots, glad(.1, .3, steil) * .8);
+      const st_ = krater(x * 9.7 + 40, y * 9.7, z * 9.7); if (st_ > .05) mix(P.droog, .5);
     }
     const j = 1 + .16 * v2; C[0] *= j; C[1] *= j; C[2] *= j; return C;
   }
-  return { hoogte, ruwHoogte, kleur, vloei, n, fbm };
+  return { hoogte, ruwHoogte, kleur, vloei, n, fbm, top: A * .72 };
 }

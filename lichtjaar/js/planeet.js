@@ -48,7 +48,7 @@ export class Werkers {
   kaart(m) { return new Promise(f => { this.rij.push([m, f]); this.volgende(); }); }
   volgende() { while (this.rij.length && this.w.some(w => !w.bezig)) { const [m, f] = this.rij.shift(); this.stuur(m, f); } }
 }
-export const kaal = b => ({ id: b.id, seed: b.seed, R: b.R, amp: b.amp, soort: b.soort, zee: b.zee, pool: b.pool, kleuren: b.kleuren, wolken: b.wolken });
+export const kaal = b => ({ id: b.id, seed: b.seed, R: b.R, amp: b.amp, soort: b.soort, zee: b.zee, pool: b.pool, kleuren: b.kleuren, wolken: b.wolken, vorm: b.vorm, zon: b.pos.clone().negate().normalize().toArray() });
 
 const HOEK = [0, 0, 0];
 class Knoop {
@@ -58,12 +58,12 @@ class Knoop {
 export class Nabij {
   constructor(scene, werkers) {
     this.scene = scene; this.werkers = werkers; this.b = null; this.det = detailTex(); this.g = new THREE.Group(); scene.add(this.g); this.kw = 1.9; this.klaar = false;
-    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uAlt: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    this.U = { uBeta: { value: new THREE.Vector3() }, uMie: { value: 0 }, uH: { value: .03 }, uI: { value: 0 }, uZon: { value: new THREE.Vector3(1, 0, 0) }, uCam: { value: new THREE.Vector3() }, uZonK: { value: new THREE.Vector3(1, 1, 1) }, uTijd: { value: 0 }, uDet: { value: this.det }, uR: { value: 1 }, uLava: { value: 0 }, uRots: { value: new THREE.Vector3() }, uAlt: { value: 0 }, uIv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Vector2() }, uVloei: { value: new THREE.Vector3() }, uWolk: { value: null }, uDicht: { value: 1 }, uSchip: { value: new THREE.Vector4(0, 0, 0, 0) }, uLamp: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampD: { value: new THREE.Vector3(0, 0, -1) }, uMist: { value: new THREE.Vector4(0, 0, 0, 0) } };
     const terr = lucht => new THREE.ShaderMaterial({
       uniforms: this.U, defines: { STAP: 5, LUCHT: lucht ? 1 : 0 },
       vertexShader: `${LUCHT_GLSL}
-        attribute vec4 kleur; varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; varying float vH; uniform float uR;
-        void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vK=vec4(kleur.rgb*kleur.rgb,kleur.a); vN=normal; vUv=uv;
+        attribute vec4 kleur,lic; varying vec2 vS; varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; varying float vH; uniform float uR;
+        void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vK=vec4(kleur.rgb*kleur.rgb,kleur.a); vN=normal; vUv=uv; vS=lic.xy;
           vec3 p=uCam+w.xyz/uR; vOp=normalize(p); vH=dot(w.xyz,vOp);
           #if LUCHT
             vec3 d=w.xyz/uR; float L=length(d); d/=max(L,1e-9); vec2 s=bol(uCam,d,1.+6.*uH); float a=max(s.x,0.); vIn=vec3(0.); vTr=vec3(1.); if(L>a) vIn=lucht(uCam,d,a,L,vTr); vZ=zonlicht(p);
@@ -72,28 +72,36 @@ export class Nabij {
           #endif
           gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D uDet; uniform vec3 uZon,uZonK,uBeta,uVloei; uniform float uTijd,uLava,uI; uniform vec4 uSchip,uLamp,uMist; uniform vec3 uLampD;
-        varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv; varying float vH; uniform float uAlt; ${TOON}
+        varying vec4 vK; varying vec3 vN,vP,vTr,vIn,vZ,vOp; varying vec2 vUv,vS; varying float vH; uniform float uAlt; uniform vec3 uRots; ${TOON}
         void main(){ float L=length(vP); vec3 v=-vP/L, op=normalize(vOp), n=normalize(vN); float nat=1.-vK.a;
-          vec3 t1=normalize(cross(vec3(.31,.95,.07),op)), t2=cross(op,t1);
-          vec4 a=texture2D(uDet,vUv/7.92), b=texture2D(uDet,vUv/99.), c=texture2D(uDet,vUv/1320.);
-          vec4 e=texture2D(uDet,vUv/1.32), d4=texture2D(uDet,vUv/3960.); float fe=exp(-L/13.),fd=exp(-L/3.e5),st=smoothstep(.1,.32,1.-dot(n,op)),laag=texture2D(uDet,vec2(vUv.x/330.,(vH+uAlt)/46.)).b; float fa=exp(-L/70.), fb=exp(-L/1300.), fc=exp(-L/26000.);
-          vec3 k=vK.rgb; float glans=0.; vec3 em=vec3(0.);
+          // raakvlak langs de tegel, zodat reliëf en licht kloppen; steile wanden krijgen hun textuur van opzij
+          vec3 pa=dFdx(vP),pb=dFdy(vP); vec2 ua=dFdx(vUv),ub=dFdy(vUv); float dt=ua.x*ub.y-ub.x*ua.y; vec3 t1=(pa*ub.y-pb*ua.y)*sign(dt), t2; t1=t1-op*dot(op,t1); t1=length(t1)>1e-9?normalize(t1):normalize(cross(vec3(.31,.95,.07),op)); t2=cross(op,t1);
+          float helt=1.-dot(n,op), zy=smoothstep(.14,.34,helt), hg=vH+uAlt; vec2 zu=abs(dot(n,t1))>abs(dot(n,t2))?vec2(vUv.y,hg):vec2(vUv.x,hg);
+          #define DET(s) mix(texture2D(uDet,vUv/(s)),texture2D(uDet,zu/(s)),zy)
+          vec4 e=texture2D(uDet,vUv/1.32), a=DET(7.92), b=DET(99.), c=DET(1320.), d4=texture2D(uDet,vUv/3960.);
+          float fe=exp(-L/13.), fa=exp(-L/80.), fb=exp(-L/2600.), fc=exp(-L/42000.), fd=exp(-L/3.e5);
+          vec3 k=vK.rgb; float glans=0.; vec3 em=vec3(0.); float hol=vS.y;
           if(uLava<.5 && nat>.5){
-            vec2 g=(texture2D(uDet,vUv/13.2+uTijd*vec2(.013,.02)).rg-.5)*fa*.5+(texture2D(uDet,vUv/99.-uTijd*vec2(.006,.003)).rg-.5)*fb*.34+(texture2D(uDet,vUv/1320.+uTijd*.0008).rg-.5)*fc*.12;
-            n=normalize(op+t1*g.x+t2*g.y); vec3 h=normalize(v+uZon); float ruw=mix(420.,60.,1.-fb); glans=pow(max(dot(n,h),0.),ruw)*mix(5.,1.1,1.-fb);
+            vec2 g=(texture2D(uDet,vUv/13.2+uTijd*vec2(.013,.02)).rg-.5)*fa*.5+(texture2D(uDet,vUv/99.-uTijd*vec2(.006,.003)).rg-.5)*exp(-L/1300.)*.34+(texture2D(uDet,vUv/1320.+uTijd*.0008).rg-.5)*fc*.12;
+            n=normalize(op+t1*g.x+t2*g.y); vec3 h=normalize(v+uZon); float ruw=mix(420.,60.,1.-fb); glans=pow(max(dot(n,h),0.),ruw)*mix(5.,1.1,1.-fb); hol=.5;
           } else {
-            vec2 g=(a.rg-.5)*fa*1.3+(b.rg-.5)*fb*1.05+(c.rg-.5)*fc*.6; g+=(e.rg-.5)*fe*1.5+(d4.rg-.5)*fd*.5; n=normalize(n+t1*g.x+t2*g.y);
-            k*=mix(1.,.52+.96*a.b,fa*.75)*mix(1.,.62+.76*b.b,fb*.8)*mix(1.,.7+.6*c.a,fc*.7); k=mix(k,k*vec3(1.12,1.,.86),(b.a-.5)*fb); k*=mix(1.,.4+1.2*e.b,fe*.8)*mix(1.,.55+.9*d4.b,fd*.75); k*=mix(1.,.42+1.2*laag,st*exp(-L/9000.)); float droog=smoothstep(-.02,.06,(k.r-k.g)/max(k.r,.01)); k*=1.-(.12+.24*droog)*smoothstep(.05,.0,abs(b.a-.5))*fb*(1.-st)-(.12+.2*droog)*smoothstep(.04,.0,abs(a.a-.5))*fa;
+            vec2 g=(e.rg-.5)*fe*1.1+(a.rg-.5)*fa*.95+(b.rg-.5)*fb*.85+(c.rg-.5)*fc*.75+(d4.rg-.5)*fd*.4; vec3 no=n;
+            n=normalize(n+(t1*g.x+t2*g.y)*(1.-zy)+zy*(cross(no,op)*g.x+op*g.y));
+            // rots breekt door waar het per pixel steil is, aarde en gruis vullen de rest
+            float ruis=(b.b-.5)*fb*.7+(c.b-.5)*fc*.6+(a.b-.5)*fa*.3, rs=smoothstep(.085,.2,(1.-dot(n,op))*.55+helt*.75+ruis*.16);
+            float laag=mix(.5,texture2D(uDet,vec2(zu.x/660.,hg/58.)).b,exp(-L/16000.)); vec3 rots=uRots*(.62+.8*laag); k=mix(k,mix(k,rots,.85),rs*(1.-step(.8,min(k.r,k.b))*.5));
+            k*=mix(1.,.55+.9*e.b,fe*.7)*mix(1.,.6+.8*a.b,fa*.75)*mix(1.,.55+.9*b.b,fb*.75)*mix(1.,.62+.76*c.a,fc*.8)*mix(1.,.72+.56*d4.b,fd*.7);
+            k=mix(k,k*vec3(1.13,1.,.84),(b.a-.5)*fb*1.2+(c.b-.5)*fc*.9); float droog=smoothstep(-.02,.06,(k.r-k.g)/max(k.r,.01)); k*=1.-.2*droog*smoothstep(.045,.0,abs(b.a-.5))*exp(-L/500.)*(1.-zy);
             if(uLava>.5){ float q=clamp(nat*1.5-.18+(b.b-.5)*nat*1.1*fb+(a.b-.5)*nat*.5*fa,0.,1.); q*=q; em=mix(vec3(.55,.04,.004),vec3(3.4,1.05,.14),q)*q*(1.05+.2*sin(uTijd*.7+c.b*20.)); k*=1.-q; }
           }
-          float nl=max(dot(n,uZon),0.), hor=dot(op,uZon); nl*=smoothstep(-.03,.06,hor);
+          float nl=max(dot(n,uZon),0.), hor=dot(op,uZon); nl*=smoothstep(-.03,.06,hor)*smoothstep(0.,1.,vS.x); float ao=mix(.42,1.12,smoothstep(.15,.75,hol));
           vec3 lk=uBeta/max(uBeta.b+uBeta.g+uBeta.r,.001);
           #if LUCHT
-            vec3 amb=(lk*1.1+.12)*smoothstep(-.22,.5,hor)*uI*.075+vec3(.004,.005,.008);
+            vec3 amb=ao*(lk*.95+.16)*smoothstep(-.22,.5,hor)*uI*.075+vec3(.004,.005,.008);
           #else
-            vec3 amb=vec3(.006,.007,.01);
+            vec3 amb=ao*(vec3(.006,.007,.01)+.018*smoothstep(-.05,.5,hor));
           #endif
-          vec3 zl=vZ*uZonK*2.5; vec3 c0=k*(zl*nl+amb*uZonK)+em;
+          vec3 zl=vZ*uZonK*2.15; vec3 c0=k*(zl*nl+amb*uZonK)+em;
           if(uLava<.5&&nat>.5){ float f=.02+.98*pow(1.-max(dot(v,mix(op,n,.6)),0.),5.); c0=mix(c0,(lk*1.2+.15)*smoothstep(-.2,.4,hor)*uI*.09*uZonK,f*.85)+glans*zl*smoothstep(-.02,.1,hor); }
           if(uLamp.w>0.){ vec3 q=vP-uLamp.xyz; float l=length(q); q/=l; c0+=k*vec3(1.,.93,.8)*uLamp.w*smoothstep(.72,.95,dot(q,uLampD))*max(dot(n,-q)+.12,0.)*26./(9.+l*l*.028); }
           if(uSchip.w>0.){ vec3 q=vP-uSchip.xyz; q-=uZon*dot(q,uZon); float s=length(q)/uSchip.w; c0*=mix(.34,1.,smoothstep(.55,1.05,s)); }
@@ -117,8 +125,8 @@ export class Nabij {
       vertexShader: `${LUCHT_GLSL} uniform float uR; varying vec2 vUv; varying vec3 vTr,vIn,vZ,vOp,vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vUv=uv; vec3 p=uCam+w.xyz/uR,d=w.xyz/uR; vOp=normalize(p); float L=length(d); d/=max(L,1e-9); vec2 s=bol(uCam,d,1.+6.*uH); vTr=vec3(1.); vIn=lucht(uCam,d,max(s.x,0.),L,vTr); vZ=zonlicht(p); gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform sampler2D uWolk,uDet; uniform vec3 uZon,uZonK,uBeta; uniform float uTijd,uI,uDicht; varying vec2 vUv; varying vec3 vTr,vIn,vZ,vOp,vP; ${TOON}
         void main(){ vec2 u=vUv+vec2(uTijd*.00003,0.); vec4 w=texture2D(uWolk,u); vec4 q=texture2D(uDet,u*vec2(90.,45.)),r=texture2D(uDet,u*vec2(420.,210.)+uTijd*.0004); float f=exp(-length(vP)/60000.);
-          float a=smoothstep(.05,.95,w.a+((q.b-.5)*.9+(r.b-.5)*.5)*w.a*(1.2-w.a)*(.35+f)); a*=smoothstep(200.,2600.,length(vP)); float hor=dot(normalize(vOp),uZon); float nl=smoothstep(-.12,.5,hor);
-          vec3 c=vec3(.93)*(.72+.42*q.b)*(vZ*uZonK*1.7*nl+(uBeta/8.+.4)*smoothstep(-.2,.4,hor)*uI*.06); c=c*vTr+vIn*uZonK; gl_FragColor=vec4(toon(c),a*.94*uDicht); }`,
+          vec4 r2=texture2D(uDet,u*vec2(1500.,750.)+r.rg*.12-uTijd*.0006); vec4 q2=texture2D(uDet,u*vec2(31.,15.)+w.rg*.02); float fijn=(q2.b-.5)*.75+(q.b-.5)*.62+(r.b-.5)*.42*(.4+f)+(r2.b-.5)*.26*f; float a=smoothstep(.34,.86,w.a*.92+fijn*(.25+1.1*w.a*(1.15-w.a))); a*=smoothstep(200.,2600.,length(vP)); float dik=smoothstep(.45,1.1,w.a+fijn*.8); float hor=dot(normalize(vOp),uZon); float nl=smoothstep(-.12,.5,hor);
+          vec3 c=vec3(.93)*mix(1.12,gl_FrontFacing?.86:.5,dik)*(.8+.4*q.b)*(vZ*uZonK*1.7*nl+(uBeta/8.+.4)*smoothstep(-.2,.4,hor)*uI*.06); c=c*vTr+vIn*uZonK; gl_FragColor=vec4(toon(c),a*.94*uDicht); }`,
     })); this.wolk.renderOrder = 20; this.wolk.frustumCulled = false; this.wolk.visible = false; scene.add(this.wolk);
     this.ring = null;
   }
@@ -126,7 +134,7 @@ export class Nabij {
     if (this.b === b) return; this.leeg(); this.b = b; if (!b) return;
     this.terrein = maakTerrein(b); const U = this.U, L = b.lucht;
     if (L) { U.uBeta.value.set(...L.beta); U.uMie.value = L.mie; U.uH.value = L.H; U.uI.value = L.I; } else { U.uBeta.value.set(0, 0, 0); U.uI.value = 0; }
-    U.uR.value = b.R; U.uLava.value = b.soort === 'lava' ? 1 : 0; this.m = this.mat[L ? 1 : 0];
+    U.uR.value = b.R; U.uRots.value.set(...b.kleuren.rots); U.uLava.value = b.soort === 'lava' ? 1 : 0; this.m = this.mat[L ? 1 : 0];
     this.max = Math.ceil(Math.log2(1.6 * b.R / 52)); this.wortels = [0, 1, 2, 3, 4, 5].map(f => new Knoop(f, 0, 0, 0, b.R)); this.top = b.amp * 2.6 + 1500;
     if (b.wolken) this.werkers.kaart({ t: 'wolk', b: kaal(b) }).then(m => { if (this.b !== b) return; const t = new THREE.DataTexture(m.px, m.W, m.H); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; U.uWolk.value = t; this.wolkTex = t; this.wolk.visible = true; });
     if (b.ring) { this.ring = maakRing(b.ring); this.scene.add(this.ring); }
@@ -166,7 +174,7 @@ export class Nabij {
   }
   ontvang(k, r, b) {
     if (this.b !== b || k.weg) return; const g = new THREE.BufferGeometry(); g.setIndex(index);
-    g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); g.setAttribute('kleur', new THREE.BufferAttribute(r.col, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); g.setAttribute('kleur', new THREE.BufferAttribute(r.col, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(r.uv, 2)); g.setAttribute('lic', new THREE.BufferAttribute(r.lic, 4, true));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.r); k.mesh = new THREE.Mesh(g, this.m); k.mesh.matrixAutoUpdate = false; k.mesh.visible = false; k.m = r.m; k.h = Math.hypot(...r.m) - b.R; k.st = 2; this.g.add(k.mesh);
   }
   ver(cam) { const b = this.b; if (!b) return 1e6; const D = cam.length(); return Math.sqrt(Math.max(D * D - b.R * b.R, 0)) + Math.sqrt(2 * b.R * (this.top + (this.wolkH || 0))) + b.R * .2 + (b.ring ? b.ring.uit * 1.1 : 0); }
