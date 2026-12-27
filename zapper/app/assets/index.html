@@ -43,6 +43,11 @@ label{display:block;font-size:14px;color:var(--zacht);margin:14px 0 5px}
 .regel{display:flex;align-items:center;justify-content:space-between;gap:10px}.kaart .regel .knop{flex:none}.tekstknop{min-height:48px;padding:0 4px 0 16px;color:var(--aan);font-weight:500}.kop{margin-top:14px}.kop h2{margin:0}
 .wijzig .poster{outline:2px dashed var(--tekst);outline-offset:-2px}
 details{margin-top:22px}summary{min-height:48px;padding:12px 0;color:var(--zacht)}
+.gekozen{border-color:var(--aan)!important;box-shadow:inset 0 0 0 1px var(--aan)}#kiezer{display:grid;gap:10px}
+.bord{display:grid;gap:3px;margin:0 auto;width:min(100%,calc(var(--n)*26px))}.bord div{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}.bord i{font-style:normal;text-transform:uppercase;font-size:12px;height:20px;display:grid;place-items:center;background:var(--bg);border-radius:4px}.bord.smal i{font-size:9px}.bord.smal,.bord.smal div{gap:1px}.bord .sp{text-transform:none}.bord div>.sp:first-child{grid-column:span 3}
+.laag .kruis{width:min(210px,58vw)}
+.bord div:first-child i:first-child{background:var(--aan);color:var(--op);font-weight:700}
+.tel{display:flex;align-items:center;gap:8px}.tel>b{min-width:24px;text-align:center}.kaart p b{font-weight:700}
 .nieuw{display:flex;gap:12px;align-items:center;background:var(--rand);border-radius:12px;padding:12px 14px;margin-bottom:12px}.nieuw div{flex:1}.nieuw p{margin:2px 0 0;font-size:14px}
 .diensten{display:flex;flex-wrap:wrap;gap:9px}
 .dienst{border-radius:10px;min-height:46px;padding:8px 15px;font-weight:700;background:var(--k);color:#fff}

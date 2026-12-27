@@ -223,10 +223,29 @@ let opname = null;
 async function leren(p, d, profiel = false) {
   if (bezig || opname) return;
   const o = opname = {p, d, stappen:[], t:0, stop:false};
-  laag(profiel ? 'Kies je profiel' : 'Voordoen: ' + p.titel, `<p class="zacht">${profiel ? 'Kies je profiel op de tv en tik daarna op Klaar.' : 'Kies zo nodig je profiel, ga naar <b>zoeken</b>, tik op <b>Typ de titel</b> en start het programma. Dan kan Zapper voortaan alles op ' + esc(d.naam) + ' vinden.'}</p><div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart, wacht even</i></div>
+  laag(profiel ? 'Kies je profiel' : 'Voordoen: ' + p.titel, `<p class="zacht" id="uitleg">${profiel ? 'Kies je profiel op de tv en tik daarna op Klaar.' : 'Kies zo nodig je profiel, ga naar <b>zoeken</b>, tik op <b>Typ de titel</b> en start het programma. Dan kan Zapper voortaan alles op ' + esc(d.naam) + ' vinden.'}</p><div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart, wacht even</i></div>
     <div class="rij" style="margin-bottom:14px"><button class="knop" id="typ" ${profiel ? 'hidden' : ''} disabled>Typ de titel</button><button class="knop hoofd" id="af" disabled>Klaar</button></div>
-    ${bediening()}<button class="knop breed" id="letters" ${profiel ? 'hidden' : ''}>Verschijnt de titel niet?</button>`, () => { o.stop = true; opname = null; });
-  $('#typ').onclick = async () => { const s = {t:1, d:Date.now() - o.t}; o.stappen.push(s); band(); $('#typ').disabled = true; try { await typ(dienst(d.id), p.titel); } catch (e) { meld(e.message); } if ($('#typ')) $('#typ').disabled = false; o.t = Date.now(); };
+    <div id="hulp"></div>${bediening()}`, () => { o.stop = true; opname = null; });
+  const hulp = h => { const e = $('#hulp'); if (e) e.innerHTML = h ? `<section class="kaart" aria-live="polite">${h}</section>` : ''; return e; };
+  const typTitel = async () => {
+    const s = {t:1, d:Date.now() - o.t}; o.stappen.push(s); band(); hulp(); $('#typ').disabled = true;
+    try { await typ(dienst(d.id), p.titel, () => { if (o.stop) throw new Error('stop'); }); } catch (e) { if (o.stop) return; meld(e.message); }
+    if (o.stop) return;
+    $('#typ').disabled = false; o.t = Date.now();
+    hulp(`<b>Verschijnt “${esc(p.titel)}” op de tv?</b><div class="rij"><button class="knop hoofd" id="wel">Ja</button><button class="knop" id="niet">Nee</button></div>`);
+    $('#wel').onclick = () => { hulp('<b>Mooi. Start nu het programma op de tv</b><p>Speelt het? Tik dan op Klaar.</p>'); };
+    $('#niet').onclick = () => {
+      o.stappen = o.stappen.filter(x => x !== s); band();
+      hulp('<b>Wat zie je op de tv?</b><button class="knop" id="bord">Letters die je één voor één aanklikt</button><button class="knop" id="geen">Nog geen zoekscherm</button>');
+      $('#geen').onclick = () => hulp('<b>Open eerst zoeken op de tv</b><p>Tik daarna nog eens op Typ de titel.</p>');
+      $('#bord').onclick = () => {
+        const e = hulp('<b>Zapper klikt de letters voor je aan</b><p>Kies hoe ze op je tv staan.</p><div id="kiezer"></div>');
+        bordKiezer($('#kiezer'), d.id, eerste => `<p style="margin:0">Zet de tv met de pijltjes op de <b>${eerste}</b> en tik dan op:</p><button class="knop hoofd" id="typbord">Typ de titel</button>`, () => { $('#typbord').onclick = typTitel; });
+        e.scrollIntoView({block:'start'});
+      };
+    };
+  };
+  $('#typ').onclick = typTitel;
   $('#af').onclick = () => {
     if (!o.stappen.length) return meld('Je hebt nog geen knop gebruikt');
     if (profiel) {
@@ -239,7 +258,6 @@ async function leren(p, d, profiel = false) {
     else { let f = S.fav.find(f => zelfde(f, p)); if (!f) S.fav.unshift(f = {...p}); f.stappen = o.stappen; bewaar(); }
     kaart = null; sluitLaag(); teken(); meld(overal ? `Geleerd: werkt nu voor alles op ${d.naam}` : `Geleerd: ${p.titel} start nu vanzelf`);
   };
-  $('#letters').onclick = () => { sluitLaag(); letterbord(d.id, () => leren(p, dienst(d.id))); };
   Native.awake(true);
   try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitApp(d); if (profiel && p.url && d.modus !== 'open') await openLink(d, p.url); else await openApp(d); if (o.stop) return; o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
   catch (e) { if (!o.stop) { sluitLaag(); meld(e.message); } }
@@ -247,13 +265,34 @@ async function leren(p, d, profiel = false) {
 }
 const NAAM = {KEY_UP:'↑',KEY_DOWN:'↓',KEY_LEFT:'←',KEY_RIGHT:'→',KEY_ENTER:'OK',KEY_RETURN:'Terug',KEY_HOME:'Home',KEY_PLAY:'Speel',KEY_PAUSE:'Pauze'};
 function band() { const b = $('#band'); if (!b) return; b.innerHTML = opname.stappen.map(s => s.t ? '<span class="t">titel</span>' : `<span>${NAAM[s.k] || s.k.slice(4).toLowerCase()}</span>`).join('') || '<i class="zacht">Doe maar voor. Je knoppen komen hier te staan.</i>'; b.scrollLeft = 1e6; }
-function letterbord(id, na) {
+/* Letterbord aanwijzen: volgorde, aantal per rij en plek van de spatie. Het voorbeeld laat meteen zien of het klopt. */
+function maakBord({soort, n, spatie}) {
+  const rijen = soort === 'qwerty' ? ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'] : ('abcdefghijklmnopqrstuvwxyz' + (spatie === 'na' ? '_' : '')).match(new RegExp(`.{1,${n}}`, 'g'));
+  if (soort === 'qwerty' && spatie === 'na') rijen[2] += '_';
+  if (spatie === 'onder') rijen.push('_');
+  return rijen.join('\n');
+}
+function bordKiezer(e, id, onder = () => '', na = () => {}) {
+  const b = {soort:'abc', n:6, spatie:'onder', ...(dienst(id).bord || {})};
+  const teken = () => {
+    const bord = maakBord(b); zet(id, {bord:b, toetsen:bord});
+    const keus = (naam, waarde, tekst) => `<button class="knop ${b[naam] === waarde ? 'gekozen' : ''}" aria-pressed="${b[naam] === waarde}" data-b="${naam}:${waarde}">${tekst}</button>`;
+    e.innerHTML = `<div class="rij">${keus('soort', 'abc', 'A B C')}${keus('soort', 'qwerty', 'Q W E R T Y')}</div>
+      <div class="bord ${b.soort === 'abc' && b.n > 13 ? 'smal' : ''}" style="--n:${b.soort === 'abc' ? b.n : 10}" aria-label="Voorbeeld van het letterbord">${bord.split('\n').map(x => `<div>${[...x].map(c => `<i class="${c === '_' ? 'sp' : ''}">${c !== '_' ? c : x === '_' ? 'spatie' : '␣'}</i>`).join('')}</div>`).join('')}</div>
+      ${b.soort === 'abc' ? `<div class="regel"><span>Letters per rij</span><span class="tel"><button class="knop" data-n="-1" aria-label="Minder">−</button><b>${b.n}</b><button class="knop" data-n="1" aria-label="Meer">+</button></span></div>` : ''}
+      <div class="regel"><span>Spatie</span><span class="tel">${keus('spatie', 'onder', 'eronder')}${keus('spatie', 'na', 'na de laatste')}</span></div>${onder(b.soort === 'abc' ? 'A' : 'Q')}`;
+    e.querySelectorAll('[data-b]').forEach(k => { k.onclick = () => { const [x, w] = k.dataset.b.split(':'); b[x] = w; teken(); }; });
+    e.querySelectorAll('[data-n]').forEach(k => { k.onclick = () => { b.n = Math.min(26, Math.max(3, b.n + +k.dataset.n)); teken(); }; });
+    na();
+  };
+  teken();
+}
+function letterbord(id) {
   const d = dienst(id);
-  laag('Letters op de tv', `<p>Sommige apps hebben een eigen letterbord. Typ hieronder over hoe dat er op je tv uitziet, elke rij op een eigen regel. Dan loopt Zapper zelf langs de letters.</p>
-    <p class="zacht">Gebruik _ voor de spatie. De tv moet bij het typen op de eerste letter staan.</p>
-    <label for="lb">Rijen</label><textarea class="veld" id="lb" rows="7" autocapitalize="off" spellcheck="false" placeholder="abcdef&#10;ghijkl&#10;mnopqr">${esc(d.toetsen)}</textarea>
-    <button class="knop hoofd breed" id="ok">Bewaren</button><p class="zacht" style="margin-top:10px">Leeg laten: Zapper stuurt de titel in één keer.</p>`);
-  $('#ok').onclick = () => { zet(id, {toetsen:$('#lb').value.trim()}); sluitLaag(); if (na) na(); };
+  laag('Titel typen', `<p>${d.toetsen ? `Zapper klikt bij ${esc(d.naam)} de letters één voor één aan.` : `Zapper stuurt de titel bij ${esc(d.naam)} in één keer naar de tv.`}</p><div id="kiezer"></div>
+    ${d.toetsen ? '<button class="knop breed" id="ineens">Titel in één keer sturen</button>' : '<button class="knop breed" id="klik">Letters één voor één aanklikken</button>'}<button class="knop hoofd breed" data-do="dicht">Klaar</button>`);
+  if (d.toetsen) { bordKiezer($('#kiezer'), id); $('#ineens').onclick = () => { zet(id, {toetsen:''}); letterbord(id); }; }
+  else $('#klik').onclick = () => { zet(id, {toetsen:maakBord({soort:'abc', n:6, spatie:'onder'})}); letterbord(id); };
 }
 
 /* ---------- zoeken ---------- */
@@ -370,7 +409,7 @@ function dienstScherm(id) {
   const d = dienst(id);
   laag(d.naam, `<p>${{test:'Start een programma, dan ontdekt Zapper hoe het hier werkt.', link:'Zapper opent programma\'s direct.', stappen:'Zapper zoekt de titel op zoals jij het hebt voorgedaan.', open:'Zapper opent alleen de app.'}[d.modus]}</p>
     <button class="knop breed" id="opnieuw">Alles opnieuw leren</button><button class="knop breed" id="doe">Voordoen hoe je zoekt</button><button class="knop breed" id="prof">${d.profiel ? 'Profielkeuze opnieuw voordoen' : 'Profielkeuze voordoen'}</button>${d.profiel ? '<button class="knop breed" id="profweg">Profielkeuze wissen</button>' : ''}
-    <details><summary>Als het niet werkt</summary><button class="knop breed" id="lett">Letterbord op de tv instellen</button><label for="ids">App-code op de tv</label><input class="veld" id="ids" value="${esc(d.ids)}" autocomplete="off"><p class="zacht" style="margin-top:6px">Alleen aanpassen als de app niet opent.</p><button class="knop breed" id="ok">App-code bewaren</button></details>`);
+    <details><summary>Als het niet werkt</summary><button class="knop breed" id="lett">Hoe Zapper de titel typt</button><label for="ids">App-code op de tv</label><input class="veld" id="ids" value="${esc(d.ids)}" autocomplete="off"><p class="zacht" style="margin-top:6px">Alleen aanpassen als de app niet opent.</p><button class="knop breed" id="ok">App-code bewaren</button></details>`);
   $('#opnieuw').onclick = () => { zet(id, {modus:'test', vorm:0, stappen:null, profiel:null}); sluitLaag(); teken(); meld('Start een programma om het uit te proberen'); };
   $('#doe').onclick = () => { const p = S.fav.find(f => f.dienst === id) || S.recent.find(f => f.dienst === id); if (p) leren(p, d); else meld(`Voeg eerst een programma van ${d.naam} toe`); };
   $('#prof').onclick = () => leren({titel:d.naam, dienst:id, url:''}, d, true);
