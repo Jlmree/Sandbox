@@ -4,12 +4,12 @@ const https=require('https'),http=require('http'),crypto=require('crypto'),dgram
 const TOETSEN=new Set('UP DOWN LEFT RIGHT ENTER RETURN HOME VOLUP VOLDOWN MUTE CHUP CHDOWN CH_LIST PRECH GUIDE SOURCE MENU TOOLS INFO EXIT TTX_MIX RED GREEN YELLOW CYAN PLAY PAUSE STOP REWIND FF POWER 0 1 2 3 4 5 6 7 8 9'.split(' ').map(k=>'KEY_'+k));
 module.exports=async()=>{
  const d=fs.mkdtempSync(os.tmpdir()+'/tu');execSync(`openssl req -x509 -newkey rsa:2048 -nodes -keyout ${d}/k -out ${d}/c -days 9 -subj /CN=SmartViewSDK 2>/dev/null`);
- const tv={staat:'on',log:[],fout:[],mobiel:true,boot:2500,netMs:120000,eerstStandby:0,geheugen:{token:'31337001'},vraag:'ja',vraagMs:300,ime:false,mac:'5cc1d7000001',power:true,app:null,wissels:[],
+ const tv={staat:'on',log:[],fout:[],mobiel:true,boot:2500,netMs:120000,eerstStandby:0,geheugen:{token:'31337001'},vraag:'ja',vraagMs:300,hub:'',hubMs:8000,loopt:null,ime:false,mac:'5cc1d7000001',power:true,app:null,wissels:[],
   apps:{'3202012022421':'NLZIET','3201810017074':'Videoland','11111300404':'Viaplay','111299001912':'YouTube','3201907018807':'Netflix'},socks:new Set(),klok:null};
  const zet=s=>{if(tv.staat!==s){tv.staat=s;tv.wissels.push(s);}clearTimeout(tv.klok);
-  if(s==='boot')tv.klok=setTimeout(()=>zet('on'),tv.boot);
+  if(s==='boot')tv.klok=setTimeout(()=>{zet('on');tv.hubKlaar=Date.now()+(tv.hub?tv.hubMs:0);if(tv.hub==='overschrijft')setTimeout(()=>{if(tv.staat==='on'&&tv.app){tv.log.push('beginscherm eroverheen');tv.app=null;}},tv.hubMs);},tv.boot);
   if(s==='netstandby')tv.klok=setTimeout(()=>zet('deep'),tv.netMs);
-  if(s==='netstandby'||s==='deep'){tv.app=null;}
+  if(s==='netstandby'||s==='deep'){tv.app=null;tv.loopt=null;}
   if(s==='deep')for(const x of tv.socks)x.stil=true;};      // slaapt: verbinding valt stil zonder afscheid
  tv.zet=zet;
  tv.uitknop=()=>{if(tv.staat==='on'){zet('netstandby');for(const x of tv.socks)setTimeout(()=>x.destroy(),800);}else if(tv.staat==='boot'){tv.fout.push('uitknop tijdens opstarten: tv gaat weer uit');zet('netstandby');}else zet('boot');};
@@ -19,8 +19,10 @@ module.exports=async()=>{
   if(q.url==='/api/v2/')return json(r,200,{device:{FrameTVSupport:'false',OS:'Tizen',...(tv.power?{PowerState:tv.staat==='on'?'on':'standby'}:{}),TokenAuthSupport:'true',id:'uuid:x',ip:'127.0.0.1',model:'20_KANTSU2E_UHD',modelName:'UE50TU7170SXXN',name:'[TV] Samsung 7 Series (50)',networkType:'wired',type:'Samsung SmartTV',wifiMac:'5c:c1:d7:00:00:01'},isSupport:'{}',name:'[TV] Samsung 7 Series (50)',type:'Samsung SmartTV',version:'2.0.25'});
   const m=q.url.match(/^\/api\/v2\/applications\/([^/?]+)$/);if(!m)return json(r,404,{code:404});
   if(!tv.apps[m[1]]||tv.staat!=='on')return json(r,404,{code:404,message:'Not found',status:404});
-  if(q.method==='POST'){tv.log.push('app '+tv.apps[m[1]]);tv.app=m[1];return json(r,200,{ok:true});}
-  json(r,200,{id:m[1],name:tv.apps[m[1]],running:tv.app===m[1],visible:tv.app===m[1],version:'1.0'});});
+  // na het aanzetten laadt het beginscherm nog: opdrachten worden geweigerd, genegeerd of overschreven
+  const laadt=Date.now()<(tv.hubKlaar||0);if(laadt&&tv.hub==='weigert')return json(r,404,{code:404});if(laadt&&tv.hub==='negeert'&&q.method==='POST'){tv.genegeerd=(tv.genegeerd||0)+1;return json(r,200,{ok:true});}
+  if(q.method==='POST'){tv.loopt=m[1];tv.log.push('app '+tv.apps[m[1]]);tv.app=m[1];return json(r,200,{ok:true});}
+  json(r,200,{id:m[1],name:tv.apps[m[1]],running:tv.loopt===m[1],visible:tv.nooitZichtbaar?false:tv.app===m[1],version:'1.0'});});
  rest.keepAliveTimeout=200;rest.listen(8001,'127.0.0.1');
  const frame=(p,op=1)=>{p=Buffer.from(p);return Buffer.concat([p.length<126?Buffer.from([128|op,p.length]):Buffer.from([128|op,126,p.length>>8,p.length&255]),p]);};
  const wss=https.createServer({key:fs.readFileSync(d+'/k'),cert:fs.readFileSync(d+'/c')});

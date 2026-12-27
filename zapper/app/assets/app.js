@@ -116,7 +116,7 @@ async function zorgAan(stap = () => {}, minuten = 1) {
       }
       if (S.tv.mac) Native.wake(S.tv.mac, S.tv.ip);
       await wacht(1500); nu = await info();
-      if (staatAan(nu)) { startTot = 0; onthoudMac(nu); if (status === 'aan') { Native.wsClose(); zetStatus('uit'); } await wacht(2500); await verbind(); return; }
+      if (staatAan(nu)) { startTot = 0; onthoudMac(nu); if (status === 'aan') { Native.wsClose(); zetStatus('uit'); } await wacht(2500); await verbind(); aanSinds = Date.now(); return; }
     }
     const e = new Error('De tv gaat niet aan'); e.slaapt = true; throw e;
   } finally { if (wekt === w) wekt = null; tekenStatus(); }
@@ -125,7 +125,7 @@ async function zorgAan(stap = () => {}, minuten = 1) {
 function onthoudMac(i) { const m = (i.device || {}).wifiMac; if (S.tv && /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(m || '') && m !== S.tv.mac) { S.tv.mac = m; bewaar(); } }
 async function zetAan(minuten = 1) {
   if (opent) return; opent = true;
-  try { await zorgAan(meld, minuten); tril('goed'); } catch (e) { tril('fout'); if (e.slaapt) hulpAan(); else meld(e.message); } finally { opent = false; }
+  try { await zorgAan(meld, minuten); tril('goed'); } catch (e) { tril('fout'); if (e.slaapt) hulpAan(); else meld(e.message); } finally { opent = false; volgendeWens(); }
 }
 function hulpAan() {
   laag('De tv gaat niet aan', `<p>Waarschijnlijk slaapt hij te diep om Zapper te horen. Dit helpt meestal, en hoeft maar één keer:</p>
@@ -138,22 +138,52 @@ function hulpAan() {
 
 /* ---------- apps openen ---------- */
 const appUrl = id => basis() + 'applications/' + encodeURIComponent(id);
-async function appStaat(id) { const r = await http('GET', appUrl(id)); if (r.st !== 200) return null; try { const j = JSON.parse(r.body); return j.visible ?? j.running ?? null; } catch (e) { return null; } }
-let opent = false;
+let opent = false, wens = null, opentNaam = '', aanSinds = 0, zelfGedrukt = 0;
 async function openApp(id) {
   if (!S.tv) return zoekTv();
-  if (opent) return;
-  opent = true; const d = dienst(id); meld(`${d.naam} openen`);
+  const d = dienst(id), codes = d.ids.split(',');
+  if (opent) { wens = id; meld(`${d.naam} opent zodra de tv klaar is`); return; }   // laatste keuze wint
+  opent = true; wens = null; opentNaam = d.naam; tekenStatus(); meld(`${d.naam} openen`);
   try {
-    await zorgAan(meld);
-    let onbekend = 0; const codes = d.ids.split(',');
-    for (const c of codes) { const r = await http('POST', appUrl(c)); if (r.st >= 200 && r.st < 300) return; if (r.st === 404) onbekend++; }
-    if (onbekend === codes.length && (await Promise.all(codes.map(c => http('GET', appUrl(c))))).every(r => r.st === 404)) throw new Error(`${d.naam} staat niet op je tv. Installeer de app eerst op de tv.`);
-    const c = d.ids.split(',')[0];
-    await stuur({method:'ms.channel.emit', params:{event:'ed.apps.launch', to:'host', data:{appId:c, action_type:'DEEP_LINK'}}});
-    await wacht(3500);
-    if (await appStaat(c) === false) throw new Error(`${d.naam} start niet. Staat de app wel op je tv?`);
-  } catch (e) { tril('fout'); if (e.slaapt) hulpAan(); else meld(e.message); } finally { opent = false; }
+    await zorgAan(() => meld(`Tv gaat aan, daarna opent ${d.naam}`));
+    if (wens) return;
+    const t0 = Date.now(), vers = () => t0 - aanSinds < 45000;
+    if (!vers()) {
+      if (await startCode(codes)) { await wacht(2500); if (wens || zelfGedrukt > t0) return; const st = await kijkApp(codes); if (st !== 'uit') return; }
+      else if (await kijkApp(codes) === 'weg') throw new Error(`${d.naam} staat niet op je tv. Installeer de app eerst op de tv.`);
+    }
+    await houdVol(d, codes, t0);
+  } catch (e) { tril('fout'); if (e.slaapt) hulpAan(); else meld(e.message); }
+  finally { opent = false; opentNaam = ''; tekenStatus(); volgendeWens(); }
+}
+function volgendeWens() { const w = wens; wens = null; if (w && S.tv) openApp(w); }
+async function startCode(codes) { for (const c of codes) { const r = await http('POST', appUrl(c)); if (r.st >= 200 && r.st < 300) return true; } return false; }
+/* zichtbaar, loopt (wel gestart, niet in beeld), uit, weg (tv kent de app niet) of stil (tv zegt niets) */
+async function kijkApp(codes) {
+  let uit = 'weg';
+  for (const c of codes) {
+    const r = await http('GET', appUrl(c)); if (r.st === 404) continue; if (r.st !== 200) { uit = 'stil'; continue; }
+    try { const j = JSON.parse(r.body); if (j.visible) return 'zichtbaar'; uit = j.running ? 'loopt' : 'uit'; } catch (e) { uit = 'stil'; }
+  }
+  return uit;
+}
+/* Net na het aanzetten laadt het beginscherm nog. De tv weigert of negeert de app dan, of zet zijn beginscherm eroverheen.
+   Daarom blijven we kijken en proberen, tot de app even stabiel in beeld staat of de kijker zelf een knop gebruikt. */
+async function houdVol(d, codes, t0) {
+  let goed = 0, vorige = 0, pogingen = 0, gelukt = false, gezien = false;
+  const tot = t0 + (t0 - aanSinds < 45000 ? 45000 : 10000);   // staat de tv al langer aan, dan heeft lang proberen geen zin
+  while (Date.now() < tot) {
+    if (wens || zelfGedrukt > t0) return;
+    const st = await kijkApp(codes), nu = Date.now(); if (st !== 'weg') gezien = true;
+    if (st === 'zichtbaar') { goed = goed || nu; if (nu - goed > 5000 && nu - aanSinds > 15000) return; }
+    else {
+      goed = 0;
+      if (gelukt && (st === 'loopt' || st === 'stil') && pogingen >= 2) return;    // sommige tv's melden nooit dat een app in beeld is
+      if (nu - vorige > 3500 && !(wens || zelfGedrukt > t0)) { vorige = nu; if (await startCode(codes)) { gelukt = true; if (st === 'loopt' || st === 'stil') pogingen++; } }
+    }
+    await wacht(1000);
+  }
+  throw new Error(gelukt || gezien ? `${d.naam} start niet. Probeer het nog eens nu de tv aan is.` : `${d.naam} staat niet op je tv. Installeer de app eerst op de tv.`);
 }
 
 /* ---------- updates ---------- */
@@ -224,8 +254,8 @@ function teken() {
   tekenVak(); tekenStatus(); toonUpdate();
 }
 function tekenStatus() {
-  $('#lamp').className = wekt ? 'bezig' : status === 'aan' ? 'aan' : status === 'bezig' ? 'bezig' : '';
-  $('#statustekst').textContent = !S.tv ? 'Tik om je tv te kiezen' : wekt ? 'Tv aanzetten… tik hier om te stoppen' : status === 'bezig' ? 'Verbinden met ' + S.tv.naam : S.tv.naam;
+  $('#lamp').className = wekt || opentNaam ? 'bezig' : status === 'aan' ? 'aan' : status === 'bezig' ? 'bezig' : '';
+  $('#statustekst').textContent = !S.tv ? 'Tik om je tv te kiezen' : wekt ? 'Tv aanzetten… tik hier om te stoppen' : opentNaam ? opentNaam + ' openen…' : status === 'bezig' ? 'Verbinden met ' + S.tv.naam : S.tv.naam;
 }
 
 /* ---------- tv kiezen ---------- */
@@ -260,6 +290,7 @@ function meld(x) { const m = $('#melding'); m.textContent = x; m.style.display =
 let wachtNr = 0, uitKlok;
 async function druk(k) {
   if (!S.tv) return zoekTv();
+  if (!/VOL|MUTE/.test(k)) zelfGedrukt = Date.now();   // wie zelf bedient, wil niet dat een app er alsnog tussen springt
   try {
     if (k === 'KEY_POWER') {
       if (wekt) return meld('De tv start op, even geduld');   // ongeduldig tikken mag hem niet weer uitzetten
@@ -356,7 +387,7 @@ document.addEventListener('click', e => {
   else if (d.tv) kies(d.tv);
   else if (d.do === 'bijwerken') { if (nieuw && !haalt) { haalt = true; toonUpdate(); Native.update(nieuw.sha256); } }
   else if (d.do === 'zoekupdate') zoekUpdate(true);
-  else if (d.do === 'tv') { if (wekt) wekt.stop = true; else zoekTv(); }
+  else if (d.do === 'tv') { if (wekt) { wens = null; wekt.stop = true; } else zoekTv(); }
   else if (d.do === 'dicht') sluitLaag();
 });
 
