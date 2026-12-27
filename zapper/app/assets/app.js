@@ -311,14 +311,15 @@ function leesResultaat(j) {
     return {titel:n.content.title, jaar:n.content.originalReleaseYear || '', soort:n.objectType === 'SHOW' ? 'Serie' : 'Film', poster:p.startsWith('/') ? 'https://images.justwatch.com' + p : /^https:/.test(p) ? p : '', aanbod};
   });
 }
+async function haalTitels(q) {
+  const r = await http('POST', 'https://apis.justwatch.com/graphql', JSON.stringify({operationName:'Zoek', query:VRAAG, variables:{f:{searchQuery:q}, c:'NL', l:'nl'}}), 9000);
+  try { const j = JSON.parse(r.body); if (r.st !== 200 || !j.data) throw 0; return {lijst:leesResultaat(j), fout:''}; }
+  catch (e) { return {lijst:null, fout:r.st ? 'Zoeken werkt nu niet. Je kunt het programma wel zelf toevoegen.' : 'Geen internet om te zoeken.'}; }
+}
 async function zoek(q) {
   Z = {q, lijst:null, fout:'', bezig:true}; tekenZoek();
-  const r = await http('POST', 'https://apis.justwatch.com/graphql', JSON.stringify({operationName:'Zoek', query:VRAAG, variables:{f:{searchQuery:q}, c:'NL', l:'nl'}}), 9000);
-  if (Z.q !== q) return;
-  Z.bezig = false;
-  try { const j = JSON.parse(r.body); if (r.st !== 200 || !j.data) throw 0; Z.lijst = leesResultaat(j); }
-  catch (e) { Z.fout = r.st ? 'Zoeken werkt nu niet. Je kunt het programma wel zelf toevoegen.' : 'Geen internet om te zoeken.'; }
-  tekenZoek();
+  const u = await haalTitels(q); if (Z.q !== q) return;
+  Z = {q, ...u, bezig:false}; tekenZoek();
 }
 
 /* ---------- updates ---------- */
@@ -389,11 +390,53 @@ function tekenZoek() {
         <button class="ster ${S.fav.some(f => r.a.some(a => zelfde(f, {titel:r.titel, dienst:a.dienst}))) ? 'aan' : ''}" data-ster="${r.a.map(a => r.i + ',' + a.dienst).join(';')}" aria-label="Favoriet">${ico('ster')}</button></div>`).join('') +
       (!wel.length && !Z.fout ? '<p style="margin-top:18px">Niet gevonden bij jouw diensten.</p>' : '') +
       (niet.length ? `<p class="zacht" style="margin-top:14px">Wel gevonden, maar niet bij jouw diensten: ${niet.slice(0, 5).map(r => esc(r.titel)).join(', ')}.</p>` : '') +
-      `<button class="knop breed" data-do="nieuw">“${esc(Z.q)}” zelf toevoegen</button>`;
+      `<button class="knop breed" data-do="nieuw">Aan favorieten toevoegen</button>`;
   }
 }
 const uitZoek = v => { const [i, id] = v.split(','), r = Z.lijst[+i]; return {titel:r.titel, poster:r.poster, dienst:id, url:(r.aanbod.find(a => a.dienst === id) || {}).url || ''}; };
 
+/* Zenders waarvan vaststaat dat ze live in de app zitten */
+const ZENDERS = {nlziet:['NPO 1', 'NPO 2', 'NPO 3', 'RTL 4', 'RTL 5', 'SBS6', 'RTL 7', 'Veronica', 'Net5', 'RTL 8', 'SBS9', 'RTL Z'], videoland:['RTL 4', 'RTL 5', 'RTL 7', 'RTL 8'], npo:['NPO 1', 'NPO 2', 'NPO 3']};
+/* Toevoegen: je kiest uit wat er bij jouw diensten staat, zelf invullen is de uitzondering */
+function toevoegen(q = '') {
+  let live = false, beurt = 0, klok;
+  laag('Toevoegen aan favorieten', `<div class="rij"><button class="knop" id="sp">Serie of film</button><button class="knop" id="sl">Live zender</button></div>
+    <label for="zt2" id="tl"></label><input class="veld" id="zt2" type="search" autocomplete="off" value="${esc(q)}"><div id="sug" aria-live="polite"></div>`);
+  const veld = $('#zt2'), sug = $('#sug');
+  const kaal = t => t.toLowerCase().replace(/\s/g, '');
+  const zelfKnop = () => { const b = document.createElement('button'); b.className = 'tekstknop'; b.style.paddingLeft = 0; b.textContent = 'Staat het er niet tussen? Zelf invullen'; b.onclick = () => bewerk({titel:veld.value.trim(), dienst:'', url:'', poster:'', live}); sug.append(b); };
+  const kies = p => {
+    if (S.fav.some(f => zelfde(f, p))) return meld('Die staat al bij je favorieten');
+    S.fav.unshift(p); bewaar(); sluitLaag(); tril('goed'); Z = {q:'', lijst:null, fout:'', bezig:false}; tab = 'kijk'; teken();
+    meld(p.live ? `Tik op ${p.titel} om de weg één keer voor te doen` : `${p.titel} staat bij je favorieten`);
+  };
+  const knoppen = lijst => sug.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => kies(lijst[+b.dataset.s]); });
+  const toon = async () => {
+    const n = ++beurt, t = veld.value.trim();
+    if (live) {
+      const lijst = []; let h = '';
+      for (const d of actief()) {
+        const z = (ZENDERS[d.id] || []).filter(x => kaal(x).includes(kaal(t))); if (!z.length) continue;
+        h += `<h2>${d.naam}</h2><div class="diensten">${z.map(x => { lijst.push({titel:x, dienst:d.id, url:'', poster:'', live:true}); return `<button class="dienst" style="--k:${d.kleur}" data-s="${lijst.length - 1}">${x}</button>`; }).join('')}</div>`;
+      }
+      sug.innerHTML = h || '<p style="margin-top:14px">Die zender ken ik niet bij jouw diensten.</p>'; knoppen(lijst); zelfKnop(); return;
+    }
+    if (t.length < 2) { sug.innerHTML = '<p class="zacht" style="margin-top:12px">Typ een deel van de naam. Je ziet alleen wat bij jouw diensten staat.</p>'; return; }
+    if (!sug.querySelector('.gevonden')) sug.innerHTML = '<p class="zacht" style="margin-top:12px">Zoeken…</p>';
+    const u = await haalTitels(t); if (n !== beurt || !sug.isConnected) return;
+    const aan = new Set(actief().map(d => d.id)), lijst = [];
+    const h = (u.lijst || []).map(x => ({...x, a:x.aanbod.filter(a => aan.has(a.dienst))})).filter(x => x.a.length).slice(0, 8).map(x => `<div class="gevonden twee">${x.poster ? `<img src="${esc(x.poster)}" alt="">` : '<div class="leeg"></div>'}<div><h3>${esc(x.titel)}</h3><span class="zacht">${x.soort} ${x.jaar}</span><div class="diensten">${x.a.map(a => { lijst.push({titel:x.titel, dienst:a.dienst, url:a.url, poster:x.poster}); const d = dienst(a.dienst); return `<button class="dienst" style="--k:${d.kleur}" data-s="${lijst.length - 1}" aria-label="${esc(x.titel)} op ${d.naam} toevoegen">+ ${d.naam}</button>`; }).join('')}</div></div></div>`).join('');
+    sug.innerHTML = h || `<p style="margin-top:14px">${u.fout || 'Niet gevonden bij jouw diensten.'}</p>`; knoppen(lijst); zelfKnop();
+  };
+  const soort = l => {
+    live = l; $('#tl').textContent = l ? 'Welke zender?' : 'Welke serie of film?'; veld.placeholder = l ? 'Zoek of kies hieronder' : 'Bijvoorbeeld flikken';
+    for (const [id, w] of [['#sp', !l], ['#sl', l]]) { $(id).classList.toggle('gekozen', w); $(id).setAttribute('aria-pressed', w); }
+    toon();
+  };
+  $('#sp').onclick = () => soort(false); $('#sl').onclick = () => { veld.value = ''; soort(true); };
+  veld.oninput = () => { clearTimeout(klok); beurt++; klok = setTimeout(toon, live ? 0 : 350); };
+  soort(false); if (!q) veld.focus();
+}
 function bewerk(p, i = -1) {
   const d = actief().some(x => x.id === p.dienst) || !p.dienst ? actief() : [...actief(), dienst(p.dienst)];
   laag(i < 0 ? 'Toevoegen aan favorieten' : 'Favoriet aanpassen', `${i < 0 ? '<div class="rij"><button class="knop" id="sp">Serie of film</button><button class="knop" id="sl">Live zender</button></div>' : ''}<label for="t" id="tl"></label><input class="veld" id="t" value="${esc(p.titel)}" autocomplete="off"><label for="d">Waar staat het op?</label><select class="veld" id="d">${d.map(x => `<option value="${x.id}" ${x.id === p.dienst ? 'selected' : ''}>${x.naam}</option>`).join('')}</select>
@@ -467,13 +510,13 @@ async function druk(k) {
    Tegels en menu's wachten wel op loslaten, anders start er iets tijdens het scrollen. */
 let houd = null, gehouden = false, direct = false;
 const HERHAAL = /VOL|CH(UP|DOWN)$|_UP$|_DOWN$|_LEFT$|_RIGHT$/;
-const los = () => { clearTimeout(houd); houd = null; document.querySelectorAll('button.in').forEach(b => b.classList.remove('in')); };
+const los = () => { clearTimeout(houd); houd = null; document.querySelectorAll('button.druk').forEach(b => b.classList.remove('druk')); };
 const speelpauze = () => { speelt = !speelt; druk(speelt ? 'KEY_PLAY' : 'KEY_PAUSE'); };
 document.addEventListener('pointerdown', e => {
   if (e.button) return;
   const b = e.target.closest('button'); gehouden = false; direct = false; clearTimeout(houd);
   if (!b || b.disabled) return;
-  b.classList.add('in'); const d = b.dataset, k = d.key;
+  b.classList.add('druk'); const d = b.dataset, k = d.key;
   if ((k && k !== 'KEY_POWER') || 'speel' in d) {
     direct = true; tril(k === 'KEY_ENTER' ? 'zwaar' : 'tik'); k ? druk(k) : speelpauze();
     if (k && HERHAAL.test(k) && !opname) houd = setTimeout(function n() { if (status === 'aan') { tril('licht'); druk(k); } houd = setTimeout(n, 110); }, 380);
@@ -511,7 +554,7 @@ document.addEventListener('click', e => {
   else if (d.do === 'bijwerken') { if (nieuw && !haalt) { haalt = true; toonUpdate(); Native.update(nieuw.sha256); } }
   else if (d.do === 'zoekupdate') zoekUpdate(true);
   else if (d.do === 'tv') zoekTv();
-  else if (d.do === 'nieuw') bewerk({titel:Z.q, dienst:'', url:'', poster:''});
+  else if (d.do === 'nieuw') toevoegen(Z.q);
   else if (d.do === 'dicht' || d.do === 'stop') sluitLaag();
 });
 

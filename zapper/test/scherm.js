@@ -64,11 +64,18 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
  const g=await pg.evaluate(()=>rooster('abc\ndef\n_','fa b'));
  const sim=await pg.evaluate(g=>{const r=['abc','def','_'];let x=0,y=0,o='';for(const k of g){if(k==='KEY_UP')y--;if(k==='KEY_DOWN')y++;if(k==='KEY_LEFT')x--;if(k==='KEY_RIGHT')x++;if(!r[y]||!r[y][x])return 'buiten';if(k==='KEY_ENTER')o+=r[y][x];}return o+(x||y?'!':'');},g);assert(sim==='fa_b','letterbord typt goed en eindigt op eerste letter ('+sim+')');
  // live zender, terwijl NLZIET al titels zoekt
- await pg.click('.plus');await pg.click('#sl');assert(await pg.locator('#u').isHidden(),'zender heeft geen link nodig');await pg.fill('#t','NPO 1');await pg.selectOption('#d','nlziet');await shot('19-zender');await pg.click('#ok');await log();
+ await pg.click('.plus');await pg.fill('#zt2','nacht');await pg.waitForSelector('.gevonden');await shot('22-sug');
+ assert(await pg.locator('.gevonden').count()===2&&!await pg.locator('.gevonden:has-text("Elders")').count(),'suggesties alleen van eigen diensten');
+ const voor=(await st()).fav.length;await pg.click('button:has-text("+ Viaplay")');let f0=(await st()).fav[0];assert((await st()).fav.length===voor+1&&f0.dienst==='viaplay'&&f0.url.includes('viaplay.com'),'suggestie bewaart dienst en link');
+ await pg.evaluate(()=>{TV.oud=TV.jw;TV.jw={data:{popularTitles:{edges:[]}}}});await pg.click('.plus');await pg.fill('#zt2','bestaatniet');await pg.waitForSelector('text=Niet gevonden bij jouw diensten');assert(!await pg.locator('[data-s]').count(),'niets verzonnen als het niet bestaat');
+ await pg.evaluate(()=>TV.jw=null);await pg.fill('#zt2','storing');await pg.waitForSelector('text=Zoeken werkt nu niet');await pg.click('text=Zelf invullen');assert(await pg.inputValue('#t')==='storing','zelf invullen neemt de tekst over');await pg.click('[data-do=dicht]');await pg.evaluate(()=>TV.jw=TV.oud);
+ await pg.click('.plus');await pg.click('#sl');await pg.waitForTimeout(250);await shot('19-zender');
+ {const k=pg.locator('[data-s="1"]'),v=await k.boundingBox();await pg.mouse.move(v.x+v.width/2,v.y+v.height/2);await pg.mouse.down();const n=await k.boundingBox();await pg.mouse.move(2,300);await pg.mouse.up();assert(n.width>v.width*.9,'knop in een scherm krimpt niet weg bij indrukken');}
+ await pg.fill('#zt2','npo');await pg.waitForTimeout(60);assert(await pg.locator('[data-s]').count()===3,'zenders filteren');await pg.click('[data-s="0"]');await log();
  await pg.click('[data-fav="0"]');await pg.waitForSelector('#leer',{timeout:20000});let z=await log();assert(!z.some(x=>x.startsWith('txt')),'zender wordt niet als titel gezocht');await pg.click('#leer');await pg.waitForSelector('#af:not([disabled])');assert(await pg.locator('#typ').isHidden(),'bij een zender geen titel typen');await shot('20-live');
  await pg.click('.laag [data-key=KEY_DOWN]');await pg.click('.laag [data-key=KEY_ENTER]');await pg.click('#af');await kijk();assert((await st()).fav[0].stappen.length===2&&(await st()).diensten.nlziet.stappen.length===5,'weg geldt alleen voor deze zender');await log();
  await pg.click('[data-fav="0"]');await pg.waitForSelector('text=NPO 1 is gestart',{timeout:20000});await kijk();z=(await log()).filter(x=>x.startsWith('KEY')).join();assert(z==='KEY_DOWN,KEY_ENTER','zender start daarna vanzelf');await shot('21-kijken');
- await pg.click('.plus');await pg.fill('#t','npo 1');await pg.selectOption('#d','nlziet');await pg.click('#ok');assert(await pg.locator('.laag').count()===1,'geen dubbele favoriet');await pg.click('[data-do=dicht]');
+ await pg.click('.plus');await pg.click('#sl');await pg.click('[data-s="0"]');assert(await pg.locator('.laag').count()===1,'geen dubbele favoriet');await pg.click('[data-do=dicht]');
  // tv uit
  await pg.evaluate(()=>{TV.on=false;});await pg.click('[data-fav="0"]');await weg();await kijk();assert((await log()).some(x=>x.startsWith('wake')),'tv wordt eerst aangezet');
  // stoppen
