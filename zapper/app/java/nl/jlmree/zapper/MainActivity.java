@@ -1,7 +1,6 @@
 package nl.jlmree.zapper;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -15,7 +14,6 @@ public class MainActivity extends Activity {
     private WebView web;
     private Net net;
     private boolean loaded;
-    private String shared;
     private final ExecutorService pool = Executors.newCachedThreadPool();
 
     @Override protected void onCreate(Bundle b) {
@@ -33,22 +31,13 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);
         web.setWebViewClient(new WebViewClient() {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-            @Override public void onPageFinished(WebView v, String u) { loaded = true; share(); }
+            @Override public void onPageFinished(WebView v, String u) { loaded = true; }
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Native");
         setContentView(web);
-        take(b == null ? getIntent() : null);
         web.loadUrl("file:///android_asset/index.html");
     }
-
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); take(i); if (loaded) share(); }
-    private void take(Intent i) {
-        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
-        String t = i.getStringExtra(Intent.EXTRA_TEXT), h = i.getStringExtra(Intent.EXTRA_SUBJECT);
-        if (t != null) shared = (h == null ? "" : h) + "\n" + t;
-    }
-    private void share() { if (shared != null) { js("App.shared(" + q(shared) + ")"); shared = null; } }
 
     private static String q(String s) {
         return JSONObject.quote(s == null ? "" : s).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");

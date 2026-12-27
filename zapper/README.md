@@ -1,7 +1,9 @@
 # Zapper
-Android-app: afstandsbediening voor een Samsung-tv (Tizen, 2016 en nieuwer) die een gekozen programma zelf opent in NLZIET, Videoland, Viaplay en andere diensten. Installeren: https://jlmree.github.io/Sandbox/zapper/
+Android-app: afstandsbediening voor een Samsung-tv (Tizen, 2016 en nieuwer), simpel of uitgebreid. Installeren: https://jlmree.github.io/Sandbox/zapper/
 
-Volgorde bij het starten: tv aanzetten, verbinden (`wss://tv:8002`), dan voorgedane stappen afspelen of de link van het programma meegeven (`ed.apps.launch` met `metaTag`). Of een tv-app iets met die link doet verschilt; Zapper vraagt het en onthoudt het.
+Twee uitvoeringen, te wisselen onderin: **Simpel** (aan/uit, pijltjes, terug, home, volume, drie apps) en **Uitgebreid** (ook zenders, cijfers, mediaknoppen, teletekst, typen en alle gekozen apps).
+
+Verbinding: `wss://tv:8002`, apps openen via `http://tv:8001/api/v2/applications/<code>`. De versie met favorieten, zoeken en voordoen (1.10) staat in de geschiedenis van deze repo.
 
 - `app/` schermen, netwerklaag en Android-schil
 - `bouw.sh` bouwt de APK zonder Gradle
@@ -11,5 +13,3 @@ Volgorde bij het starten: tv aanzetten, verbinden (`wss://tv:8002`), dan voorged
 De ondertekensleutel staat bewust niet in deze repo. Zonder die sleutel weigert Android een update.
 
 Nieuwe versie uitbrengen: `./bouw.sh <nummer> <sleutel.p12> zapper.apk`, daarna `code`, `naam`, `nieuw` en `sha256` in `versie.json` bijwerken en beide tegelijk pushen.
-
-Zoeken gebruikt de onofficiele JustWatch-api en kan ooit stoppen; zelf toevoegen en delen blijven dan werken.

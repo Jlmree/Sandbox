@@ -10,4 +10,4 @@ Aparte repo voor probeersels zonder elke keer een bieuwe repo te maken voor klei
 - [`druk-maar/`](druk-maar/) – Rustig spel voor dreumesen, met toetsenbord of op de telefoon: elke toets of tik doet iets, één ding tegelijk. Live: https://jlmree.github.io/Sandbox/druk-maar/
 - [`lichtjaar/`](lichtjaar/) – Ruimtespel vanuit de cockpit voor de telefoon: vliegen tussen miljarden sterren, landen op planeten, rijden met de rover, handel en een verhaal. Live: https://jlmree.github.io/Sandbox/lichtjaar/
 - [`flip7/`](flip7/) – Onofficieel scorebord voor het kaartspel Flip 7: kaarten aantikken, score wordt uitgerekend. Werkt ook offline. Live: https://jlmree.github.io/Sandbox/flip7/
-- [`zapper/`](zapper/) – Android-app: afstandsbediening voor een Samsung-tv die een programma zelf opent in NLZIET, Videoland of Viaplay, met updates vanuit de app. Installeren: https://jlmree.github.io/Sandbox/zapper/
+- [`zapper/`](zapper/) – Android-app: afstandsbediening voor een Samsung-tv, simpel of uitgebreid, met app-knoppen en updates vanuit de app. Installeren: https://jlmree.github.io/Sandbox/zapper/
