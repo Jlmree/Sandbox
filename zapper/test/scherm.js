@@ -63,6 +63,12 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
  // letterbord
  const g=await pg.evaluate(()=>rooster('abc\ndef\n_','fa b'));
  const sim=await pg.evaluate(g=>{const r=['abc','def','_'];let x=0,y=0,o='';for(const k of g){if(k==='KEY_UP')y--;if(k==='KEY_DOWN')y++;if(k==='KEY_LEFT')x--;if(k==='KEY_RIGHT')x++;if(!r[y]||!r[y][x])return 'buiten';if(k==='KEY_ENTER')o+=r[y][x];}return o+(x||y?'!':'');},g);assert(sim==='fa_b','letterbord typt goed en eindigt op eerste letter ('+sim+')');
+ // live zender, terwijl NLZIET al titels zoekt
+ await pg.click('.plus');await pg.click('#sl');assert(await pg.locator('#u').isHidden(),'zender heeft geen link nodig');await pg.fill('#t','NPO 1');await pg.selectOption('#d','nlziet');await shot('19-zender');await pg.click('#ok');await log();
+ await pg.click('[data-fav="0"]');await pg.waitForSelector('#leer',{timeout:20000});let z=await log();assert(!z.some(x=>x.startsWith('txt')),'zender wordt niet als titel gezocht');await pg.click('#leer');await pg.waitForSelector('#af:not([disabled])');assert(await pg.locator('#typ').isHidden(),'bij een zender geen titel typen');await shot('20-live');
+ await pg.click('.laag [data-key=KEY_DOWN]');await pg.click('.laag [data-key=KEY_ENTER]');await pg.click('#af');await kijk();assert((await st()).fav[0].stappen.length===2&&(await st()).diensten.nlziet.stappen.length===5,'weg geldt alleen voor deze zender');await log();
+ await pg.click('[data-fav="0"]');await pg.waitForSelector('text=NPO 1 is gestart',{timeout:20000});await kijk();z=(await log()).filter(x=>x.startsWith('KEY')).join();assert(z==='KEY_DOWN,KEY_ENTER','zender start daarna vanzelf');await shot('21-kijken');
+ await pg.click('.plus');await pg.fill('#t','npo 1');await pg.selectOption('#d','nlziet');await pg.click('#ok');assert(await pg.locator('.laag').count()===1,'geen dubbele favoriet');await pg.click('[data-do=dicht]');
  // tv uit
  await pg.evaluate(()=>{TV.on=false;});await pg.click('[data-fav="0"]');await weg();await kijk();assert((await log()).some(x=>x.startsWith('wake')),'tv wordt eerst aangezet');
  // stoppen
