@@ -34,6 +34,13 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
  assert(await pg.locator('.gevonden').count()===2,'alleen treffers op eigen diensten');
  assert(await pg.locator('.gevonden b').count()===0,'titel uit zoekresultaat is veilig');
  await pg.locator('.ster').nth(0).click();await pg.locator('.ster').nth(1).click();assert((await st()).fav.length===2,'favorieten via ster');
+ // profielkeuze bij een directe link
+ await pg.click('[data-speelz="1,viaplay"]');await pg.waitForSelector('#prof');await shot('12-profielvraag');await log();await pg.click('#prof');await pg.waitForSelector('#af:not([disabled])');
+ assert((await log()).some(x=>x.startsWith('launch 11111300404 https://viaplay')),'profiel voordoen opent via de link');
+ await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('13-profiel');await pg.click('#af');await pg.click('#ja');
+ let v=(await st()).diensten.viaplay;assert(v.modus==='link'&&v.profiel.length===2,'profiel en link onthouden');await log();
+ await pg.click('[data-speelz="1,viaplay"]');await weg();let r=(await log()).map(x=>x.split(' ')[0]).join();assert(r==='del,launch,KEY_RIGHT,KEY_ENTER','start met link en kiest daarna profiel ('+r+')');
+ await pg.fill('#q','');await pg.click('[data-app=viaplay]');await pg.waitForFunction(()=>TV.log.includes('KEY_ENTER'));r=(await log()).map(x=>x.split(' ')[0]).join();assert(r==='del,post,KEY_RIGHT,KEY_ENTER','app openen kiest ook profiel');await pg.fill('#q','test');await pg.waitForSelector('.gevonden');
  // directe link
  await pg.click('[data-speelz="0,videoland"]');await pg.waitForSelector('#ja');await shot('3-vraag');
  assert((await log()).includes('launch 3201810017074 https://www.videoland.com/nl/series/123-test'),'link meegestuurd');

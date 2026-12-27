@@ -32,7 +32,7 @@ let S = {tv:null, diensten:{}, fav:[], recent:[]};
 try { S = Object.assign(S, JSON.parse(localStorage.getItem('zapper') || '{}')); } catch (e) { /* begin leeg */ }
 const bewaar = () => { try { localStorage.setItem('zapper', JSON.stringify(S)); } catch (e) { meld('Opslaan lukt niet: geheugen vol'); } };
 /* instellingen per dienst: aan, ids, modus (test|link|stappen|open), vorm, stappen, toetsen */
-const dienst = id => { const d = DIENSTEN.find(x => x.id === id); return {vormen:VORMEN, modus:'test', vorm:0, stappen:null, toetsen:'', ...d, ...(S.diensten[id] || {})}; };
+const dienst = id => { const d = DIENSTEN.find(x => x.id === id); return {vormen:VORMEN, modus:'test', vorm:0, stappen:null, profiel:null, toetsen:'', ...d, ...(S.diensten[id] || {})}; };
 const zet = (id, o) => { S.diensten[id] = {...(S.diensten[id] || {}), ...o}; bewaar(); };
 const actief = () => DIENSTEN.map(d => dienst(d.id)).filter(d => d.aan);
 
@@ -163,9 +163,10 @@ async function start(p) {
     } else if (p.url && (d.modus === 'link' || d.modus === 'test')) {
       zeg(d.naam + ' openen bij dit programma', .4); await sluitApp(d); stop();
       const gelukt = await openLink(d, p.url); stop();
+      if (d.profiel) await speelAf(d.profiel, d, p.titel, stop, (t, f) => zeg('Profiel kiezen', f));
       if (d.modus === 'test') vraag = gelukt ? 'link' : 'genegeerd';
     } else {
-      zeg(d.naam + ' openen', .5); await openApp(d);
+      zeg(d.naam + ' openen', .2); await openVers(d, stop, zeg);
       if (d.modus !== 'open') vraag = 'leer';
     }
     S.recent = [{...p, stappen:undefined, tijd:Date.now()}, ...S.recent.filter(r => !zelfde(r, p))].slice(0, 12); bewaar();
@@ -176,6 +177,12 @@ async function start(p) {
   } finally { bezig = null; Native.awake(false); }
 }
 const zelfde = (a, b) => a.dienst === b.dienst && a.titel.toLowerCase() === b.titel.toLowerCase();
+/* Met een profielkeuze beginnen we altijd vers, anders zijn het losse toetsen in een app die al openstaat. */
+async function openVers(d, stop, zeg) {
+  if (d.profiel) { await sluitApp(d); stop(); }
+  await openApp(d);
+  if (d.profiel) await speelAf(d.profiel, d, '', stop, (t, f) => zeg('Profiel kiezen', f));
+}
 async function speelAf(stappen, d, titel, stop, zeg) {
   const tijd = s => Math.min(30000, Math.max(300, s.d * 1.15));
   const som = stappen.reduce((a, s) => a + tijd(s), 0) || 1; let t = 0;
@@ -187,12 +194,13 @@ async function speelAf(stappen, d, titel, stop, zeg) {
 }
 function vraagGelukt(p, d) {
   laag(d.naam, `<div class="midden"><h2 style="margin:0">Staat ${esc(p.titel)} nu op je tv?</h2><p class="zacht">Zo weet Zapper of ${esc(d.naam)} directe links begrijpt. Zapper onthoudt je antwoord.</p>
-    <button class="knop hoofd breed" id="ja">Ja, dat klopt</button><button class="knop breed" id="nee">Nee, alleen de app opende</button></div>`);
+    <button class="knop hoofd breed" id="ja">Ja, dat klopt</button><button class="knop breed" id="prof">${d.profiel ? 'Profielkeuze ging mis, opnieuw voordoen' : 'De tv vraagt eerst om een profiel'}</button><button class="knop breed" id="nee">Nee, alleen de app opende</button></div>`);
+  $('#prof').onclick = () => leren(p, d, true);
   $('#ja').onclick = () => { zet(d.id, {modus:'link'}); sluitLaag(); meld(`${d.naam} start programma's voortaan direct`); };
   $('#nee').onclick = () => { if (d.vorm + 1 < d.vormen.length) { zet(d.id, {vorm:d.vorm + 1}); sluitLaag(); start(p); } else vraagLeren(p, dienst(d.id), true); };
 }
 function vraagLeren(p, d, link) {
-  laag('Eén keer voordoen', `<p>${link ? `${esc(d.naam)} opent geen losse programma's via een link.` : `Zapper weet nog niet hoe je in ${esc(d.naam)} bij een programma komt.`} Doe het één keer voor, dan drukt Zapper daarna zelf op dezelfde knoppen.</p>
+  laag('Eén keer voordoen', `<p>${link ? `${esc(d.naam)} opent geen losse programma's via een link.` : `Zapper weet nog niet hoe je in ${esc(d.naam)} bij een programma komt.`} Doe het één keer voor, dan drukt Zapper daarna zelf op dezelfde knoppen. Vraagt de tv om een profiel, kies dat dan gewoon mee.</p>
     <p class="zacht">Zoek je het programma op via de zoekfunctie en gebruik je daarbij de knop <b>Typ de titel</b>, dan werkt het meteen voor alles op ${esc(d.naam)}.</p>
     <button class="knop hoofd breed" id="leer">Voordoen</button><button class="knop breed" id="open">Voortaan alleen de app openen</button><button class="knop breed" data-do="dicht">Later</button>`);
   $('#leer').onclick = () => leren(p, d); $('#open').onclick = () => { zet(d.id, {modus:'open'}); sluitLaag(); };
@@ -200,15 +208,20 @@ function vraagLeren(p, d, link) {
 
 /* ---------- voordoen ---------- */
 let opname = null;
-async function leren(p, d) {
+async function leren(p, d, profiel = false) {
   if (bezig || opname) return;
   const o = opname = {p, d, stappen:[], t:0, stop:false};
-  laag('Voordoen: ' + p.titel, `<div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart, wacht even</i></div>
-    <div class="rij" style="margin-bottom:14px"><button class="knop" id="typ" disabled>Typ de titel</button><button class="knop hoofd" id="af" disabled>Het speelt, klaar</button></div>
-    ${bediening()}<button class="knop breed" id="letters">Verschijnt de titel niet?</button>`, () => { o.stop = true; opname = null; });
+  laag(profiel ? 'Kies je profiel' : 'Voordoen: ' + p.titel, `<div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart, wacht even</i></div>
+    <div class="rij" style="margin-bottom:14px"><button class="knop" id="typ" ${profiel ? 'hidden' : ''} disabled>Typ de titel</button><button class="knop hoofd" id="af" disabled>${profiel ? 'Profiel gekozen, klaar' : 'Het speelt, klaar'}</button></div>
+    ${bediening()}<button class="knop breed" id="letters" ${profiel ? 'hidden' : ''}>Verschijnt de titel niet?</button>`, () => { o.stop = true; opname = null; });
   $('#typ').onclick = async () => { const s = {t:1, d:Date.now() - o.t}; o.stappen.push(s); band(); $('#typ').disabled = true; try { await typ(dienst(d.id), p.titel); } catch (e) { meld(e.message); } if ($('#typ')) $('#typ').disabled = false; o.t = Date.now(); };
   $('#af').onclick = () => {
     if (!o.stappen.length) return meld('Je hebt nog geen knop gebruikt');
+    if (profiel) {
+      zet(d.id, {profiel:o.stappen}); sluitLaag(); teken(); tril('goed');
+      if (p.url && dienst(d.id).modus === 'test') vraagGelukt(p, dienst(d.id)); else meld(`Zapper kiest dit profiel voortaan zelf in ${d.naam}`);
+      return;
+    }
     const overal = o.stappen.some(s => s.t);
     if (overal) zet(d.id, {modus:'stappen', stappen:o.stappen});
     else { let f = S.fav.find(f => zelfde(f, p)); if (!f) S.fav.unshift(f = {...p}); f.stappen = o.stappen; bewaar(); }
@@ -216,7 +229,7 @@ async function leren(p, d) {
   };
   $('#letters').onclick = () => { sluitLaag(); letterbord(d.id, () => leren(p, dienst(d.id))); };
   Native.awake(true);
-  try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitApp(d); await openApp(d); if (o.stop) return; o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
+  try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitApp(d); if (profiel && p.url && d.modus !== 'open') await openLink(d, p.url); else await openApp(d); if (o.stop) return; o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
   catch (e) { if (!o.stop) { sluitLaag(); meld(e.message); } }
   finally { Native.awake(false); }
 }
@@ -343,10 +356,13 @@ function bewerk(p, i = -1) {
 function dienstScherm(id) {
   const d = dienst(id);
   laag(d.naam, `<p>${{test:'Zapper probeert bij het eerstvolgende programma of een directe link werkt.', link:'Zapper opent programma\'s direct met een link.', stappen:'Zapper zoekt de titel op zoals jij het hebt voorgedaan.', open:'Zapper opent alleen de app.'}[d.modus]}</p>
-    <button class="knop breed" id="opnieuw">Opnieuw uitproberen</button><button class="knop breed" id="doe">Voordoen hoe je zoekt</button><button class="knop breed" id="lett">Letterbord instellen</button>
+    <button class="knop breed" id="opnieuw">Opnieuw uitproberen</button><button class="knop breed" id="doe">Voordoen hoe je zoekt</button><button class="knop breed" id="prof">${d.profiel ? 'Profielkeuze opnieuw voordoen' : 'Profielkeuze voordoen'}</button>${d.profiel ? '<button class="knop breed" id="profweg">Profielkeuze wissen</button>' : ''}
+    <button class="knop breed" id="lett">Letterbord instellen</button>
     <label for="ids">App-code op de tv</label><input class="veld" id="ids" value="${esc(d.ids)}" autocomplete="off"><p class="zacht" style="margin-top:6px">Alleen aanpassen als de app niet opent.</p><button class="knop hoofd breed" id="ok">Bewaren</button>`);
   $('#opnieuw').onclick = () => { zet(id, {modus:'test', vorm:0, stappen:null}); sluitLaag(); teken(); meld('Start een programma om het uit te proberen'); };
   $('#doe').onclick = () => { const p = S.fav.find(f => f.dienst === id) || S.recent.find(f => f.dienst === id); if (p) leren(p, d); else meld(`Voeg eerst een programma van ${d.naam} toe`); };
+  $('#prof').onclick = () => leren({titel:d.naam, dienst:id, url:''}, d, true);
+  if (d.profiel) $('#profweg').onclick = () => { zet(id, {profiel:null}); sluitLaag(); meld('Profielkeuze gewist'); };
   $('#lett').onclick = () => letterbord(id);
   $('#ok').onclick = () => { const v = $('#ids').value.replace(/\s/g, ''); if (!/^[\w.]+(,[\w.]+)*$/.test(v)) return meld('Dat is geen geldige app-code'); zet(id, {ids:v, idsZelf:true}); sluitLaag(); };
 }
@@ -422,7 +438,7 @@ document.addEventListener('click', e => {
   else if (d.recent) { const r = S.recent[+d.recent]; start({...r, stappen:(S.fav.find(f => zelfde(f, r)) || {}).stappen}); }
   else if (d.speelz) { const p = uitZoek(d.speelz); start({...p, stappen:(S.fav.find(f => zelfde(f, p)) || {}).stappen}); }
   else if (d.ster) { const p = uitZoek(d.ster), i = S.fav.findIndex(f => zelfde(f, p)); if (i < 0) S.fav.unshift(p); else S.fav.splice(i, 1); bewaar(); tekenZoek(); }
-  else if (d.app) (async () => { if (!S.tv) return zoekTv(); try { await zorgAan(meld, () => {}); await openApp(dienst(d.app)); } catch (f) { meld(f.message); } })();
+  else if (d.app) (async () => { if (!S.tv) return zoekTv(); try { await zorgAan(meld, () => {}); await openVers(dienst(d.app), () => {}, () => {}); } catch (f) { meld(f.message); } })();
   else if (d.schuif) { zet(d.schuif, {aan:!dienst(d.schuif).aan}); teken(); }
   else if (d.dienst) dienstScherm(d.dienst);
   else if (d.tv) kies(d.tv);
