@@ -18,7 +18,9 @@ public class NetTest {
         ok(Net.http("GET", "http://8.8.8.8/", null, 500).startsWith("0|"), "http buiten thuisnetwerk geweigerd");
         ok(Net.http("POST", "http://127.0.0.1:8001/api/v2/applications/1", "", 2000).startsWith("404|"), "http-fout doorgegeven");
         if (a.length > 0) { n.scan(8001); String f = next("found"); ok(f.contains("Woonkamer"), "tv gevonden: " + f.substring(0, 24)); next("scandone"); }
-        Net.wake("aa:bb:cc:dd:ee:ff"); Net.wake("none"); ok(true, "wake zonder crash");
+        java.net.DatagramSocket ds = new java.net.DatagramSocket(9, java.net.InetAddress.getByName("127.0.0.1")); ds.setSoTimeout(3000);
+        Net.wake("aa:bb:cc:dd:ee:ff", "127.0.0.1"); java.net.DatagramPacket dp = new java.net.DatagramPacket(new byte[200], 200); ds.receive(dp);
+        ok(dp.getLength() == 102 && (dp.getData()[5] & 255) == 255 && (dp.getData()[6] & 255) == 0xaa && (dp.getData()[101] & 255) == 0xff, "wekpakket komt rechtstreeks bij de tv aan"); Net.wake("none", null); Net.wake("aa:bb:cc:dd:ee:ff", "geen-ip"); ok(true, "wake zonder crash");
         n.close(); System.exit(0);
     }
 }

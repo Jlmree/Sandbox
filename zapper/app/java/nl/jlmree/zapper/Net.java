@@ -217,14 +217,16 @@ public class Net {
         for (int i = 6; i < 102; i++) p[i] = (byte) Integer.parseInt(h.substring((i % 6) * 2, (i % 6) * 2 + 2), 16);
         return p;
     }
-    public static void wake(String mac) {
+    /** Stuurt het wekpakket rond op het eigen netwerk, op dat van de tv en rechtstreeks naar de tv. */
+    public static void wake(String mac, String ip) {
         try (DatagramSocket d = new DatagramSocket()) {
             byte[] p = magic(mac);
             d.setBroadcast(true);
             List<String> to = new ArrayList<>(); to.add("255.255.255.255");
             for (Inet4Address a : own()) { byte[] b = a.getAddress(); to.add((b[0] & 255) + "." + (b[1] & 255) + "." + (b[2] & 255) + ".255"); }
-            for (String t : to) for (int port : new int[]{9, 7})
-                try { d.send(new DatagramPacket(p, p.length, InetAddress.getByName(t), port)); } catch (IOException e) { /* volgende */ }
+            if (ip != null && ip.matches("\\d+(\\.\\d+){3}")) { to.add(ip); to.add(ip.substring(0, ip.lastIndexOf('.')) + ".255"); }
+            for (String t : new LinkedHashSet<>(to)) for (int port : new int[]{9, 7})
+                try { d.send(new DatagramPacket(p, p.length, "255.255.255.255".equals(t) ? InetAddress.getByName(t) : lan(t), port)); } catch (IOException e) { /* volgende */ }
         } catch (Exception e) { /* tv kan ook gewoon aan staan */ }
     }
 }

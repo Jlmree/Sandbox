@@ -92,19 +92,41 @@ const toets = k => stuur({method:'ms.remote.control', params:{Cmd:'Click', DataO
 const tekst = t => stuur({method:'ms.remote.control', params:{Cmd:b64(t), DataOfCmd:'base64', TypeOfRemote:'SendInputString'}});
 
 const info = async () => { const r = await http('GET', basis(), '', 2000); if (r.st !== 200) return null; try { return JSON.parse(r.body); } catch (e) { return null; } };
-async function zorgAan(stap, stop) {
-  let i = await info();
-  if (i && (i.device || {}).PowerState !== 'standby') { await verbind(); return; }
-  stap('Tv aanzetten');
+/* Een Samsung uit 2020 luistert na het uitzetten nog een paar minuten naar de uitknop. Daarna slaapt hij dieper
+   en helpt alleen wake-on-LAN, als 'Inschakelen met mobiel' op de tv aanstaat. We proberen daarom steeds beide. */
+let wekt = null;
+const staatAan = i => i && (i.device || {}).PowerState !== 'standby';
+async function zorgAan(stap = () => {}, minuten = 1) {
+  const i = await info();
+  if (staatAan(i)) { onthoudMac(i); await verbind(); return; }
   if (status === 'aan') { Native.wsClose(); zetStatus('uit'); }
-  let gedrukt = false;
-  for (let n = 0; n < 20; n++) {
-    stop(); if (S.tv.mac && n % 4 === 0) Native.wake(S.tv.mac);
-    await wacht(2000); i = await info();
-    if (i && (i.device || {}).PowerState !== 'standby') { stap('Even wachten tot de tv klaar is'); await wacht(4000); await verbind(); return; }
-    if (i && !gedrukt && n >= 1) { gedrukt = true; await toets('KEY_POWER'); }
-  }
-  throw new Error('De tv gaat niet aan. Zet hem met de gewone afstandsbediening aan en probeer opnieuw.');
+  stap('Tv wordt aangezet');
+  const w = wekt = {stop:false}, tot = Date.now() + minuten * 60000; tekenStatus();
+  try {
+    let nu = i, druk = 0;
+    for (let n = 0; Date.now() < tot; n++) {
+      if (w.stop) throw new Error('Gestopt met aanzetten');
+      if (nu && Date.now() - druk > 7000) { druk = Date.now(); await toets('KEY_POWER').catch(() => {}); }
+      if (S.tv.mac) Native.wake(S.tv.mac, S.tv.ip);
+      await wacht(1500); nu = await info();
+      if (staatAan(nu)) { onthoudMac(nu); if (status === 'aan') { Native.wsClose(); zetStatus('uit'); } await wacht(2500); await verbind(); return; }
+    }
+    const e = new Error('De tv gaat niet aan'); e.slaapt = true; throw e;
+  } finally { if (wekt === w) wekt = null; tekenStatus(); }
+}
+/* Met kabel heeft de tv een ander adres dan met wifi; hij noemt zelf het adres dat nu in gebruik is */
+function onthoudMac(i) { const m = (i.device || {}).wifiMac; if (S.tv && /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(m || '') && m !== S.tv.mac) { S.tv.mac = m; bewaar(); } }
+async function zetAan(minuten = 1) {
+  if (opent) return; opent = true;
+  try { await zorgAan(meld, minuten); tril('goed'); } catch (e) { tril('fout'); if (e.slaapt) hulpAan(); else meld(e.message); } finally { opent = false; }
+}
+function hulpAan() {
+  laag('De tv gaat niet aan', `<p>Waarschijnlijk slaapt hij te diep om Zapper te horen. Dit helpt meestal, en hoeft maar één keer:</p>
+    <ol class="stappen"><li>Zet de tv aan met de gewone afstandsbediening.</li><li>Ga op de tv naar <b>Instellingen &gt; Algemeen &gt; Netwerk &gt; Expertinstellingen</b>.</li><li>Zet <b>Inschakelen met mobiel</b> aan.</li><li>Verbind je telefoon met de router waar ook de tv op zit.</li></ol>
+    <button class="knop hoofd breed" id="weer">Nog eens proberen</button><button class="knop breed" id="blijf">Blijf 6 minuten proberen</button>
+    <p class="zacht" style="margin-top:12px">Sommige tv's worden in hun slaap elke paar minuten even wakker. Dan kan blijven proberen toch lukken. Laat Zapper zolang open.</p>`);
+  $('#weer').onclick = () => { sluitLaag(); zetAan(); };
+  $('#blijf').onclick = () => { sluitLaag(); Native.awake(true); zetAan(6).finally(() => Native.awake(false)); };
 }
 
 /* ---------- apps openen ---------- */
@@ -116,13 +138,13 @@ async function openApp(id) {
   if (opent) return;
   opent = true; const d = dienst(id); meld(`${d.naam} openen`);
   try {
-    await zorgAan(meld, () => {});
+    await zorgAan(meld);
     for (const c of d.ids.split(',')) { const r = await http('POST', appUrl(c)); if (r.st >= 200 && r.st < 300) return; }
     const c = d.ids.split(',')[0];
     await stuur({method:'ms.channel.emit', params:{event:'ed.apps.launch', to:'host', data:{appId:c, action_type:'DEEP_LINK'}}});
     await wacht(3500);
     if (await appStaat(c) === false) throw new Error(`${d.naam} start niet. Staat de app wel op je tv?`);
-  } catch (e) { tril('fout'); meld(e.message); } finally { opent = false; }
+  } catch (e) { tril('fout'); if (e.slaapt) hulpAan(); else meld(e.message); } finally { opent = false; }
 }
 
 /* ---------- updates ---------- */
@@ -193,8 +215,8 @@ function teken() {
   tekenVak(); tekenStatus(); toonUpdate();
 }
 function tekenStatus() {
-  $('#lamp').className = status === 'aan' ? 'aan' : status === 'bezig' ? 'bezig' : '';
-  $('#statustekst').textContent = !S.tv ? 'Tik om je tv te kiezen' : status === 'bezig' ? 'Verbinden met ' + S.tv.naam : S.tv.naam;
+  $('#lamp').className = wekt ? 'bezig' : status === 'aan' ? 'aan' : status === 'bezig' ? 'bezig' : '';
+  $('#statustekst').textContent = !S.tv ? 'Tik om je tv te kiezen' : wekt ? 'Tv aanzetten… tik op aan/uit om te stoppen' : status === 'bezig' ? 'Verbinden met ' + S.tv.naam : S.tv.naam;
 }
 
 /* ---------- tv kiezen ---------- */
@@ -230,7 +252,10 @@ let wachtNr = 0, uitKlok;
 async function druk(k) {
   if (!S.tv) return zoekTv();
   try {
-    if (k === 'KEY_POWER' && status !== 'aan') { const i = await info(); if (!i || (i.device || {}).PowerState === 'standby') { if (opent) return; opent = true; meld('Tv wordt aangezet'); try { await zorgAan(() => {}, () => {}); } finally { opent = false; } return; } }
+    if (k === 'KEY_POWER') {
+      if (wekt) { wekt.stop = true; return; }            // nog een tik tijdens het aanzetten: stoppen
+      if (!staatAan(await info())) return zetAan();     // altijd vragen: de tv kan met een andere afstandsbediening zijn uitgezet
+    }
     if (status !== 'aan') { const n = ++wachtNr; await verbind(); if (n !== wachtNr) return; }   // niet opsparen: alleen de laatste tik telt
     await toets(k);
     if (k === 'KEY_POWER') { clearTimeout(uitKlok); uitKlok = setTimeout(() => { Native.wsClose(); zetStatus('uit'); }, 1500); }

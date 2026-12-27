@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
             pool.execute(new Runnable() { public void run() { String r = Net.http(m, u, body, timeout); js("App.net('http'," + q(id + "|" + r) + ")"); } });
         }
         @JavascriptInterface public void scan() { pool.execute(new Runnable() { public void run() { net.scan(8001); } }); }
-        @JavascriptInterface public void wake(final String mac) { pool.execute(new Runnable() { public void run() { Net.wake(mac); } }); }
+        @JavascriptInterface public void wake(final String mac, final String ip) { pool.execute(new Runnable() { public void run() { Net.wake(mac, ip); } }); }
         @JavascriptInterface public void buzz(final String soort) {
             runOnUiThread(new Runnable() { public void run() {
                 if (web == null) return;
