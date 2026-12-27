@@ -18,6 +18,7 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
    scan(){net('found','192.168.1.20|'+dev());net('scandone','254');}};
  });
  const shot=n=>out&&pg.screenshot({path:path.join(out,n+'.png')});
+ const kijk=()=>pg.click('[data-tab=kijk]');const nee=async w=>{await pg.click('#nee');await pg.click(w);};
  const log=()=>pg.evaluate(()=>TV.log.splice(0));
  const st=()=>pg.evaluate(()=>JSON.parse(localStorage.zapper));
  const weg=()=>pg.waitForFunction(()=>!document.querySelector('#stap'),null,{timeout:20000});
@@ -33,38 +34,40 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
  await pg.fill('#q','test');await pg.waitForSelector('.gevonden');await shot('2-zoeken');
  assert(await pg.locator('.gevonden').count()===2,'alleen treffers op eigen diensten');
  assert(await pg.locator('.gevonden b').count()===0,'titel uit zoekresultaat is veilig');
- await pg.locator('.ster').nth(0).click();await pg.locator('.ster').nth(1).click();assert((await st()).fav.length===2,'favorieten via ster');
+ await pg.locator('.ster').nth(0).click();await pg.locator('.ster').nth(1).click();await shot('14-waar');await pg.click('#w0');assert((await st()).fav.length===2,'favorieten via ster');
  // profielkeuze bij een directe link
- await pg.click('[data-speelz="1,viaplay"]');await pg.waitForSelector('#prof');await shot('12-profielvraag');await log();await pg.click('#prof');await pg.waitForSelector('#af:not([disabled])');
+ await pg.click('[data-speelz="1,viaplay"]');await pg.waitForSelector('#nee');assert(!await pg.locator('.laag').count()&&await pg.locator('.kruis').count()===1,'bij de vraag blijft de afstandsbediening bruikbaar');await shot('12-vraag');await log();await pg.click('#nee');await shot('12b-nee');await pg.click('#prof');await pg.waitForSelector('#af:not([disabled])');
  assert((await log()).some(x=>x.startsWith('launch 11111300404 https://viaplay')),'profiel voordoen opent via de link');
  await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('13-profiel');await pg.click('#af');await pg.click('#ja');
- let v=(await st()).diensten.viaplay;assert(v.modus==='link'&&v.profiel.length===2,'profiel en link onthouden');await log();
- await pg.click('[data-speelz="1,viaplay"]');await weg();let r=(await log()).map(x=>x.split(' ')[0]).join();assert(r==='del,launch,KEY_RIGHT,KEY_ENTER','start met link en kiest daarna profiel ('+r+')');
- await pg.fill('#q','');await pg.click('[data-app=viaplay]');await pg.waitForFunction(()=>TV.log.includes('KEY_ENTER'));r=(await log()).map(x=>x.split(' ')[0]).join();assert(r==='del,post,KEY_RIGHT,KEY_ENTER','app openen kiest ook profiel');await pg.fill('#q','test');await pg.waitForSelector('.gevonden');
+ let v=(await st()).diensten.viaplay;assert(v.modus==='link'&&v.profiel.length===2,'profiel en link onthouden');await log();await kijk();
+ await pg.click('[data-speelz="1,viaplay"]');await weg();let r=(await log()).map(x=>x.split(' ')[0]).join();assert(await pg.locator('text=Nachttrein is gestart').count()===1,'na starten de afstandsbediening');await kijk();assert(r==='del,launch,KEY_RIGHT,KEY_ENTER','start met link en kiest daarna profiel ('+r+')');
+ await pg.fill('#q','');await pg.click('[data-app=viaplay]');await pg.waitForFunction(()=>TV.log.includes('KEY_ENTER'));r=(await log()).map(x=>x.split(' ')[0]).join();assert(r==='del,post,KEY_RIGHT,KEY_ENTER','app openen kiest ook profiel');await pg.waitForSelector('.kruis');await kijk();await pg.fill('#q','test');await pg.waitForSelector('.gevonden');
  // directe link
  await pg.click('[data-speelz="0,videoland"]');await pg.waitForSelector('#ja');await shot('3-vraag');
  assert((await log()).includes('launch 3201810017074 https://www.videoland.com/nl/series/123-test'),'link meegestuurd');
- await pg.click('#nee');await pg.waitForFunction(()=>TV.log.some(x=>x==='launch 3201810017074 123-test'));await pg.waitForSelector('#ja');assert(true,'tweede linkvorm geprobeerd');
+ await nee('#anders');await pg.waitForFunction(()=>TV.log.some(x=>x==='launch 3201810017074 123-test'));await pg.waitForSelector('#ja');assert(true,'tweede linkvorm geprobeerd');
  await pg.click('#ja');assert((await st()).diensten.videoland.modus==='link','onthoudt dat link werkt');
  // tv negeert link -> app openen -> voordoen
- await log();await pg.evaluate(()=>TV.deep=false);
+ await log();await kijk();await pg.evaluate(()=>TV.deep=false);
  await pg.click('[data-speelz="1,nlziet"]');await pg.waitForSelector('#leer',{timeout:20000});assert((await log()).includes('post 3202012022421'),'app opent alsnog als link genegeerd wordt');await shot('4-voordoen');
  await pg.click('#leer');await pg.waitForSelector('#af:not([disabled])');
- await pg.click('[data-key=KEY_UP]');await pg.click('[data-key=KEY_ENTER]');await pg.click('#typ');await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('5-opname');
+ await pg.click('.laag [data-key=KEY_UP]');await pg.click('.laag [data-key=KEY_ENTER]');await pg.click('#typ');await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('5-opname');
  await pg.click('#af');const s=await st();assert(s.diensten.nlziet.modus==='stappen'&&s.diensten.nlziet.stappen.length===5,'stappen geleerd voor hele dienst');await log();
  // andere titel, zelfde stappen
  await pg.evaluate(()=>{App.shared('Kijk Avondshow\nhttps://app.nlziet.nl/serie/9')});await shot('6-delen');await pg.fill('#t','Café Avondshow');await pg.click('#ok');
- await pg.click('[data-fav="0"]');await pg.waitForTimeout(60);await shot('7-bezig');await weg();
+ await pg.click('[data-fav="0"]');await pg.waitForTimeout(60);await shot('7-bezig');await weg();await kijk();
  const l=(await log()).filter(x=>!/^open/.test(x));assert(JSON.stringify(l)===JSON.stringify(['del 3202012022421','post 3202012022421','KEY_UP','KEY_ENTER','txt Café Avondshow','KEY_RIGHT','KEY_ENTER']),'stappen met nieuwe titel afgespeeld');
  // letterbord
  const g=await pg.evaluate(()=>rooster('abc\ndef\n_','fa b'));
  const sim=await pg.evaluate(g=>{const r=['abc','def','_'];let x=0,y=0,o='';for(const k of g){if(k==='KEY_UP')y--;if(k==='KEY_DOWN')y++;if(k==='KEY_LEFT')x--;if(k==='KEY_RIGHT')x++;if(!r[y]||!r[y][x])return 'buiten';if(k==='KEY_ENTER')o+=r[y][x];}return o+(x||y?'!':'');},g);assert(sim==='fa_b','letterbord typt goed en eindigt op eerste letter ('+sim+')');
  // tv uit
- await pg.evaluate(()=>{TV.on=false;});await pg.click('[data-fav="0"]');await weg();assert((await log()).some(x=>x.startsWith('wake')),'tv wordt eerst aangezet');
+ await pg.evaluate(()=>{TV.on=false;});await pg.click('[data-fav="0"]');await weg();await kijk();assert((await log()).some(x=>x.startsWith('wake')),'tv wordt eerst aangezet');
  // stoppen
  await pg.evaluate(()=>SNEL=.3);await pg.click('[data-fav="0"]');await pg.waitForTimeout(100);await pg.click('[data-do=stop]');await pg.waitForTimeout(3000);await log();await pg.waitForTimeout(1500);assert((await log()).length===0&&await pg.evaluate(()=>bezig===null),'stoppen stopt echt');await pg.evaluate(()=>SNEL=.03);
  // zoekstoring
  await pg.evaluate(()=>TV.jw=null);await pg.fill('#q','iets');await pg.waitForSelector('text=Zoeken werkt nu niet');assert(true,'nette melding bij zoekstoring');await pg.fill('#q','');
+ await pg.click('[data-do=wijzig]');await pg.click('[data-fav="0"]');assert(await pg.locator('#weg').count()===1,'wijzigen zonder verborgen vasthouden');await pg.click('[data-do=dicht]');await pg.click('[data-do=wijzig]');
+ const du=await pg.evaluate(async()=>{const t=Date.now();SNEL=1;await speelAf([{k:'KEY_DOWN',d:300},{k:'KEY_DOWN',d:9000},{k:'KEY_ENTER',d:9000}],dienst('nlziet'),'x',()=>{},()=>{});SNEL=.03;return Date.now()-t});assert(du<2500,'twijfel tussen pijltjes wordt overgeslagen ('+du+' ms)');await log();
  await shot('8-kijken');await pg.click('[data-tab=ab]');await pg.click('[data-key=KEY_VOLUP]');assert((await log()).includes('KEY_VOLUP'),'volume');await shot('9-bediening');
  // gevoel
  const vak=await pg.locator('[data-key=KEY_VOLUP]').boundingBox();await pg.evaluate(()=>BZ=[]);await pg.mouse.move(vak.x+20,vak.y+20);await pg.mouse.down();
