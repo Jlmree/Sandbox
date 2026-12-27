@@ -1,0 +1,78 @@
+// Test de schermen en startlogica met een nagebootste tv in de pagina
+const {chromium}=require(process.env.PW||'playwright');const path=require('path');const out=process.env.OUT;
+const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
+(async()=>{
+ const br=await chromium.launch();const pg=await br.newPage({viewport:{width:360,height:780},deviceScaleFactor:2});
+ const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>m.type()==='error'&&!/ERR_|Failed to load/.test(m.text())&&errs.push(m.text()));
+ await pg.addInitScript(()=>{
+  const st=window.setTimeout;window.setTimeout=(f,ms,...a)=>st(f,ms>=30000?ms:ms*(window.SNEL||.03),...a);
+  const T=window.TV={on:true,deep:true,ids:['3202012022421','3201810017074','11111300404'],app:null,log:[],jw:null};
+  const net=(t,d)=>st(()=>App.net(t,d),2);let ws=0;
+  const dev=()=>JSON.stringify({device:{name:'[TV] Woonkamer',modelName:'QE55Q60',wifiMac:'aa:bb:cc:dd:ee:ff',type:'Samsung SmartTV',PowerState:'on'}});
+  window.Native={versie:()=>3,update(h){T.upd=h;},buzz(s){(window.BZ=window.BZ||[]).push(s)},awake(){},wake(m){T.log.push('wake '+m);st(()=>T.on=true,30);},
+   wsOpen(i,u){ws=i;T.log.push('open '+u);if(!T.on)return net('close',i+'|x');net('open',i+'|');net('msg',i+'|'+JSON.stringify({event:'ms.channel.connect',data:{token:'777'}}));},
+   wsClose(){ws=0;},
+   wsSend(s){if(!ws||!T.on)return false;const p=JSON.parse(s).params;if(p.DataOfCmd==='base64')T.log.push('txt '+decodeURIComponent(escape(atob(p.Cmd))));else if(p.Cmd)T.log.push(p.DataOfCmd);else if(p.event==='ed.apps.launch'){T.log.push('launch '+p.data.appId+' '+(p.data.metaTag||''));if(T.deep&&T.ids.includes(p.data.appId))T.app=p.data.appId;}return true;},
+   http(i,m,u,b){let r='0|';if(u.includes('versie.json'))r=T.versie?'200|'+JSON.stringify(T.versie):'404|x';else if(u.includes('justwatch')){T.q=JSON.parse(b);r=T.jw?'200|'+JSON.stringify(T.jw):'500|x';}
+    else if(T.on){const id=u.split('applications/')[1];if(!id)r='200|'+dev();else if(!T.ids.includes(id))r='404|{}';else if(m==='POST'){T.app=id;T.log.push('post '+id);r='200|{}';}else if(m==='DELETE'){T.app=null;T.log.push('del '+id);r='200|{}';}else r='200|'+JSON.stringify({visible:T.app===id,running:T.app===id});}net('http',i+'|'+r);},
+   scan(){net('found','192.168.1.20|'+dev());net('scandone','254');}};
+ });
+ const shot=n=>out&&pg.screenshot({path:path.join(out,n+'.png')});
+ const log=()=>pg.evaluate(()=>TV.log.splice(0));
+ const st=()=>pg.evaluate(()=>JSON.parse(localStorage.zapper));
+ const weg=()=>pg.waitForFunction(()=>!document.querySelector('#stap'),null,{timeout:20000});
+ await pg.goto('file://'+path.resolve(__dirname,'../app/assets/index.html'));
+ await pg.waitForSelector('[data-tv]');await shot('1-tv');
+ await pg.click('[data-tv]');await pg.waitForFunction(()=>document.querySelector('#lamp').className==='aan');
+ assert((await st()).tv.token==='777','koppelen bewaart toestemming');await log();
+ const off=(n,u)=>({monetizationType:'FLATRATE',standardWebURL:u,package:{clearName:n}});
+ await pg.evaluate(j=>TV.jw=j,{data:{popularTitles:{edges:[
+  {node:{objectType:'SHOW',content:{title:'De <b>Testserie</b>',originalReleaseYear:2024,posterUrl:null},offers:[off('Videoland','https://www.videoland.com/nl/series/123-test'),off('Netflix','https://netflix.com/title/9')]}},
+  {node:{objectType:'MOVIE',content:{title:'Nachttrein',originalReleaseYear:2021,posterUrl:null},offers:[off('NLZIET','https://app.nlziet.nl/x/55'),off('Viaplay','https://viaplay.com/nl-nl/film/nacht')]}},
+  {node:{objectType:'MOVIE',content:{title:'Elders',originalReleaseYear:2020,posterUrl:null},offers:[off('Netflix','https://netflix.com/title/1')]}}]}}});
+ await pg.fill('#q','test');await pg.waitForSelector('.gevonden');await shot('2-zoeken');
+ assert(await pg.locator('.gevonden').count()===2,'alleen treffers op eigen diensten');
+ assert(await pg.locator('.gevonden b').count()===0,'titel uit zoekresultaat is veilig');
+ await pg.locator('.ster').nth(0).click();await pg.locator('.ster').nth(1).click();assert((await st()).fav.length===2,'favorieten via ster');
+ // directe link
+ await pg.click('[data-speelz="0,videoland"]');await pg.waitForSelector('#ja');await shot('3-vraag');
+ assert((await log()).includes('launch 3201810017074 https://www.videoland.com/nl/series/123-test'),'link meegestuurd');
+ await pg.click('#nee');await pg.waitForFunction(()=>TV.log.some(x=>x==='launch 3201810017074 123-test'));await pg.waitForSelector('#ja');assert(true,'tweede linkvorm geprobeerd');
+ await pg.click('#ja');assert((await st()).diensten.videoland.modus==='link','onthoudt dat link werkt');
+ // tv negeert link -> app openen -> voordoen
+ await log();await pg.evaluate(()=>TV.deep=false);
+ await pg.click('[data-speelz="1,nlziet"]');await pg.waitForSelector('#leer',{timeout:20000});assert((await log()).includes('post 3202012022421'),'app opent alsnog als link genegeerd wordt');await shot('4-voordoen');
+ await pg.click('#leer');await pg.waitForSelector('#af:not([disabled])');
+ await pg.click('[data-key=KEY_UP]');await pg.click('[data-key=KEY_ENTER]');await pg.click('#typ');await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('5-opname');
+ await pg.click('#af');const s=await st();assert(s.diensten.nlziet.modus==='stappen'&&s.diensten.nlziet.stappen.length===5,'stappen geleerd voor hele dienst');await log();
+ // andere titel, zelfde stappen
+ await pg.evaluate(()=>{App.shared('Kijk Avondshow\nhttps://app.nlziet.nl/serie/9')});await shot('6-delen');await pg.fill('#t','Café Avondshow');await pg.click('#ok');
+ await pg.click('[data-fav="0"]');await pg.waitForTimeout(60);await shot('7-bezig');await weg();
+ const l=(await log()).filter(x=>!/^open/.test(x));assert(JSON.stringify(l)===JSON.stringify(['del 3202012022421','post 3202012022421','KEY_UP','KEY_ENTER','txt Café Avondshow','KEY_RIGHT','KEY_ENTER']),'stappen met nieuwe titel afgespeeld');
+ // letterbord
+ const g=await pg.evaluate(()=>rooster('abc\ndef\n_','fa b'));
+ const sim=await pg.evaluate(g=>{const r=['abc','def','_'];let x=0,y=0,o='';for(const k of g){if(k==='KEY_UP')y--;if(k==='KEY_DOWN')y++;if(k==='KEY_LEFT')x--;if(k==='KEY_RIGHT')x++;if(!r[y]||!r[y][x])return 'buiten';if(k==='KEY_ENTER')o+=r[y][x];}return o+(x||y?'!':'');},g);assert(sim==='fa_b','letterbord typt goed en eindigt op eerste letter ('+sim+')');
+ // tv uit
+ await pg.evaluate(()=>{TV.on=false;});await pg.click('[data-fav="0"]');await weg();assert((await log()).some(x=>x.startsWith('wake')),'tv wordt eerst aangezet');
+ // stoppen
+ await pg.evaluate(()=>SNEL=.3);await pg.click('[data-fav="0"]');await pg.waitForTimeout(100);await pg.click('[data-do=stop]');await pg.waitForTimeout(3000);await log();await pg.waitForTimeout(1500);assert((await log()).length===0&&await pg.evaluate(()=>bezig===null),'stoppen stopt echt');await pg.evaluate(()=>SNEL=.03);
+ // zoekstoring
+ await pg.evaluate(()=>TV.jw=null);await pg.fill('#q','iets');await pg.waitForSelector('text=Zoeken werkt nu niet');assert(true,'nette melding bij zoekstoring');await pg.fill('#q','');
+ await shot('8-kijken');await pg.click('[data-tab=ab]');await pg.click('[data-key=KEY_VOLUP]');assert((await log()).includes('KEY_VOLUP'),'volume');await shot('9-bediening');
+ // gevoel
+ const vak=await pg.locator('[data-key=KEY_VOLUP]').boundingBox();await pg.evaluate(()=>BZ=[]);await pg.mouse.move(vak.x+20,vak.y+20);await pg.mouse.down();
+ assert((await log()).filter(x=>x==='KEY_VOLUP').length===1,'knop gaat af bij aanraken');await pg.evaluate(()=>SNEL=1);await pg.mouse.up();await pg.waitForTimeout(150);assert(!(await log()).includes('KEY_VOLUP'),'loslaten geeft geen tweede druk');
+ await pg.mouse.down();await pg.waitForTimeout(900);await pg.mouse.up();const n=(await log()).length;assert(n>=4&&n<=7,'vasthouden herhaalt ('+n+')');await pg.waitForTimeout(300);assert((await log()).length===0,'herhalen stopt bij loslaten');
+ await pg.click('.ok');assert((await pg.evaluate(()=>BZ)).join().match(/^tik,tik,licht.*zwaar$/),'trillingen verschillen');
+ await pg.evaluate(()=>document.querySelector('[data-key=KEY_LEFT]').click());await pg.waitForTimeout(50);assert((await log()).includes('KEY_LEFT'),'werkt ook met schermlezer');
+ const past=await pg.evaluate(()=>{const m=document.querySelector('main');return m.scrollHeight-m.clientHeight});console.log('bediening scrolt',past);
+ await pg.evaluate(()=>SNEL=.03);
+ await pg.click('[data-tab=inst]');await shot('10-instellingen');
+ await pg.evaluate(()=>TV.versie={code:3,naam:'1.3',nieuw:'x',sha256:'a'.repeat(64)});await pg.click('[data-do=zoekupdate]');await pg.waitForSelector('text=nieuwste versie');assert(!await pg.locator('.nieuw').count(),'geen melding als alles bij is');
+ await pg.evaluate(()=>TV.versie={code:4,naam:'1.4',nieuw:'Snellere <i>start</i>',sha256:'b'.repeat(64)});await pg.click('[data-do=zoekupdate]');await pg.waitForSelector('.nieuw');await pg.click('[data-tab=kijk]');await pg.waitForTimeout(150);await shot('11-update');
+ await pg.click('[data-do=bijwerken]');assert(await pg.evaluate(()=>TV.upd)==='b'.repeat(64)&&await pg.locator('.nieuw i').count()===0,'bijwerken vraagt de juiste versie op');assert(await pg.locator('[data-do=bijwerken]').isDisabled(),'niet dubbel te starten');
+ await pg.evaluate(()=>App.net('update','fout|Geen internet'));await pg.waitForSelector('text=Geen internet');assert(!await pg.locator('[data-do=bijwerken]').isDisabled(),'na een fout opnieuw te proberen');await pg.click('[data-tab=inst]');
+ const wijd=await pg.evaluate(()=>document.documentElement.scrollWidth);assert(wijd<=360,'geen horizontaal schuiven');
+ assert(await pg.evaluate(()=>App.back())===true&&await pg.evaluate(()=>App.back())===false,'terugknop');
+ assert(!errs.length,'geen fouten in de console '+errs);await br.close();
+})().catch(e=>{console.error(e);process.exit(1);});
