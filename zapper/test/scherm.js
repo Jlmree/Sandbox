@@ -86,7 +86,7 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
  const du=await pg.evaluate(async()=>{const t=Date.now();SNEL=1;await speelAf([{k:'KEY_DOWN',d:300},{k:'KEY_DOWN',d:9000},{k:'KEY_ENTER',d:9000}],dienst('nlziet'),'x',()=>{},()=>{});SNEL=.03;return Date.now()-t});assert(du<2500,'twijfel tussen pijltjes wordt overgeslagen ('+du+' ms)');await log();
  await shot('8-kijken');await pg.click('[data-tab=ab]');await pg.click('[data-key=KEY_VOLUP]');assert((await log()).includes('KEY_VOLUP'),'volume');await shot('9-bediening');
  // gevoel
- const vak=await pg.locator('[data-key=KEY_VOLUP]').boundingBox();await pg.evaluate(()=>BZ=[]);await pg.mouse.move(vak.x+20,vak.y+20);await pg.mouse.down();
+ const vak=await pg.locator('[data-key=KEY_VOLUP]').boundingBox();await pg.evaluate(()=>{BZ=[];SNEL=1});await pg.mouse.move(vak.x+20,vak.y+20);await pg.mouse.down();
  assert((await log()).filter(x=>x==='KEY_VOLUP').length===1,'knop gaat af bij aanraken');await pg.evaluate(()=>SNEL=1);await pg.mouse.up();await pg.waitForTimeout(150);assert(!(await log()).includes('KEY_VOLUP'),'loslaten geeft geen tweede druk');
  await pg.mouse.down();await pg.waitForTimeout(900);await pg.mouse.up();const n=(await log()).length;assert(n>=4&&n<=7,'vasthouden herhaalt ('+n+')');await pg.waitForTimeout(300);assert((await log()).length===0,'herhalen stopt bij loslaten');
  await pg.click('.ok');assert((await pg.evaluate(()=>BZ)).join().match(/^tik,tik,licht.*zwaar$/),'trillingen verschillen');

@@ -36,9 +36,11 @@ public class Net {
     }
 
     // ---------- websocket ----------
-    public synchronized void open(int id, String url) {
+    public void open(int id, String url) { open(id, url, ""); }
+    /** pin = vingerafdruk van de tv bij het koppelen; wijkt die af, dan sturen we niets, ook geen toegangscode. */
+    public synchronized void open(int id, String url, String pin) {
         close();
-        Ws w = new Ws(id, url);
+        Ws w = new Ws(id, url, pin);
         ws = w;
         new Thread(w, "tv-ws").start();
     }
@@ -49,8 +51,8 @@ public class Net {
     public synchronized void close() { Ws w = ws; ws = null; if (w != null) w.shut(); }
 
     class Ws implements Runnable {
-        final int id; final String url; volatile Socket s; OutputStream out; volatile boolean ready, dead;
-        Ws(int id, String url) { this.id = id; this.url = url; }
+        final int id; final String url, pin; String vinger = ""; volatile Socket s; OutputStream out; volatile boolean ready, dead;
+        Ws(int id, String url, String pin) { this.id = id; this.url = url; this.pin = pin == null ? "" : pin; }
 
         public void run() {
             String why = "";
@@ -66,6 +68,10 @@ public class Net {
                 if (tls) {
                     SSLSocket t = (SSLSocket) tvTls().createSocket(raw, u.getHost(), u.getPort(), true);
                     t.startHandshake();
+                    StringBuilder v = new StringBuilder();
+                    for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(t.getSession().getPeerCertificates()[0].getEncoded())) v.append(String.format("%02x", x & 255));
+                    vinger = v.toString();
+                    if (!pin.isEmpty() && !pin.equals(vinger)) { t.close(); throw new IOException("ANDERE_TV"); }
                     s = t;
                 }
                 out = s.getOutputStream();
@@ -81,7 +87,7 @@ public class Net {
                 if (!status.contains(" 101")) throw new IOException(status);
                 s.setSoTimeout(0);
                 ready = true;
-                ev.event("open", id + "|");
+                ev.event("open", id + "|" + vinger);
                 read(in);
             } catch (Exception e) { why = String.valueOf(e.getMessage()); }
             boolean mine = !dead;
@@ -154,6 +160,7 @@ public class Net {
             c.setConnectTimeout(timeout); c.setReadTimeout(timeout);
             c.setRequestMethod(method);
             c.setUseCaches(false);
+            if ("http".equals(u.getProtocol())) c.setInstanceFollowRedirects(false); // een apparaat thuis mag ons niet doorsturen
             if (body != null && !body.isEmpty()) {
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json");

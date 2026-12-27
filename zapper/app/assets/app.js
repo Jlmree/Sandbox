@@ -29,7 +29,11 @@ const tril = soort => { if (S.tril !== false) Native.buzz(soort || 'tik'); };
 
 /* ---------- opslag ---------- */
 let S = {tv:null, diensten:{}, fav:[], recent:[]};
-try { S = Object.assign(S, JSON.parse(localStorage.getItem('zapper') || '{}')); } catch (e) { /* begin leeg */ }
+try {
+  const o = JSON.parse(localStorage.getItem('zapper') || '{}') || {}, ding = x => x && typeof x === 'object' && !Array.isArray(x);
+  const lijst = x => (Array.isArray(x) ? x : []).filter(p => ding(p) && typeof p.titel === 'string' && typeof p.dienst === 'string');
+  S = {...S, ...o, tv:ding(o.tv) && /^\d+\.\d+\.\d+\.\d+$/.test(o.tv.ip) ? o.tv : null, diensten:ding(o.diensten) ? o.diensten : {}, fav:lijst(o.fav), recent:lijst(o.recent)};
+} catch (e) { /* begin leeg */ }
 const bewaar = () => { try { localStorage.setItem('zapper', JSON.stringify(S)); } catch (e) { meld('Opslaan lukt niet: geheugen vol'); } };
 /* instellingen per dienst: aan, ids, modus (test|link|stappen|open), vorm, stappen, toetsen */
 const dienst = id => { const d = DIENSTEN.find(x => x.id === id); return {vormen:VORMEN, modus:'test', vorm:0, stappen:null, profiel:null, toetsen:'', ...d, ...(S.diensten[id] || {})}; };
@@ -55,8 +59,10 @@ function verbind() {
 function open(tls) {
   if (wsKlaar) wsKlaar.tls = tls;
   const token = S.tv.token ? '&token=' + encodeURIComponent(S.tv.token) : '';
-  Native.wsOpen(++wsNr, `${tls ? 'wss' : 'ws'}://${S.tv.ip}:${tls ? 8002 : 8001}/api/v2/channels/samsung.remote.control?name=${encodeURIComponent(b64('Zapper'))}${token}`);
+  Native.wsOpen(++wsNr, `${tls ? 'wss' : 'ws'}://${S.tv.ip}:${tls ? 8002 : 8001}/api/v2/channels/samsung.remote.control?name=${encodeURIComponent(b64('Zapper'))}${token}`, S.tv.pin || '');
 }
+/* Iemand sluit het scherm terwijl we nog wachten op de tv */
+function breekAf() { if (wsKlaar) { Native.wsClose(); klaar(new Error('Gestopt')); } }
 function klaar(fout) {
   const w = wsKlaar; wsKlaar = null; if (w) clearTimeout(w.klok);
   zetStatus(fout ? 'uit' : 'aan');
@@ -64,6 +70,7 @@ function klaar(fout) {
 }
 function bericht(t) {
   let m; try { m = JSON.parse(t); } catch (e) { return; }
+  if (!m || typeof m !== 'object') return;
   if (m.event === 'ms.channel.connect') {
     if (m.data && m.data.token) { S.tv.token = String(m.data.token); bewaar(); }
     klaar(); Native.wsSend(JSON.stringify({method:'ms.channel.emit', params:{event:'ed.installedApp.get', to:'host'}}));
@@ -73,8 +80,8 @@ function bericht(t) {
   } else if (m.event === 'ms.channel.timeOut') { Native.wsClose(); klaar(new Error('Je hebt op de tv geen toestemming gegeven. Probeer het opnieuw.'));
   } else if (m.event === 'ed.installedApp.get') {
     // oudere tv's noemen hun eigen app-codes; die zijn beter dan onze lijst
-    const apps = (m.data && Array.isArray(m.data.data)) ? m.data.data : [];
-    for (const d of DIENSTEN) { const a = apps.find(a => d.zoek.test(a.name || '')); if (a && /^[\w.]+$/.test(a.appId) && !(S.diensten[d.id] || {}).idsZelf) zet(d.id, {ids:String(a.appId)}); }
+    const apps = ((m.data && Array.isArray(m.data.data)) ? m.data.data : []).filter(a => a && typeof a.name === 'string');
+    for (const d of DIENSTEN) { const a = apps.find(a => d.zoek.test(a.name)); if (a && /^[\w.]+$/.test(a.appId) && !(S.diensten[d.id] || {}).idsZelf) zet(d.id, {ids:String(a.appId)}); }
   } else if (m.event === 'ms.remote.imeStart') imeOpen = true;
   else if (m.event === 'ms.remote.imeEnd') imeOpen = false;
 }
@@ -102,7 +109,20 @@ async function zorgAan(stap, stop) {
 const appUrl = id => basis() + 'applications/' + encodeURIComponent(id);
 async function appStaat(id) { const r = await http('GET', appUrl(id)); if (r.st !== 200) return null; try { const j = JSON.parse(r.body); return j.visible ?? j.running ?? null; } catch (e) { return null; } }
 const lanceer = (id, type, meta) => stuur({method:'ms.channel.emit', params:{event:'ed.apps.launch', to:'host', data:{appId:id, action_type:type, ...(meta ? {metaTag:meta} : {})}}});
-async function sluitApp(d) { for (const id of d.ids.split(',')) if (await appStaat(id)) { await http('DELETE', appUrl(id)); await wacht(1500); } }
+/* Sluit de app en controleert of dat gelukt is. false = hij staat nog in beeld. */
+async function sluitApp(d) {
+  let dicht = true;
+  for (const id of d.ids.split(',')) {
+    const r = await http('GET', appUrl(id)); let j = null; try { if (r.st === 200) j = JSON.parse(r.body); } catch (e) { /* tv zegt niets */ }
+    if (!j || !(j.visible || j.running)) continue;
+    await http('DELETE', appUrl(id)); await wacht(1500);
+    for (let n = 0; n < 3 && await appStaat(id); n++) await wacht(1000);
+    if (j.visible !== false && await appStaat(id)) dicht = false;
+  }
+  return dicht;
+}
+/* Voor we zelf knoppen gaan indrukken moet de app echt opnieuw beginnen, anders drukken we op het verkeerde scherm. */
+async function sluitZeker(d) { if (!await sluitApp(d)) { const e = new Error(`${d.naam} staat nog open op de tv. Sluit de app daar af en probeer het opnieuw.`); e.open = true; throw e; } }
 async function openApp(d) {
   for (const id of d.ids.split(',')) { const r = await http('POST', appUrl(id)); if (r.st >= 200 && r.st < 300) return id; }
   const id = d.ids.split(',')[0]; await lanceer(id, 'DEEP_LINK'); await wacht(3500);
@@ -140,19 +160,25 @@ function rooster(rijen, titel) {
 }
 async function typ(d, titel, stop = () => {}) {
   if (!d.toetsen) return tekst(titel);
-  for (const k of rooster(d.toetsen, titel)) { stop(); await toets(k); await wacht(230); }
+  const toetsen = rooster(d.toetsen, titel);
+  if (!toetsen.includes('KEY_ENTER')) throw new Error(`“${titel}” kan Zapper niet op dit letterbord typen. Doe dit programma apart voor via Wijzig.`);
+  for (const k of toetsen) { stop(); await toets(k); await wacht(230); }
 }
 
 /* ---------- een programma starten ---------- */
 let bezig = null;
-async function start(p) {
-  kaart = null;
+/* Een start die net gestopt is, ruimt eerst even op; een lopende start gaat voor. */
+async function vrij() { if (bezig && bezig.stop) await bezig.einde; return !bezig && !opname; }
+async function start(p, toch = false) {
   if (!S.tv) { zoekTv(); return; }
-  if (bezig) return;
-  let d = dienst(p.dienst); const loop = bezig = {stop:false};
+  if (!await vrij() || bezig || opname) return;   // opnieuw kijken: een dubbele tik wacht hier tegelijk
+  kaart = null;
+  let d = dienst(p.dienst); if (!d.ids) return meld('Deze dienst ken ik niet. Kies een andere bij Wijzig.');
+  const loop = bezig = {stop:false}; loop.einde = new Promise(r => { loop.af = r; });
+  const sluit = toch ? sluitApp : sluitZeker;
   const stop = () => { if (loop.stop) throw new Error('stop'); };
   const zeg = (t, f) => { const a = $('#stap'), b = $('#vul'); if (a && a.textContent !== t) a.textContent = t; if (b && f != null) b.style.width = f * 100 + '%'; };
-  laag(p.titel, `<div class="midden"><h2 style="margin:0">${esc(p.titel)}</h2><p class="zacht" id="stap" role="status">Verbinden met de tv</p><div class="balk"><i id="vul"></i></div><button class="knop" data-do="stop">Stoppen</button></div>`, () => { loop.stop = true; });
+  laag(p.titel, `<div class="midden"><h2 style="margin:0">${esc(p.titel)}</h2><p class="zacht" id="stap" role="status">Verbinden met de tv</p><div class="balk"><i id="vul"></i></div><button class="knop" data-do="stop">Stoppen</button></div>`, () => { loop.stop = true; breekAf(); });
   Native.awake(true);
   let vraag = null;
   try {
@@ -160,28 +186,28 @@ async function start(p) {
     const stappen = p.stappen || (d.modus === 'stappen' && !p.live ? d.stappen : null)   // een zender zoek je niet op titel
      ;
     if (stappen) {
-      zeg(d.naam + ' openen', .15); await sluitApp(d); stop(); await openApp(d);
+      zeg(d.naam + ' openen', .15); await sluit(d); stop(); await openApp(d);
       await speelAf(stappen, d, p.titel, stop, zeg);
     } else if (p.url && (d.modus === 'link' || d.modus === 'test')) {
-      zeg(d.naam + ' openen bij dit programma', .4); await sluitApp(d); stop();
+      zeg(d.naam + ' openen bij dit programma', .4); await (d.profiel ? sluit : sluitApp)(d); stop();
       const gelukt = await openLink(d, p.url); stop();
       if (d.profiel) await speelAf(d.profiel, d, p.titel, stop, (t, f) => zeg('Profiel kiezen', f));
       if (d.modus === 'test') vraag = gelukt ? 'link' : 'genegeerd';
     } else {
-      zeg(d.naam + ' openen', .2); await openVers(d, stop, zeg);
+      zeg(d.naam + ' openen', .2); await openVers(d, stop, zeg, sluit);
       if (p.live || d.modus !== 'open') vraag = 'leer';
     }
     S.recent = [{...p, stappen:undefined, tijd:Date.now()}, ...S.recent.filter(r => !zelfde(r, p))].slice(0, 12); bewaar();
     sluitLaag(); speelt = true; tril('goed');
     toonBediening({p, soort:vraag === 'link' ? 'vraag' : vraag ? 'leer' : 'klaar'});
   } catch (e) {
-    if (!loop.stop) { sluitLaag(); tril('fout'); meld(e.message); }
-  } finally { bezig = null; Native.awake(false); }
+    if (!loop.stop) { sluitLaag(); tril('fout'); if (e.open) toonBediening({p, soort:'open'}); else meld(e.message); }
+  } finally { bezig = null; loop.af(); Native.awake(false); }
 }
 const zelfde = (a, b) => a.dienst === b.dienst && a.titel.toLowerCase() === b.titel.toLowerCase();
 /* Met een profielkeuze beginnen we altijd vers, anders zijn het losse toetsen in een app die al openstaat. */
-async function openVers(d, stop, zeg) {
-  if (d.profiel) { await sluitApp(d); stop(); }
+async function openVers(d, stop, zeg, sluit = sluitZeker) {
+  if (d.profiel) { await sluit(d); stop(); }
   await openApp(d);
   if (d.profiel) await speelAf(d.profiel, d, '', stop, (t, f) => zeg('Profiel kiezen', f));
 }
@@ -207,6 +233,7 @@ function tekenKaart() {
     vraag:`<b>Staat ${t} op je tv?</b><div class="rij">${k('ja', 'Ja', 1)}${k('nee', 'Nee')}</div>`,
     klaar:`<div class="regel"><b>${t} is gestart</b>${k('nee', 'Klopt niet')}</div>`,
     nee:`<b>Wat zie je op de tv?</b>${k('prof', 'Een keuze uit profielen')}${k('anders', `${d.naam}, maar niet ${t}`)}${k('niets', 'Er gebeurt niets')}`,
+    open:`<b>${d.naam} staat nog open op de tv</b><p>Sluit de app daar eerst af. Anders drukt Zapper op het verkeerde scherm.</p><div class="rij">${k('weer', 'Afgesloten', 1)}${k('toch', 'Toch starten')}</div>`,
     leer:`<b>Zapper kent de weg naar ${t} nog niet</b><p>Doe het één keer voor, daarna gaat het vanzelf.</p><div class="rij">${k('leer', 'Voordoen', 1)}${k('open', 'Hoeft niet')}</div>`,
   })[soort] + '</section>';
   const op = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; }, naar = n => { kaart = n && {p, soort:n}; tekenKaart(); };
@@ -214,7 +241,7 @@ function tekenKaart() {
   op('nee', () => naar('nee'));
   op('prof', () => leren(p, d, true));
   op('anders', () => { if (d.modus === 'test' && p.url && d.vorm + 1 < d.vormen.length) { zet(d.id, {vorm:d.vorm + 1}); start(p); } else naar('leer'); });
-  op('niets', () => start(p));
+  op('niets', () => start(p)); op('weer', () => start(p)); op('toch', () => start(p, true));
   op('leer', () => leren(p, d));
   op('open', () => { if (d.modus === 'test' && !p.live) zet(d.id, {modus:'open'}); naar(null); });
 }
@@ -222,15 +249,15 @@ function tekenKaart() {
 /* ---------- voordoen ---------- */
 let opname = null;
 async function leren(p, d, profiel = false) {
-  if (bezig || opname) return;
+  if (!await vrij() || bezig || opname) return;   // opnieuw kijken: een dubbele tik wacht hier tegelijk
   const o = opname = {p, d, stappen:[], t:0, stop:false};
   laag(profiel ? 'Kies je profiel' : 'Voordoen: ' + p.titel, `<p class="zacht" id="uitleg">${profiel ? 'Kies je profiel op de tv en tik daarna op Klaar.' : p.live ? `Kies zo nodig je profiel, ga naar <b>live tv</b> en kies <b>${esc(p.titel)}</b>. Speelt het? Tik dan op Klaar.` : 'Kies zo nodig je profiel, ga naar <b>zoeken</b>, tik op <b>Typ de titel</b> en start het programma. Dan kan Zapper voortaan alles op ' + esc(d.naam) + ' vinden.'}</p><div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart, wacht even</i></div>
     <div class="rij" style="margin-bottom:14px"><button class="knop" id="typ" ${profiel || p.live ? 'hidden' : ''} disabled>Typ de titel</button><button class="knop hoofd" id="af" disabled>Klaar</button></div>
-    <div id="hulp"></div>${bediening()}`, () => { o.stop = true; opname = null; });
+    <div id="hulp"></div>${bediening()}`, () => { o.stop = true; opname = null; breekAf(); });
   const hulp = h => { const e = $('#hulp'); if (e) e.innerHTML = h ? `<section class="kaart" aria-live="polite">${h}</section>` : ''; return e; };
   const typTitel = async () => {
     const s = {t:1, d:Date.now() - o.t}; o.stappen.push(s); band(); hulp(); $('#typ').disabled = true;
-    try { await typ(dienst(d.id), p.titel, () => { if (o.stop) throw new Error('stop'); }); } catch (e) { if (o.stop) return; meld(e.message); }
+    try { await typ(dienst(d.id), p.titel, () => { if (o.stop) throw new Error('stop'); }); } catch (e) { if (o.stop) return; o.stappen = o.stappen.filter(x => x !== s); band(); $('#typ').disabled = false; return meld(e.message); }
     if (o.stop) return;
     $('#typ').disabled = false; o.t = Date.now();
     hulp(`<b>Verschijnt “${esc(p.titel)}” op de tv?</b><div class="rij"><button class="knop hoofd" id="wel">Ja</button><button class="knop" id="niet">Nee</button></div>`);
@@ -249,18 +276,20 @@ async function leren(p, d, profiel = false) {
   $('#typ').onclick = typTitel;
   $('#af').onclick = () => {
     if (!o.stappen.length) return meld('Je hebt nog geen knop gebruikt');
+    if (o.stappen[o.stappen.length - 1].t) return meld('Start eerst het programma op de tv, tik dan op Klaar');
+    const terug = momentopname();
     if (profiel) {
       zet(d.id, {profiel:o.stappen}); sluitLaag(); teken(); tril('goed');
-      if (p.url && dienst(d.id).modus === 'test') toonBediening({p, soort:'vraag'}); else meld(`Zapper kiest dit profiel voortaan zelf in ${d.naam}`);
+      if (p.url && dienst(d.id).modus === 'test') toonBediening({p, soort:'vraag'}); else meld(`Zapper kiest dit profiel voortaan zelf in ${d.naam}`, terug);
       return;
     }
     const overal = o.stappen.some(s => s.t);
     if (overal) zet(d.id, {modus:'stappen', stappen:o.stappen});
     else { let f = S.fav.find(f => zelfde(f, p)); if (!f) S.fav.unshift(f = {...p}); f.stappen = o.stappen; bewaar(); }
-    kaart = null; sluitLaag(); teken(); meld(overal ? `Geleerd: werkt nu voor alles op ${d.naam}` : `Geleerd: ${p.titel} start nu vanzelf`);
+    kaart = null; sluitLaag(); teken(); meld(overal ? `Geleerd: werkt nu voor alles op ${d.naam}` : `Geleerd: ${p.titel} start nu vanzelf`, terug);
   };
   Native.awake(true);
-  try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitApp(d); if (profiel && p.url && d.modus !== 'open') await openLink(d, p.url); else await openApp(d); if (o.stop) return; o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
+  try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitZeker(d); if (o.stop) return; if (profiel && p.url && d.modus !== 'open') await openLink(d, p.url); else await openApp(d); if (o.stop) return; o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
   catch (e) { if (!o.stop) { sluitLaag(); meld(e.message); } }
   finally { Native.awake(false); }
 }
@@ -300,7 +329,7 @@ function letterbord(id) {
 const VRAAG = `query Zoek($f: TitleFilter!, $c: Country!, $l: Language!) { popularTitles(country: $c, filter: $f, first: 12, sortBy: POPULAR, sortRandomSeed: 0) { edges { node { id objectType content(country: $c, language: $l) { title originalReleaseYear posterUrl(profile: S332, format: JPG) } offers(country: $c, platform: WEB) { standardWebURL monetizationType package { clearName } } } } } }`;
 let Z = {q:'', lijst:null, fout:'', bezig:false}, zoekKlok;
 function leesResultaat(j) {
-  return (((j.data || {}).popularTitles || {}).edges || []).map(({node:n}) => {
+  return (((j.data || {}).popularTitles || {}).edges || []).map(({node:n}) => { try {
     const aanbod = [];
     for (const o of n.offers || []) {
       if (!['FLATRATE', 'FREE', 'ADS'].includes(o.monetizationType)) continue;
@@ -309,7 +338,7 @@ function leesResultaat(j) {
     }
     const p = n.content.posterUrl || '';
     return {titel:n.content.title, jaar:n.content.originalReleaseYear || '', soort:n.objectType === 'SHOW' ? 'Serie' : 'Film', poster:p.startsWith('/') ? 'https://images.justwatch.com' + p : /^https:/.test(p) ? p : '', aanbod};
-  });
+  } catch (e) { return null; } }).filter(r => r && typeof r.titel === 'string');   // een kapot resultaat overslaan
 }
 async function haalTitels(q) {
   const r = await http('POST', 'https://apis.justwatch.com/graphql', JSON.stringify({operationName:'Zoek', query:VRAAG, variables:{f:{searchQuery:q}, c:'NL', l:'nl'}}), 9000);
@@ -402,6 +431,7 @@ function toevoegen(q = '') {
   let live = false, beurt = 0, klok;
   laag('Toevoegen aan favorieten', `<div class="rij"><button class="knop" id="sp">Serie of film</button><button class="knop" id="sl">Live zender</button></div>
     <label for="zt2" id="tl"></label><input class="veld" id="zt2" type="search" autocomplete="off" value="${esc(q)}"><div id="sug" aria-live="polite"></div>`);
+  if (!actief().length) { $('.laag .in').innerHTML = '<p>Zet eerst een dienst aan bij Instellingen.</p>'; return; }
   const veld = $('#zt2'), sug = $('#sug');
   const kaal = t => t.toLowerCase().replace(/\s/g, '');
   const zelfKnop = () => { const b = document.createElement('button'); b.className = 'tekstknop'; b.style.paddingLeft = 0; b.textContent = 'Staat het er niet tussen? Zelf invullen'; b.onclick = () => bewerk({titel:veld.value.trim(), dienst:'', url:'', poster:'', live}); sug.append(b); };
@@ -451,20 +481,21 @@ function bewerk(p, i = -1) {
   $('#ok').onclick = () => {
     const n = {...p, titel:$('#t').value.trim(), dienst:$('#d').value, url:live ? '' : $('#u').value.trim(), live};
     if (!n.titel) return meld(live ? 'Vul een zender in' : 'Vul een titel in'); if (S.fav.some((f, j) => j !== i && zelfde(f, n))) return meld('Die staat al bij je favorieten'); if (n.url && !/^https?:\/\/\S+$/.test(n.url)) return meld('Dat is geen geldige link');
-    if (n.dienst !== p.dienst) delete n.stappen;
+    if (!n.dienst) return meld('Zet eerst een dienst aan bij Instellingen');
+    if (n.dienst !== p.dienst) { delete n.stappen; if (n.url === p.url && i >= 0) n.url = ''; }
     if (i < 0) S.fav.unshift(n); else S.fav[i] = n; bewaar(); sluitLaag(); Z = {q:'', lijst:null, fout:'', bezig:false}; tab = 'kijk'; teken(); if (i < 0) meld(live ? `Tik op ${n.titel} om de weg één keer voor te doen` : `${n.titel} staat bij je favorieten`);
   };
-  if (i >= 0) { $('#leer').onclick = () => leren(p, dienst(p.dienst)); $('#weg').onclick = () => { S.fav.splice(i, 1); bewaar(); sluitLaag(); teken(); }; if (p.stappen) $('#vergeet').onclick = () => { delete p.stappen; bewaar(); sluitLaag(); }; }
+  if (i >= 0) { $('#leer').onclick = () => leren(p, dienst(p.dienst)); $('#weg').onclick = () => { const terug = momentopname(); S.fav.splice(i, 1); bewaar(); sluitLaag(); teken(); meld(`${p.titel} is weg`, terug); }; if (p.stappen) $('#vergeet').onclick = () => { const terug = momentopname(); delete p.stappen; bewaar(); sluitLaag(); meld('Stappen gewist', terug); }; }
 }
 function dienstScherm(id) {
   const d = dienst(id);
   laag(d.naam, `<p>${{test:'Start een programma, dan ontdekt Zapper hoe het hier werkt.', link:'Zapper opent programma\'s direct.', stappen:'Zapper zoekt de titel op zoals jij het hebt voorgedaan.', open:'Zapper opent alleen de app.'}[d.modus]}</p>
     <button class="knop breed" id="opnieuw">Alles opnieuw leren</button><button class="knop breed" id="doe">Voordoen hoe je zoekt</button><button class="knop breed" id="prof">${d.profiel ? 'Profielkeuze opnieuw voordoen' : 'Profielkeuze voordoen'}</button>${d.profiel ? '<button class="knop breed" id="profweg">Profielkeuze wissen</button>' : ''}
     <details><summary>Als het niet werkt</summary><button class="knop breed" id="lett">Hoe Zapper de titel typt</button><label for="ids">App-code op de tv</label><input class="veld" id="ids" value="${esc(d.ids)}" autocomplete="off"><p class="zacht" style="margin-top:6px">Alleen aanpassen als de app niet opent.</p><button class="knop breed" id="ok">App-code bewaren</button></details>`);
-  $('#opnieuw').onclick = () => { zet(id, {modus:'test', vorm:0, stappen:null, profiel:null}); sluitLaag(); teken(); meld('Start een programma om het uit te proberen'); };
+  $('#opnieuw').onclick = () => { const terug = momentopname(); zet(id, {modus:'test', vorm:0, stappen:null, profiel:null}); sluitLaag(); teken(); meld(`${d.naam} is gewist`, terug); };
   $('#doe').onclick = () => { const p = S.fav.find(f => f.dienst === id) || S.recent.find(f => f.dienst === id); if (p) leren(p, d); else meld(`Voeg eerst een programma van ${d.naam} toe`); };
   $('#prof').onclick = () => leren({titel:d.naam, dienst:id, url:''}, d, true);
-  if (d.profiel) $('#profweg').onclick = () => { zet(id, {profiel:null}); sluitLaag(); meld('Profielkeuze gewist'); };
+  if (d.profiel) $('#profweg').onclick = () => { const terug = momentopname(); zet(id, {profiel:null}); sluitLaag(); meld('Profielkeuze gewist', terug); };
   $('#lett').onclick = () => letterbord(id);
   $('#ok').onclick = () => { const v = $('#ids').value.replace(/\s/g, ''); if (!/^[\w.]+(,[\w.]+)*$/.test(v)) return meld('Dat is geen geldige app-code'); zet(id, {ids:v, idsZelf:true}); sluitLaag(); };
 }
@@ -485,7 +516,7 @@ function vondst(ip, body) {
 }
 async function kies(ip) {
   const v = gevonden[ip]; if (!v) return;
-  if (S.tv && S.tv.mac === v.mac && S.tv.token) v.token = S.tv.token;
+  if (S.tv && S.tv.mac === v.mac && S.tv.token && !S.tv.vreemd) { v.token = S.tv.token; v.pin = S.tv.pin; }
   if (wsKlaar) klaar(new Error('Andere tv gekozen')); Native.wsClose(); zetStatus('uit'); S.tv = v; bewaar();
   laag('Koppelen', `<div class="midden"><h2 style="margin:0">Kijk op je tv</h2><p>Kies daar <b>Toestaan</b> met de gewone afstandsbediening.</p><p class="zacht">Dit hoeft maar één keer.</p></div>`);
   try { await verbind(); sluitLaag(); teken(); tril('goed'); meld('Gekoppeld met ' + v.naam); } catch (e) { sluitLaag(); teken(); meld(e.message); }
@@ -495,19 +526,29 @@ async function kies(ip) {
 let laagSluit = null;
 function laag(titel, html, bijSluiten) { sluitLaag(); laagSluit = bijSluiten || null; $('#lagen').innerHTML = `<section class="laag" role="dialog" aria-label="${esc(titel)}"><header><h1>${esc(titel)}</h1><button class="x" data-do="dicht" aria-label="Sluiten">${ico('x')}</button></header><div class="in">${html}</div></section>`; }
 function sluitLaag() { const f = laagSluit; laagSluit = null; if (f) f(); $('#lagen').innerHTML = ''; }
-let meldKlok; function meld(t) { const m = $('#melding'); m.textContent = t; m.style.display = 'block'; clearTimeout(meldKlok); meldKlok = setTimeout(() => m.style.display = 'none', Math.max(3500, t.length * 70)); }
+let meldKlok;
+function meld(t, terug) {
+  const m = $('#melding'), weg = () => { m.style.display = 'none'; }; m.textContent = t; m.style.display = 'flex'; clearTimeout(meldKlok);
+  if (terug) { const b = document.createElement('button'); b.textContent = 'Ongedaan maken'; b.onclick = () => { terug(); weg(); }; m.append(b); }
+  meldKlok = setTimeout(weg, terug ? 9000 : Math.max(3500, t.length * 70));
+}
+/* Onthoudt favorieten en geleerde wegen, zodat een vergissing terug te draaien is */
+function momentopname() { const o = JSON.stringify([S.fav, S.diensten]); return () => { [S.fav, S.diensten] = JSON.parse(o); kaart = null; bewaar(); sluitLaag(); teken(); }; }
 
 async function druk(k) {
   if (!S.tv) return zoekTv();
-  if (opname && $('#band')) { if (!opname.t) return; opname.stappen.push({k, d:Date.now() - opname.t}); opname.t = Date.now(); band(); }
+  const leert = opname && $('#band') && !/VOL|MUTE|POWER/.test(k);   // geluid hoort niet bij de weg
+  if (leert) { if (!opname.t) return; opname.stappen.push({k, d:Date.now() - opname.t}); opname.t = Date.now(); band(); }
   try {
     if (k === 'KEY_POWER' && status !== 'aan') { const i = await info(); if (!i || (i.device || {}).PowerState === 'standby') { meld('Tv wordt aangezet'); await zorgAan(() => {}, () => {}); return; } }
+    if (status !== 'aan' && !leert) { const n = ++wachtNr; await verbind(); if (n !== wachtNr) return; }   // niet opsparen: alleen de laatste tik telt
     await toets(k);
     if (k === 'KEY_POWER') setTimeout(() => { Native.wsClose(); zetStatus('uit'); }, 1500);
   } catch (e) { tril('fout'); meld(e.message); }
 }
 /* Tv-knoppen gaan af bij aanraken, niet bij loslaten: dat scheelt een merkbare vertraging.
    Tegels en menu's wachten wel op loslaten, anders start er iets tijdens het scrollen. */
+let wachtNr = 0;
 let houd = null, gehouden = false, direct = false;
 const HERHAAL = /VOL|CH(UP|DOWN)$|_UP$|_DOWN$|_LEFT$|_RIGHT$/;
 const los = () => { clearTimeout(houd); houd = null; document.querySelectorAll('button.druk').forEach(b => b.classList.remove('druk')); };
@@ -543,7 +584,7 @@ document.addEventListener('click', e => {
   else if (d.ster) {
     const opt = d.ster.split(';').map(uitZoek), al = S.fav.findIndex(f => opt.some(o => zelfde(f, o)));
     const zetFav = p => { S.fav.unshift(p); bewaar(); sluitLaag(); tekenZoek(); };
-    if (al >= 0) { S.fav.splice(al, 1); bewaar(); tekenZoek(); }
+    if (al >= 0) { const terug = momentopname(), t = S.fav[al].titel; S.fav.splice(al, 1); bewaar(); tekenZoek(); meld(`${t} is weg`, terug); }
     else if (opt.length === 1) zetFav(opt[0]);
     else { laag('Waar kijk je dit?', `<p>${esc(opt[0].titel)} staat op meer diensten.</p>${opt.map((o, i) => `<button class="dienst breed" style="--k:${dienst(o.dienst).kleur}" id="w${i}">${dienst(o.dienst).naam}</button>`).join('')}`); opt.forEach((o, i) => { $('#w' + i).onclick = () => zetFav(o); }); }
   }
@@ -567,9 +608,11 @@ window.App = {
     if (type === 'http') { const j = rest.indexOf('|'), f = httpWacht.get(+a); httpWacht.delete(+a); if (f) f({st:+rest.slice(0, j), body:rest.slice(j + 1)}); }
     else if (type === 'found') vondst(a, rest);
     else if (+a !== wsNr) return;                       // bericht van een oude verbinding
+    else if (type === 'open') { if (rest && S.tv && !S.tv.pin) { S.tv.pin = rest; bewaar(); } }
     else if (type === 'msg') bericht(rest);
     else if (type === 'close') {
-      if (wsKlaar && wsKlaar.tls && !S.tv.token) open(false);   // tv's uit 2016 kennen alleen de onversleutelde poort
+      if (wsKlaar && rest === 'ANDERE_TV') { S.tv.vreemd = true; bewaar(); klaar(new Error('Dit lijkt niet de tv waarmee je gekoppeld bent. Klopt het wel, kies hem dan opnieuw bij Instellingen.')); }
+      else if (wsKlaar && wsKlaar.tls && !S.tv.token && !S.tv.pin) open(false);   // tv's uit 2016 kennen alleen de onversleutelde poort
       else if (wsKlaar) klaar(new Error('De tv is niet bereikbaar. Staat hij aan en zit je op dezelfde wifi?'));
       else zetStatus('uit');
     }

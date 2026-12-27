@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void update(final String sha) {
             pool.execute(new Runnable() { public void run() { Update.haal(getApplicationContext(), sha); } });
         }
-        @JavascriptInterface public void wsOpen(int id, String url) { net.open(id, url); }
+        @JavascriptInterface public void wsOpen(int id, String url, String pin) { net.open(id, url, pin); }
         @JavascriptInterface public boolean wsSend(String t) {
             // Aanroep komt binnen op de JavaBridge-thread, dus netwerkverkeer mag hier.
             return net.send(t);

@@ -5,7 +5,7 @@ Volgorde bij het starten: tv aanzetten, verbinden (`wss://tv:8002`), dan voorged
 
 - `app/` schermen, netwerklaag en Android-schil
 - `bouw.sh` bouwt de APK zonder Gradle
-- `test/` nagebootste tv (`neptv.js` + `NetTest.java`) en schermtest (`scherm.js`)
+- `test/` nagebootste tv (`neptv.js` + `NetTest.java`) en schermtest (`scherm.js`), storingen en gebruikersfouten (`storingen.js`)
 - `versie.json` + `zapper.apk` de versie die de app als update ophaalt
 
 De ondertekensleutel staat bewust niet in deze repo. Zonder die sleutel weigert Android een update.
