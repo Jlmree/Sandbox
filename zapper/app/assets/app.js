@@ -27,11 +27,13 @@ const I = {
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
 /* ---------- opslag ---------- */
-let S = {tv:null, diensten:{}, tab:'simpel', vak:'apps'};
+let S = {tv:null, diensten:{}, tab:'simpel', vak:'apps', nav:'pijl', veegG:3, muisG:3};
 try {
   const o = JSON.parse(localStorage.getItem('zapper') || '{}') || {}, ding = x => x && typeof x === 'object' && !Array.isArray(x);
   S = {...S, ...o, tv:ding(o.tv) && /^\d+\.\d+\.\d+\.\d+$/.test(o.tv.ip) ? o.tv : null, diensten:ding(o.diensten) ? o.diensten : {}};
   if (!['simpel', 'uitgebreid'].includes(S.tab)) S.tab = 'simpel';
+  if (!['pijl', 'veeg', 'muis'].includes(S.nav)) S.nav = 'pijl';
+  for (const k of ['veegG', 'muisG']) if (![1, 2, 3, 4, 5].includes(S[k])) S[k] = 3;
 } catch (e) { /* begin leeg */ }
 const bewaar = () => { try { localStorage.setItem('zapper', JSON.stringify(S)); } catch (e) { meld('Opslaan lukt niet: geheugen vol'); } };
 const DIENSTEN = APPS;
@@ -142,39 +144,45 @@ function updateBericht(wat, t) { haalt = false; toonUpdate(); if (wat === 'fout'
 /* ---------- schermen ---------- */
 let inst = false;
 const t = (key, inhoud, label = '', klas = '') => `<button class="rub ${klas}" data-key="${key}" ${label ? `aria-label="${label}"` : ''}>${inhoud}</button>`;
-const kruis = () => `<div class="kruis"><button data-key="KEY_UP" aria-label="Omhoog">${ico('op')}</button><button data-key="KEY_LEFT" aria-label="Links">${ico('li')}</button><button class="ok" data-key="KEY_ENTER">OK</button><button data-key="KEY_RIGHT" aria-label="Rechts">${ico('re')}</button><button data-key="KEY_DOWN" aria-label="Omlaag">${ico('neer')}</button></div>`;
 const met = (i, n) => `${ico(i)}<span>${n}</span>`;
-const appKnop = d => `<button class="dienst" style="--k:${d.kleur}" data-app="${d.id}">${d.naam}</button>`;
-const simpel = () => `<div class="simpel"><div class="twee">${t('KEY_POWER', met('uit', 'Aan / uit'), '', 'aanuit')}</div>${kruis()}
-  <div class="twee">${t('KEY_RETURN', met('terug', 'Terug'))}${t('KEY_HOME', met('huis', 'Home'))}</div>
-  <div class="drie">${t('KEY_VOLDOWN', met('min', 'Zachter'))}${t('KEY_MUTE', met('stil', 'Stil'))}${t('KEY_VOLUP', met('plus', 'Harder'))}</div>
-  ${actief().length ? `<div class="twee">${actief().slice(0, 3).map(appKnop).join('')}</div>` : ''}</div>`;
+const appKnop = d => `<button class="rub app" data-app="${d.id}"><i style="background:${d.kleur}"></i><span>${d.naam}</span></button>`;
+/* Drie manieren om te navigeren. Vegen stuurt gewone pijltjes en werkt dus overal; de muis alleen waar de tv een aanwijzer toont. */
+const MANIEREN = {pijl:'Pijltjes', veeg:'Vegen', muis:'Muis'};
+const kruis = () => `<div class="kruis"><button data-key="KEY_UP" aria-label="Omhoog">${ico('op')}</button><button data-key="KEY_LEFT" aria-label="Links">${ico('li')}</button><button class="ok" data-key="KEY_ENTER">OK</button><button data-key="KEY_RIGHT" aria-label="Rechts">${ico('re')}</button><button data-key="KEY_DOWN" aria-label="Omlaag">${ico('neer')}</button></div>`;
+const vlak = () => `<div class="duim ${S.nav}" id="duim"><b>${S.nav === 'muis' ? 'Muis' : 'Veeg met je duim'}</b><span>${S.nav === 'muis' ? 'Schuif om te wijzen, tik om te klikken' : 'Tik is OK, blijf duwen om door te lopen'}</span></div>`;
+/* Dit blok staat in beide versies op precies dezelfde plek, onderin bij je duim. */
+const basisblok = zenders => `<div class="manier" role="group" aria-label="Manier van bedienen">${Object.entries(MANIEREN).map(([k, n]) => `<button data-nav="${k}" aria-pressed="${S.nav === k}">${n}</button>`).join('')}</div>
+  <div class="kern ${zenders && S.nav === 'pijl' ? 'metzender' : ''}"><div class="wip" role="group" aria-label="Volume">${t('KEY_VOLUP', ico('plus'), 'Harder', 'licht')}<small>Volume</small>${t('KEY_VOLDOWN', ico('min'), 'Zachter', 'licht')}${t('KEY_MUTE', ico('stil'), 'Geluid uit')}</div>
+  ${S.nav === 'pijl' ? kruis() : vlak()}
+  ${zenders && S.nav === 'pijl' ? `<div class="wip" role="group" aria-label="Zender">${t('KEY_CHUP', ico('op'), 'Volgende zender')}<small>Zender</small>${t('KEY_CHDOWN', ico('neer'), 'Vorige zender')}${t('KEY_CH_LIST', 'Lijst', 'Zenderlijst')}</div>` : ''}</div>
+  <div class="twee onder">${t('KEY_RETURN', met('terug', 'Terug'), '', 'licht')}${t('KEY_HOME', met('huis', 'Home'), '', 'licht')}</div>`;
+const simpel = () => `<div class="ab simpel"><div class="boven">${actief().length ? `<div class="appslijst">${actief().slice(0, 3).map(appKnop).join('')}</div>` : ''}</div>${basisblok(false)}</div>`;
 const VAKKEN = {
-  apps:['Apps', () => `<div class="drie">${actief().map(appKnop).join('')}<button class="rub" data-tab="inst">Kies apps</button></div>`],
-  cijfers:['Cijfers', () => `<div class="drie cijfers">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => t('KEY_' + n, n)).join('')}${t('KEY_CH_LIST', 'Lijst', 'Zenderlijst')}${t('KEY_0', 0)}${t('KEY_PRECH', 'Vorige', 'Vorige zender')}</div>`],
-  tekst:['Typen', () => `<form class="rij" id="tikform"><input class="veld" id="tik" placeholder="Tekst naar de tv" aria-label="Tekst naar de tv" autocomplete="off"><button class="knop hoofd" style="flex:none">Stuur</button></form><p class="zacht" style="margin:10px 0 0">Zet op de tv eerst een zoek- of tekstveld open. Niet elke app neemt tekst over.</p>`],
-  ttx:['Teletekst', () => `<div class="vier">${t('KEY_RED', '', 'Rood', 'kl r')}${t('KEY_GREEN', '', 'Groen', 'kl g')}${t('KEY_YELLOW', '', 'Geel', 'kl y')}${t('KEY_CYAN', '', 'Blauw', 'kl b')}</div><div class="twee" style="margin-top:8px">${t('KEY_TTX_MIX', 'Teletekst')}${t('KEY_INFO', 'Info')}</div>`],
+  apps:['Apps', () => `<div class="drie">${actief().map(appKnop).join('') || '<button class="rub" data-tab="inst" style="grid-column:1/-1">Kies apps bij Instellingen</button>'}</div>`],
+  cijfers:['Cijfers', () => `<div class="drie cijfers">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => t('KEY_' + n, n)).join('')}${t('KEY_PRECH', 'Vorige', 'Vorige zender')}${t('KEY_0', 0)}${t('KEY_GUIDE', 'Gids')}</div>`],
+  tekst:['Typen', () => `<form class="rij" id="tikform"><input class="veld" id="tik" placeholder="Tekst naar de tv" aria-label="Tekst naar de tv" autocomplete="off"><button class="knop hoofd" style="flex:none">Stuur</button></form><p class="zacht" style="margin:10px 0 0">Zet op de tv eerst een zoekveld open. Niet elke app neemt tekst over.</p>`],
+  meer:['Meer', () => `<div class="drie">${t('KEY_SOURCE', 'Bron')}${t('KEY_MENU', 'Menu')}${t('KEY_TOOLS', 'Opties')}${t('KEY_TTX_MIX', 'Teletekst')}${t('KEY_INFO', 'Info')}${t('KEY_EXIT', 'Sluiten')}</div><div class="vier kleur">${t('KEY_RED', '', 'Rood', 'kl r')}${t('KEY_GREEN', '', 'Groen', 'kl g')}${t('KEY_YELLOW', '', 'Geel', 'kl y')}${t('KEY_CYAN', '', 'Blauw', 'kl b')}</div>`],
 };
-const uitgebreid = () => `<div class="uitg"><div class="vier">${t('KEY_SOURCE', 'Bron')}${t('KEY_GUIDE', 'Gids')}${t('KEY_MENU', 'Menu')}${t('KEY_TOOLS', 'Opties')}</div>
-  <div class="midden3"><div class="wip" role="group" aria-label="Volume">${t('KEY_VOLUP', ico('plus'), 'Harder')}${t('KEY_MUTE', ico('stil'), 'Geluid uit')}${t('KEY_VOLDOWN', ico('min'), 'Zachter')}</div>${kruis()}<div class="wip" role="group" aria-label="Zender">${t('KEY_CHUP', ico('op'), 'Volgende zender')}<small>Zender</small>${t('KEY_CHDOWN', ico('neer'), 'Vorige zender')}</div></div>
-  <div class="drie">${t('KEY_RETURN', ico('terug'), 'Terug')}${t('KEY_HOME', ico('huis'), 'Home')}${t('KEY_EXIT', 'Sluiten')}</div>
-  <div class="vijf">${t('KEY_REWIND', ico('achteruit'), 'Terugspoelen')}${t('KEY_PLAY', ico('play'), 'Afspelen')}${t('KEY_PAUSE', ico('pauze'), 'Pauze')}${t('KEY_STOP', ico('stop'), 'Stop')}${t('KEY_FF', ico('vooruit'), 'Vooruitspoelen')}</div>
-  <div class="kiesvak" role="tablist">${Object.entries(VAKKEN).map(([k, [n]]) => `<button role="tab" aria-selected="${S.vak === k}" data-vak="${k}">${n}</button>`).join('')}</div><div id="vak"></div></div>`;
+const uitgebreid = () => `<div class="ab uitg"><div class="boven"><div class="kiesvak" role="tablist">${Object.entries(VAKKEN).map(([k, [n]]) => `<button role="tab" aria-selected="${S.vak === k}" data-vak="${k}">${n}</button>`).join('')}</div><div id="vak"></div></div>
+  <div class="vijf">${t('KEY_REWIND', ico('achteruit'), 'Terugspoelen')}${t('KEY_PLAY', ico('play'), 'Afspelen')}${t('KEY_PAUSE', ico('pauze'), 'Pauze')}${t('KEY_STOP', ico('stop'), 'Stop')}${t('KEY_FF', ico('vooruit'), 'Vooruitspoelen')}</div>${basisblok(true)}</div>`;
 function tekenVak() {
   const v = $('#vak'); if (!v) return; if (!VAKKEN[S.vak]) S.vak = 'apps';
   document.querySelectorAll('[data-vak]').forEach(b => b.setAttribute('aria-selected', b.dataset.vak === S.vak));
   v.innerHTML = VAKKEN[S.vak][1]();
   const f = $('#tikform'); if (f) f.onsubmit = e => { e.preventDefault(); const x = $('#tik').value; if (!S.tv) return zoekTv(); if (x) tekst(x).then(() => { $('#tik').value = ''; tril('goed'); }, g => { tril('fout'); meld(g.message); }); };
 }
+const GEVOEL = ['Heel rustig', 'Rustig', 'Normaal', 'Gevoelig', 'Heel gevoelig'];
 function instellingen() {
   return `<h2 style="margin-top:8px">Tv</h2>${S.tv ? `<p>${esc(S.tv.naam)}<br><span class="zacht">${esc(S.tv.model || '')} ${esc(S.tv.ip)}</span></p>` : ''}<button class="knop" data-do="tv">${S.tv ? 'Andere tv kiezen' : 'Zoek mijn tv'}</button>
     <h2>Gevoel</h2><div class="schak"><button data-trilaan>Trillen bij aanraken<br><span class="zacht">volgt ook de trilinstelling van je telefoon</span></button><button class="schuif" role="switch" aria-checked="${S.tril !== false}" aria-label="Trillen bij aanraken" data-trilaan></button></div>
+    <h2>Gevoeligheid</h2>${[['veegG', 'Vegen'], ['muisG', 'Muis']].map(([k, n]) => `<label for="${k}" class="regel"><span>${n}</span><output id="${k}o">${GEVOEL[S[k] - 1]}</output></label><input type="range" id="${k}" data-gevoel="${k}" min="1" max="5" step="1" value="${S[k]}">`).join('')}
+    <div class="duim veeg proef" id="duim" data-proef><b id="proef" aria-live="polite">Probeer het vegen hier</b><span>Dit gaat niet naar de tv</span></div>
     <h2>Apps</h2><p class="zacht">Bij Uitgebreid zie je ze allemaal, bij Simpel de eerste drie.</p>${APPS.map(x => { const d = dienst(x.id); return `<div class="schak"><button data-schuif="${d.id}">${d.naam}</button><button class="schuif" role="switch" aria-checked="${!!d.aan}" aria-label="${d.naam}" data-schuif="${d.id}"></button></div>`; }).join('')}
     ${VERSIE ? `<h2>Versie 1.${VERSIE}</h2><button class="knop" data-do="zoekupdate">Zoek naar updates</button>` : ''}`;
 }
 function teken() {
   const nu = inst ? 'inst' : S.tab;
-  $('#uit').innerHTML = ico('uit'); $('#uit').hidden = nu === 'simpel';
+  $('#uit').innerHTML = ico('uit');
   $('#nav').innerHTML = [['simpel', 'Simpel'], ['uitgebreid', 'Uitgebreid'], ['inst', 'Instellingen']].map(([k, n]) => `<button data-tab="${k}" class="${k === nu ? 'nu' : ''}" ${k === nu ? 'aria-current="page"' : ''}>${ico(k)}${n}</button>`).join('');
   $('#main').innerHTML = '<div id="update"></div>' + (inst ? instellingen() : S.tab === 'simpel' ? simpel() : uitgebreid());
   $('#main').classList.toggle('vast', !inst);
@@ -224,6 +232,48 @@ async function druk(k) {
     if (k === 'KEY_POWER') { clearTimeout(uitKlok); uitKlok = setTimeout(() => { Native.wsClose(); zetStatus('uit'); }, 1500); }
   } catch (e) { tril('fout'); meld(e.message); }
 }
+/* ---------- duimvlak ---------- */
+const muis = o => stuur({method:'ms.remote.control', params:{...o, TypeOfRemote:'ProcessMouseDevice'}}).catch(e => { meld(e.message); });
+let duim = null;
+const stap = () => [66, 50, 38, 27, 18][S.veegG - 1];          // zoveel puntjes vegen voor één stap
+const snelheid = () => [.45, .7, 1, 1.5, 2.2][S.muisG - 1];   // hoe ver de muis meegaat
+/* In het proefvlak bij Instellingen zie je de stappen, maar gaat er niets naar de tv */
+const PIJL = {KEY_UP:'↑', KEY_DOWN:'↓', KEY_LEFT:'←', KEY_RIGHT:'→', KEY_ENTER:'OK'};
+function duimStuur(k) { if (duim && duim.proef) { const p = $('#proef'); p.textContent = ((p.dataset.vers = (p.dataset.vers || '') + ' ' + PIJL[k]).trim().split(' ').slice(-9).join(' ')); } else druk(k); }
+const duimModus = () => duim && duim.proef ? 'veeg' : S.nav;
+function duimStap(k) { tril('licht'); duimStuur(k); duim.stap = k; duim.gestapt = true; clearInterval(duim.loop); duim.loop = setTimeout(function n() { if (!duim || !duim.stap) return; tril('licht'); duimStuur(duim.stap); duim.loop = setTimeout(n, 140); }, 480); }
+document.addEventListener('pointerdown', e => {
+  const v = e.target.closest('#duim'); if (!v || duim) return;
+  duim = {id:e.pointerId, x:e.clientX, y:e.clientY, bx:e.clientX, by:e.clientY, t:Date.now(), px:0, py:0, ver:false, proef:'proef' in v.dataset}; v.classList.add('raak');
+  if (!S.tv && !duim.proef) { duimLos(); zoekTv(); }
+});
+document.addEventListener('pointermove', e => {
+  if (!duim || e.pointerId !== duim.id) return;
+  const dx = e.clientX - duim.x, dy = e.clientY - duim.y;
+  if (Math.hypot(e.clientX - duim.bx, e.clientY - duim.by) > 9) duim.ver = true;
+  if (duimModus() === 'veeg') {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < stap()) return;
+    duimStap(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'KEY_RIGHT' : 'KEY_LEFT') : (dy > 0 ? 'KEY_DOWN' : 'KEY_UP'));
+    duim.x = e.clientX; duim.y = e.clientY;
+  } else if (duim.ver) {
+    // sneller schuiven gaat verder, langzaam schuiven is precies; hooguit 30 keer per seconde sturen
+    const f = (2 + Math.min(4, Math.hypot(dx, dy) / 5)) * snelheid(); duim.px += dx * f; duim.py += dy * f; duim.x = e.clientX; duim.y = e.clientY;
+    if (!duim.wacht) duim.wacht = setTimeout(() => { if (duim) muisStuur(duim); }, 33);
+  }
+});
+function muisStuur(d) { d.wacht = 0; const x = Math.round(d.px), y = Math.round(d.py); d.px -= x; d.py -= y; if (x || y) muis({Cmd:'Move', Position:{x, y, Time:String(Date.now())}}); }
+function duimLos() { if (duim) { clearTimeout(duim.loop); clearTimeout(duim.wacht); } duim = null; const v = $('#duim'); if (v) v.classList.remove('raak'); }
+document.addEventListener('pointerup', e => {
+  if (!duim || e.pointerId !== duim.id) return; const d = duim;
+  const m = duimModus(), tik = !d.ver && !d.gestapt && Date.now() - d.t <= 600;
+  if (m === 'muis' && d.ver) muisStuur(d);
+  if (tik && d.proef) duimStuur('KEY_ENTER');
+  duimLos(); if (!tik) return;
+  tril('zwaar'); if (d.proef) return; if (m === 'muis') muis({Cmd:'LeftClick'}); else druk('KEY_ENTER');
+});
+document.addEventListener('pointercancel', duimLos);
+window.addEventListener('blur', duimLos);
+
 /* Tv-knoppen gaan af bij aanraken, niet bij loslaten: dat scheelt een merkbare vertraging. Aan/uit wacht wel, tegen vergissingen. */
 let houd = null, direct = false;
 const HERHAAL = /VOL|CH(UP|DOWN)$|_UP$|_DOWN$|_LEFT$|_RIGHT$/;
@@ -238,6 +288,10 @@ document.addEventListener('pointerdown', e => {
   if (HERHAAL.test(k)) houd = setTimeout(function n() { if (status === 'aan') { tril('licht'); druk(k); } houd = setTimeout(n, 110); }, 380);
 });
 for (const x of ['pointerup', 'pointercancel']) document.addEventListener(x, () => { los(); setTimeout(() => { direct = false; }, 60); });
+document.addEventListener('input', e => {
+  const k = e.target.dataset.gevoel; if (!k) return;
+  S[k] = +e.target.value; bewaar(); $('#' + k + 'o').textContent = GEVOEL[S[k] - 1]; tril('licht');
+});
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
 document.addEventListener('scroll', los, true);
 window.addEventListener('blur', los);
@@ -248,6 +302,7 @@ document.addEventListener('click', e => {
   if (d.key) druk(d.key);
   else if ('trilaan' in d) { S.tril = S.tril === false; bewaar(); teken(); tril('goed'); }
   else if (d.tab) { const m = $('#main'); inst = d.tab === 'inst'; if (!inst) { S.tab = d.tab; bewaar(); } teken(); m.scrollTop = 0; m.classList.remove('wissel'); void m.offsetWidth; m.classList.add('wissel'); }
+  else if (d.nav) { S.nav = d.nav; bewaar(); teken(); }
   else if (d.vak) { S.vak = d.vak; bewaar(); tekenVak(); }
   else if (d.app) openApp(d.app);
   else if (d.schuif) { const y = $('#main').scrollTop; zet(d.schuif, {aan:!dienst(d.schuif).aan}); teken(); $('#main').scrollTop = y; }
