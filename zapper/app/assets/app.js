@@ -27,12 +27,13 @@ const I = {
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 
 /* ---------- opslag ---------- */
-let S = {tv:null, diensten:{}, tab:'simpel', vak:'apps', nav:'pijl', veegG:3, muisG:3};
+let S = {tv:null, diensten:{}, tab:'simpel', vak:'apps', nav:'pijl', veegG:3, muisG:3, klik:'ok'};
 try {
   const o = JSON.parse(localStorage.getItem('zapper') || '{}') || {}, ding = x => x && typeof x === 'object' && !Array.isArray(x);
   S = {...S, ...o, tv:ding(o.tv) && /^\d+\.\d+\.\d+\.\d+$/.test(o.tv.ip) ? o.tv : null, diensten:ding(o.diensten) ? o.diensten : {}};
   if (!['simpel', 'uitgebreid'].includes(S.tab)) S.tab = 'simpel';
   if (!['pijl', 'veeg', 'muis'].includes(S.nav)) S.nav = 'pijl';
+  if (S.klik !== 'muis') S.klik = 'ok';
   for (const k of ['veegG', 'muisG']) if (![1, 2, 3, 4, 5].includes(S[k])) S[k] = 3;
 } catch (e) { /* begin leeg */ }
 const bewaar = () => { try { localStorage.setItem('zapper', JSON.stringify(S)); } catch (e) { meld('Opslaan lukt niet: geheugen vol'); } };
@@ -149,7 +150,10 @@ const appKnop = d => `<button class="rub app" data-app="${d.id}"><i style="backg
 /* Drie manieren om te navigeren. Vegen stuurt gewone pijltjes en werkt dus overal; de muis alleen waar de tv een aanwijzer toont. */
 const MANIEREN = {pijl:'Pijltjes', veeg:'Vegen', muis:'Muis'};
 const kruis = () => `<div class="kruis"><button data-key="KEY_UP" aria-label="Omhoog">${ico('op')}</button><button data-key="KEY_LEFT" aria-label="Links">${ico('li')}</button><button class="ok" data-key="KEY_ENTER">OK</button><button data-key="KEY_RIGHT" aria-label="Rechts">${ico('re')}</button><button data-key="KEY_DOWN" aria-label="Omlaag">${ico('neer')}</button></div>`;
-const vlak = () => `<div class="duim ${S.nav}" id="duim"><b>${S.nav === 'muis' ? 'Muis' : 'Veeg met je duim'}</b><span>${S.nav === 'muis' ? 'Schuif om te wijzen, tik om te klikken' : 'Tik is OK, blijf duwen om door te lopen'}</span></div>`;
+const vlak = () => S.nav === 'muis'
+  ? `<div class="muisvak"><div class="duim muis" id="duim"><b>Schuif om te wijzen</b><span id="tikuitleg">${tikUitleg()}</span></div><div class="twee">${[['ok', 'OK'], ['muis', 'Muisklik']].map(([k, n]) => `<button class="rub licht" data-klik="${k}">${n}</button>`).join('')}</div></div>`
+  : '<div class="duim veeg" id="duim"><b>Veeg met je duim</b><span>Tik is OK, blijf duwen om door te lopen</span></div>';
+const tikUitleg = () => `Tikken is ${S.klik === 'muis' ? 'muisklik' : 'OK'}`;
 /* Dit blok staat in beide versies op precies dezelfde plek, onderin bij je duim. */
 const basisblok = zenders => `<div class="manier" role="group" aria-label="Manier van bedienen">${Object.entries(MANIEREN).map(([k, n]) => `<button data-nav="${k}" aria-pressed="${S.nav === k}">${n}</button>`).join('')}</div>
   <div class="kern ${zenders && S.nav === 'pijl' ? 'metzender' : ''}"><div class="wip" role="group" aria-label="Volume">${t('KEY_VOLUP', ico('plus'), 'Harder', 'licht')}<small>Volume</small>${t('KEY_VOLDOWN', ico('min'), 'Zachter', 'licht')}${t('KEY_MUTE', ico('stil'), 'Geluid uit')}</div>
@@ -235,6 +239,8 @@ async function druk(k) {
 /* ---------- duimvlak ---------- */
 const muis = o => stuur({method:'ms.remote.control', params:{...o, TypeOfRemote:'ProcessMouseDevice'}}).catch(e => { meld(e.message); });
 let duim = null;
+/* Niet elke tv-app luistert naar een muisklik; veel reageren alleen op OK. De knop die je het laatst gebruikte, hoort bij tikken op het vlak. */
+async function klik() { if (S.klik === 'ok') return druk('KEY_ENTER'); await muis({Cmd:'LeftClick'}); muis({Cmd:'Move', Position:{x:0, y:0, Time:String(Date.now())}}); }
 const stap = () => [66, 50, 38, 27, 18][S.veegG - 1];          // zoveel puntjes vegen voor één stap
 const snelheid = () => [.45, .7, 1, 1.5, 2.2][S.muisG - 1];   // hoe ver de muis meegaat
 /* In het proefvlak bij Instellingen zie je de stappen, maar gaat er niets naar de tv */
@@ -255,7 +261,7 @@ document.addEventListener('pointermove', e => {
     if (Math.max(Math.abs(dx), Math.abs(dy)) < stap()) return;
     duimStap(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'KEY_RIGHT' : 'KEY_LEFT') : (dy > 0 ? 'KEY_DOWN' : 'KEY_UP'));
     duim.x = e.clientX; duim.y = e.clientY;
-  } else if (duim.ver) {
+  } else if (duim.ver && (Date.now() - duim.t > 120 || Math.hypot(e.clientX - duim.bx, e.clientY - duim.by) > 20)) {
     // sneller schuiven gaat verder, langzaam schuiven is precies; hooguit 30 keer per seconde sturen
     const f = (2 + Math.min(4, Math.hypot(dx, dy) / 5)) * snelheid(); duim.px += dx * f; duim.py += dy * f; duim.x = e.clientX; duim.y = e.clientY;
     if (!duim.wacht) duim.wacht = setTimeout(() => { if (duim) muisStuur(duim); }, 33);
@@ -265,11 +271,13 @@ function muisStuur(d) { d.wacht = 0; const x = Math.round(d.px), y = Math.round(
 function duimLos() { if (duim) { clearTimeout(duim.loop); clearTimeout(duim.wacht); } duim = null; const v = $('#duim'); if (v) v.classList.remove('raak'); }
 document.addEventListener('pointerup', e => {
   if (!duim || e.pointerId !== duim.id) return; const d = duim;
-  const m = duimModus(), tik = !d.ver && !d.gestapt && Date.now() - d.t <= 600;
-  if (m === 'muis' && d.ver) muisStuur(d);
+  const m = duimModus(), duur = Date.now() - d.t, ver = Math.hypot(e.clientX - d.bx, e.clientY - d.by);
+  // een duim schuift bij een snelle tik altijd een beetje
+  const tik = !d.gestapt && (!d.ver ? duur <= 600 : duur <= 300 && ver < 20);
+  if (m === 'muis' && d.ver && !tik) muisStuur(d);
   if (tik && d.proef) duimStuur('KEY_ENTER');
   duimLos(); if (!tik) return;
-  tril('zwaar'); if (d.proef) return; if (m === 'muis') muis({Cmd:'LeftClick'}); else druk('KEY_ENTER');
+  tril('zwaar'); if (d.proef) return; if (m === 'muis') klik(); else druk('KEY_ENTER');
 });
 document.addEventListener('pointercancel', duimLos);
 window.addEventListener('blur', duimLos);
@@ -298,10 +306,11 @@ window.addEventListener('blur', los);
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (direct) { direct = false; return; }              // al afgehandeld bij aanraken
-  tril(d.key ? 'zwaar' : 'tik');
+  tril(d.key || d.klik ? 'zwaar' : 'tik');
   if (d.key) druk(d.key);
   else if ('trilaan' in d) { S.tril = S.tril === false; bewaar(); teken(); tril('goed'); }
   else if (d.tab) { const m = $('#main'); inst = d.tab === 'inst'; if (!inst) { S.tab = d.tab; bewaar(); } teken(); m.scrollTop = 0; m.classList.remove('wissel'); void m.offsetWidth; m.classList.add('wissel'); }
+  else if (d.klik) { S.klik = d.klik; bewaar(); $('#tikuitleg').textContent = tikUitleg(); klik(); }
   else if (d.nav) { S.nav = d.nav; bewaar(); teken(); }
   else if (d.vak) { S.vak = d.vak; bewaar(); tekenVak(); }
   else if (d.app) openApp(d.app);
