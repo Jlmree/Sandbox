@@ -38,8 +38,8 @@ const assert=(b,n)=>{if(!b)throw new Error('FOUT '+n);console.log('ok  '+n);};
  // profielkeuze bij een directe link
  await pg.click('[data-speelz="1,viaplay"]');await pg.waitForSelector('#nee');assert(!await pg.locator('.laag').count()&&await pg.locator('.kruis').count()===1,'bij de vraag blijft de afstandsbediening bruikbaar');await shot('12-vraag');await log();await pg.click('#nee');await shot('12b-nee');await pg.click('#prof');await pg.waitForSelector('#af:not([disabled])');
  assert((await log()).some(x=>x.startsWith('launch 11111300404 https://viaplay')),'profiel voordoen opent via de link');
- await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('13-profiel');await pg.click('#af');await pg.click('#ja');
- let v=(await st()).diensten.viaplay;assert(v.modus==='link'&&v.profiel.length===2,'profiel en link onthouden');await log();await kijk();
+ await pg.click('.laag [data-key=KEY_RIGHT]');await pg.click('.laag [data-key=KEY_ENTER]');await shot('13-profiel');await pg.click('#af');await pg.fill('#pn','Papa');await pg.waitForTimeout(200);await shot('23-naam');await pg.click('#pok');await pg.click('#ja');
+ let v=(await st()).diensten.viaplay;assert(v.modus==='link'&&v.profielen.length===1&&v.profielen[0].naam==='Papa'&&v.profielen[0].stappen.length===2,'profiel en link onthouden');await log();await kijk();
  await pg.click('[data-speelz="1,viaplay"]');await weg();let r=(await log()).map(x=>x.split(' ')[0]).join();assert(await pg.locator('text=Nachttrein is gestart').count()===1,'na starten de afstandsbediening');await kijk();assert(r==='del,launch,KEY_RIGHT,KEY_ENTER','start met link en kiest daarna profiel ('+r+')');
  await pg.fill('#q','');await pg.click('[data-app=viaplay]');await pg.waitForFunction(()=>TV.log.includes('KEY_ENTER'));r=(await log()).map(x=>x.split(' ')[0]).join();assert(r==='del,post,KEY_RIGHT,KEY_ENTER','app openen kiest ook profiel');await pg.waitForSelector('.kruis');await kijk();await pg.fill('#q','test');await pg.waitForSelector('.gevonden');
  // directe link

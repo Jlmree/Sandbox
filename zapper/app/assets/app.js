@@ -36,7 +36,16 @@ try {
 } catch (e) { /* begin leeg */ }
 const bewaar = () => { try { localStorage.setItem('zapper', JSON.stringify(S)); } catch (e) { meld('Opslaan lukt niet: geheugen vol'); } };
 /* instellingen per dienst: aan, ids, modus (test|link|stappen|open), vorm, stappen, toetsen */
-const dienst = id => { const d = DIENSTEN.find(x => x.id === id); return {vormen:VORMEN, modus:'test', vorm:0, stappen:null, profiel:null, toetsen:'', ...d, ...(S.diensten[id] || {})}; };
+const dienst = id => {
+  const d = DIENSTEN.find(x => x.id === id), c = S.diensten[id] || {};
+  // profielen: [{id, naam, stappen: hoe je het kiest, weg: hoe je daarna een titel zoekt}]; tot 1.9 was er één naamloos profiel
+  const profielen = Array.isArray(c.profielen) ? c.profielen : Array.isArray(c.profiel) ? [{id:'p1', naam:'Profiel 1', stappen:c.profiel}] : [];
+  return {vormen:VORMEN, modus:'test', vorm:0, stappen:null, toetsen:'', ...d, ...c, profielen};
+};
+const zetProfielen = (id, l) => zet(id, {profielen:l, profiel:null});
+const zetProfiel = (id, pid, o) => zetProfielen(id, dienst(id).profielen.map(x => x.id === pid ? {...x, ...o} : x));
+/* Zoekt de geleerde weg en het profiel van een favoriet op bij een zoekresultaat of 'laatst gekeken' */
+const metWeg = p => { const f = S.fav.find(f => zelfde(f, p)) || {}; return {...p, stappen:f.stappen, na:f.na, prof:f.prof || p.prof}; };
 const zet = (id, o) => { S.diensten[id] = {...(S.diensten[id] || {}), ...o}; bewaar(); };
 const actief = () => DIENSTEN.map(d => dienst(d.id)).filter(d => d.aan);
 
@@ -173,7 +182,10 @@ async function start(p, toch = false) {
   if (!S.tv) { zoekTv(); return; }
   if (!await vrij() || bezig || opname) return;   // opnieuw kijken: een dubbele tik wacht hier tegelijk
   kaart = null;
-  let d = dienst(p.dienst); if (!d.ids) return meld('Deze dienst ken ik niet. Kies een andere bij Wijzig.');
+  const d = dienst(p.dienst); if (!d.ids) return meld('Deze dienst ken ik niet. Kies een andere bij Wijzig.');
+  // een weg van voor er profielen waren bevat de profielkeuze zelf al
+  let prof = null;
+  if (!p.stappen || p.na) { prof = await wieKijkt(d, p); if (prof === false || bezig || opname) return; if (prof) p = {...p, prof:prof.id}; }
   const loop = bezig = {stop:false}; loop.einde = new Promise(r => { loop.af = r; });
   const sluit = toch ? sluitApp : sluitZeker;
   const stop = () => { if (loop.stop) throw new Error('stop'); };
@@ -183,21 +195,27 @@ async function start(p, toch = false) {
   let vraag = null;
   try {
     await zorgAan(t => zeg(t, .1), stop); stop();
-    const stappen = p.stappen || (d.modus === 'stappen' && !p.live ? d.stappen : null)   // een zender zoek je niet op titel
-     ;
-    if (stappen) {
+    const zoekt = !p.alleenApp && !p.live && d.modus === 'stappen';   // een zender zoek je niet op titel
+    const weg = p.stappen || (zoekt ? (prof && prof.weg) || (d.profielen.length < 2 ? d.stappen : null) : null);
+    const na = p.stappen ? p.na : !!(zoekt && prof && prof.weg);      // komt de profielkeuze nog voor deze weg?
+    const kies = () => speelAf(prof.stappen, d, '', stop, (t, f) => zeg(`Profiel ${prof.naam} kiezen`, f));
+    if (weg) {
       zeg(d.naam + ' openen', .15); await sluit(d); stop(); await openApp(d);
-      await speelAf(stappen, d, p.titel, stop, zeg);
+      if (na && prof) await kies();
+      await speelAf(weg, d, p.titel, stop, zeg);
     } else if (p.url && (d.modus === 'link' || d.modus === 'test')) {
-      zeg(d.naam + ' openen bij dit programma', .4); await (d.profiel ? sluit : sluitApp)(d); stop();
+      zeg(d.naam + ' openen bij dit programma', .4); await (prof ? sluit : sluitApp)(d); stop();
       const gelukt = await openLink(d, p.url); stop();
-      if (d.profiel) await speelAf(d.profiel, d, p.titel, stop, (t, f) => zeg('Profiel kiezen', f));
+      if (prof) await kies();
       if (d.modus === 'test') vraag = gelukt ? 'link' : 'genegeerd';
     } else {
-      zeg(d.naam + ' openen', .2); await openVers(d, stop, zeg, sluit);
+      // met een profielkeuze altijd vers beginnen, anders zijn het losse toetsen in een app die al openstaat
+      zeg(d.naam + ' openen', .2); if (prof) { await sluit(d); stop(); }
+      await openApp(d); if (prof) await kies();
       if (p.live || d.modus !== 'open') vraag = 'leer';
     }
-    S.recent = [{...p, stappen:undefined, tijd:Date.now()}, ...S.recent.filter(r => !zelfde(r, p))].slice(0, 12); bewaar();
+    if (p.alleenApp) { sluitLaag(); tril('goed'); toonBediening(d.profielen.length || d.geenProfiel ? null : {p, soort:'wie'}); return; }
+    S.recent = [{...p, stappen:undefined, na:undefined, tijd:Date.now()}, ...S.recent.filter(r => !zelfde(r, p))].slice(0, 12); bewaar();
     sluitLaag(); speelt = true; tril('goed');
     toonBediening({p, soort:vraag === 'link' ? 'vraag' : vraag ? 'leer' : 'klaar'});
   } catch (e) {
@@ -205,11 +223,15 @@ async function start(p, toch = false) {
   } finally { bezig = null; loop.af(); Native.awake(false); }
 }
 const zelfde = (a, b) => a.dienst === b.dienst && a.titel.toLowerCase() === b.titel.toLowerCase();
-/* Met een profielkeuze beginnen we altijd vers, anders zijn het losse toetsen in een app die al openstaat. */
-async function openVers(d, stop, zeg, sluit = sluitZeker) {
-  if (d.profiel) { await sluit(d); stop(); }
-  await openApp(d);
-  if (d.profiel) await speelAf(d.profiel, d, '', stop, (t, f) => zeg('Profiel kiezen', f));
+/* Welk profiel? null = geen profielen, false = afgebroken. Een favoriet onthoudt het antwoord. */
+function wieKijkt(d, p) {
+  const l = d.profielen, vast = l.find(x => x.id === p.prof);
+  if (vast || l.length < 2) return Promise.resolve(vast || l[0] || null);
+  return new Promise(ok => {
+    let uit = false; const f = S.fav.find(f => zelfde(f, p));
+    laag('Wie kijkt er?', `<p>${f ? `Zapper onthoudt dit voor ${esc(f.titel)}.` : `Kies het profiel op ${esc(d.naam)}.`}</p>${l.map((x, i) => `<button class="knop breed groot" data-wie="${i}">${esc(x.naam)}</button>`).join('')}`, () => ok(uit));
+    document.querySelectorAll('[data-wie]').forEach(b => { b.onclick = () => { uit = l[+b.dataset.wie]; if (f) { f.prof = uit.id; bewaar(); } sluitLaag(); }; });
+  });
 }
 async function speelAf(stappen, d, titel, stop, zeg) {
   // wachten op laden (na openen, OK of typen) doen we na; twijfelen tussen twee pijltjes niet
@@ -233,13 +255,15 @@ function tekenKaart() {
     vraag:`<b>Staat ${t} op je tv?</b><div class="rij">${k('ja', 'Ja', 1)}${k('nee', 'Nee')}</div>`,
     klaar:`<div class="regel"><b>${t} is gestart</b>${k('nee', 'Klopt niet')}</div>`,
     nee:`<b>Wat zie je op de tv?</b>${k('prof', 'Een keuze uit profielen')}${k('anders', `${d.naam}, maar niet ${t}`)}${k('niets', 'Er gebeurt niets')}`,
+    wie:`<b>Vraagt ${d.naam} om een profiel?</b><p>Doe het één keer voor, daarna kiest Zapper het zelf.</p><div class="rij">${k('prof', 'Ja, voordoen', 1)}${k('geenprof', 'Nee')}</div>`,
     open:`<b>${d.naam} staat nog open op de tv</b><p>Sluit de app daar eerst af. Anders drukt Zapper op het verkeerde scherm.</p><div class="rij">${k('weer', 'Afgesloten', 1)}${k('toch', 'Toch starten')}</div>`,
     leer:`<b>Zapper kent de weg naar ${t} nog niet</b><p>Doe het één keer voor, daarna gaat het vanzelf.</p><div class="rij">${k('leer', 'Voordoen', 1)}${k('open', 'Hoeft niet')}</div>`,
   })[soort] + '</section>';
   const op = (id, f) => { const b = $('#' + id); if (b) b.onclick = f; }, naar = n => { kaart = n && {p, soort:n}; tekenKaart(); };
   op('ja', () => { zet(d.id, {modus:'link'}); naar(null); meld(`${d.naam} start voortaan direct`); });
   op('nee', () => naar('nee'));
-  op('prof', () => leren(p, d, true));
+  op('prof', () => leren(p, d, {profiel:true, prof:d.profielen.find(x => x.id === p.prof)}));
+  op('geenprof', () => { zet(d.id, {geenProfiel:true}); naar(null); });
   op('anders', () => { if (d.modus === 'test' && p.url && d.vorm + 1 < d.vormen.length) { zet(d.id, {vorm:d.vorm + 1}); start(p); } else naar('leer'); });
   op('niets', () => start(p)); op('weer', () => start(p)); op('toch', () => start(p, true));
   op('leer', () => leren(p, d));
@@ -248,10 +272,11 @@ function tekenKaart() {
 
 /* ---------- voordoen ---------- */
 let opname = null;
-async function leren(p, d, profiel = false) {
+async function leren(p, d, {profiel = false, prof = null} = {}) {
   if (!await vrij() || bezig || opname) return;   // opnieuw kijken: een dubbele tik wacht hier tegelijk
+  if (!profiel) { prof = await wieKijkt(d, p); if (prof === false || bezig || opname) return; if (prof) p = {...p, prof:prof.id}; }
   const o = opname = {p, d, stappen:[], t:0, stop:false};
-  laag(profiel ? 'Kies je profiel' : 'Voordoen: ' + p.titel, `<p class="zacht" id="uitleg">${profiel ? 'Kies je profiel op de tv en tik daarna op Klaar.' : p.live ? `Kies zo nodig je profiel, ga naar <b>live tv</b> en kies <b>${esc(p.titel)}</b>. Speelt het? Tik dan op Klaar.` : 'Kies zo nodig je profiel, ga naar <b>zoeken</b>, tik op <b>Typ de titel</b> en start het programma. Dan kan Zapper voortaan alles op ' + esc(d.naam) + ' vinden.'}</p><div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart, wacht even</i></div>
+  laag(profiel ? 'Kies je profiel' : 'Voordoen: ' + p.titel, `<p class="zacht" id="uitleg">${profiel ? 'Kies je profiel op de tv en tik daarna op Klaar.' : p.live ? `${prof ? 'Ga' : 'Kies zo nodig je profiel, ga'} naar <b>live tv</b> en kies <b>${esc(p.titel)}</b>. Speelt het? Tik dan op Klaar.` : (prof ? 'Ga' : 'Kies zo nodig je profiel, ga') + ' naar <b>zoeken</b>, tik op <b>Typ de titel</b> en start het programma. Dan kan Zapper voortaan alles op ' + esc(d.naam) + (prof && d.profielen.length > 1 ? ' voor ' + esc(prof.naam) : '') + ' vinden.'}</p><div class="band" id="band"><i class="zacht">${esc(d.naam)} wordt opnieuw gestart${!profiel && prof ? ` met profiel ${esc(prof.naam)}` : ''}, wacht even</i></div>
     <div class="rij" style="margin-bottom:14px"><button class="knop" id="typ" ${profiel || p.live ? 'hidden' : ''} disabled>Typ de titel</button><button class="knop hoofd" id="af" disabled>Klaar</button></div>
     <div id="hulp"></div>${bediening()}`, () => { o.stop = true; opname = null; breekAf(); });
   const hulp = h => { const e = $('#hulp'); if (e) e.innerHTML = h ? `<section class="kaart" aria-live="polite">${h}</section>` : ''; return e; };
@@ -278,20 +303,42 @@ async function leren(p, d, profiel = false) {
     if (!o.stappen.length) return meld('Je hebt nog geen knop gebruikt');
     if (o.stappen[o.stappen.length - 1].t) return meld('Start eerst het programma op de tv, tik dan op Klaar');
     const terug = momentopname();
-    if (profiel) {
-      zet(d.id, {profiel:o.stappen}); sluitLaag(); teken(); tril('goed');
-      if (p.url && dienst(d.id).modus === 'test') toonBediening({p, soort:'vraag'}); else meld(`Zapper kiest dit profiel voortaan zelf in ${d.naam}`, terug);
-      return;
-    }
+    if (profiel) { sluitLaag(); teken(); tril('goed'); bewaarProfiel(p, d, prof, o.stappen, terug); return; }
     const overal = o.stappen.some(s => s.t);
-    if (overal) zet(d.id, {modus:'stappen', stappen:o.stappen});
-    else { let f = S.fav.find(f => zelfde(f, p)); if (!f) S.fav.unshift(f = {...p}); f.stappen = o.stappen; bewaar(); }
-    kaart = null; sluitLaag(); teken(); meld(overal ? `Geleerd: werkt nu voor alles op ${d.naam}` : `Geleerd: ${p.titel} start nu vanzelf`, terug);
+    if (overal && prof) { zetProfiel(d.id, prof.id, {weg:o.stappen}); zet(d.id, {modus:'stappen'}); }
+    else if (overal) zet(d.id, {modus:'stappen', stappen:o.stappen});
+    else { let f = S.fav.find(f => zelfde(f, p)); if (!f) S.fav.unshift(f = {...p}); f.stappen = o.stappen; f.na = !!prof; if (prof) f.prof = prof.id; bewaar(); }
+    kaart = null; sluitLaag(); teken(); meld(overal ? `Geleerd: werkt nu voor alles op ${d.naam}${prof && d.profielen.length > 1 ? ' voor ' + prof.naam : ''}` : `Geleerd: ${p.titel} start nu vanzelf`, terug);
   };
   Native.awake(true);
-  try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitZeker(d); if (o.stop) return; if (profiel && p.url && d.modus !== 'open') await openLink(d, p.url); else await openApp(d); if (o.stop) return; o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
+  try { await zorgAan(() => {}, () => { if (o.stop) throw new Error('stop'); }); await sluitZeker(d); if (o.stop) return; if (profiel && p.url && d.modus !== 'open') await openLink(d, p.url); else await openApp(d); if (o.stop) return;
+    if (!profiel && prof) await speelAf(prof.stappen, d, '', () => { if (o.stop) throw new Error('stop'); }, () => {});
+    o.t = Date.now(); $('#typ').disabled = $('#af').disabled = false; band(); }
   catch (e) { if (!o.stop) { sluitLaag(); meld(e.message); } }
   finally { Native.awake(false); }
+}
+/* Meteen bewaren; de naam en een tweede profiel zijn daarna een kleine stap */
+function bewaarProfiel(p, d, prof, stappen, terug) {
+  const verder = () => {
+    const x = dienst(d.id); sluitLaag(); teken();
+    if (!p.alleenApp && x.modus === 'test') toonBediening({p, soort:p.url ? 'vraag' : 'leer'}); else meld(`Zapper kiest het profiel voortaan zelf in ${d.naam}`);
+  };
+  if (prof) { zetProfiel(d.id, prof.id, {stappen}); p = {...p, prof:prof.id}; verder(); if (p.alleenApp) meld(`Profiel ${prof.naam} is bijgewerkt`, terug); return; }
+  const l = dienst(d.id).profielen, id = 'p' + (Math.max(0, ...l.map(x => +x.id.slice(1) || 0)) + 1), std = 'Profiel ' + (l.length + 1);
+  zetProfielen(d.id, [...l, {id, naam:std, stappen}]); p = {...p, prof:id};
+  const f = !p.alleenApp && S.fav.find(f => zelfde(f, p)); if (f) { f.prof = id; bewaar(); }
+  laag('Profiel onthouden', `<label for="pn">Van wie is dit profiel?</label><input class="veld" id="pn" maxlength="24" autocomplete="off" placeholder="Bijvoorbeeld Kind"><button class="knop hoofd breed" id="pok">Klaar</button><button class="knop breed" id="nog">Nog een profiel voordoen</button><p class="zacht" style="margin-top:12px">Bij meer profielen vraagt Zapper wie er kijkt. Een favoriet onthoudt het antwoord.</p>`);
+  const naam = () => { const n = $('#pn').value.trim(); if (n) zetProfiel(d.id, id, {naam:n}); };
+  $('#pok').onclick = () => { naam(); verder(); };
+  $('#nog').onclick = () => { naam(); leren({titel:d.naam, dienst:d.id, url:'', alleenApp:true}, dienst(d.id), {profiel:true}); };
+}
+function profielScherm(id, pid) {
+  const d = dienst(id), x = d.profielen.find(x => x.id === pid), app = {titel:d.naam, dienst:id, url:'', alleenApp:true};
+  laag(x.naam, `<label for="pn">Naam</label><input class="veld" id="pn" maxlength="24" autocomplete="off" value="${esc(x.naam)}"><button class="knop hoofd breed" id="ok">Bewaren</button>
+    <button class="knop breed" id="weer">Profielkeuze opnieuw voordoen</button><button class="knop breed" id="weg">Profiel wissen</button>`);
+  $('#ok').onclick = () => { const n = $('#pn').value.trim(); if (!n) return meld('Vul een naam in'); zetProfiel(id, pid, {naam:n}); teken(); dienstScherm(id); };
+  $('#weer').onclick = () => leren(app, d, {profiel:true, prof:x});
+  $('#weg').onclick = () => { const terug = momentopname(); zetProfielen(id, d.profielen.filter(y => y.id !== pid)); teken(); dienstScherm(id); meld(`Profiel ${x.naam} is gewist`, terug); };
 }
 const NAAM = {KEY_UP:'↑',KEY_DOWN:'↓',KEY_LEFT:'←',KEY_RIGHT:'→',KEY_ENTER:'OK',KEY_RETURN:'Terug',KEY_HOME:'Home',KEY_PLAY:'Speel',KEY_PAUSE:'Pauze'};
 function band() { const b = $('#band'); if (!b) return; b.innerHTML = opname.stappen.map(s => s.t ? '<span class="t">titel</span>' : `<span>${NAAM[s.k] || s.k.slice(4).toLowerCase()}</span>`).join('') || '<i class="zacht">Doe maar voor. Je knoppen komen hier te staan.</i>'; b.scrollLeft = 1e6; }
@@ -370,7 +417,7 @@ function updateBericht(wat, t) { haalt = false; toonUpdate(); if (wat === 'fout'
 
 /* ---------- schermen ---------- */
 let tab = 'kijk', wijzig = false;
-const tegel = (p, i, lijst) => { const d = dienst(p.dienst); return `<button class="tegel" data-${lijst}="${i}"><div class="poster" style="--k:${d.kleur}"><span>${esc(p.titel)}</span>${p.poster ? `<img src="${esc(p.poster)}" alt="" data-img>` : ''}</div><b>${esc(p.titel)}</b><small>${d.naam}${p.live ? ' live' : ''}</small></button>`; };
+const tegel = (p, i, lijst) => { const d = dienst(p.dienst); return `<button class="tegel" data-${lijst}="${i}"><div class="poster" style="--k:${d.kleur}"><span>${esc(p.titel)}</span>${p.poster ? `<img src="${esc(p.poster)}" alt="" data-img>` : ''}</div><b>${esc(p.titel)}</b><small>${d.naam}${p.live ? ' live' : ''}${d.profielen.length > 1 && d.profielen.some(x => x.id === p.prof) ? ' · ' + esc(d.profielen.find(x => x.id === p.prof).naam) : ''}</small></button>`; };
 const plusTegel = () => `<button class="tegel" data-do="nieuw"><div class="poster plus">${ico('plus')}</div><b>Toevoegen</b></button>`;
 const bediening = () => `<div class="ab"><div class="kruis"><button data-key="KEY_UP" aria-label="Omhoog">${ico('op')}</button><button data-key="KEY_LEFT" aria-label="Links">${ico('li')}</button><button class="ok" data-key="KEY_ENTER">OK</button><button data-key="KEY_RIGHT" aria-label="Rechts">${ico('re')}</button><button data-key="KEY_DOWN" aria-label="Omlaag">${ico('neer')}</button></div>
   <div class="drie"><button class="rub" data-key="KEY_RETURN" aria-label="Terug">${ico('terug')}</button><button class="rub" data-key="KEY_HOME" aria-label="Home">${ico('huis')}</button><button class="rub" data-speel aria-label="Speel of pauze">${ico('speel')}</button></div></div>`;
@@ -469,10 +516,12 @@ function toevoegen(q = '') {
 }
 function bewerk(p, i = -1) {
   const d = actief().some(x => x.id === p.dienst) || !p.dienst ? actief() : [...actief(), dienst(p.dienst)];
-  laag(i < 0 ? 'Toevoegen aan favorieten' : 'Favoriet aanpassen', `${i < 0 ? '<div class="rij"><button class="knop" id="sp">Serie of film</button><button class="knop" id="sl">Live zender</button></div>' : ''}<label for="t" id="tl"></label><input class="veld" id="t" value="${esc(p.titel)}" autocomplete="off"><label for="d">Waar staat het op?</label><select class="veld" id="d">${d.map(x => `<option value="${x.id}" ${x.id === p.dienst ? 'selected' : ''}>${x.naam}</option>`).join('')}</select>
+  laag(i < 0 ? 'Toevoegen aan favorieten' : 'Favoriet aanpassen', `${i < 0 ? '<div class="rij"><button class="knop" id="sp">Serie of film</button><button class="knop" id="sl">Live zender</button></div>' : ''}<label for="t" id="tl"></label><input class="veld" id="t" value="${esc(p.titel)}" autocomplete="off"><label for="d">Waar staat het op?</label><select class="veld" id="d">${d.map(x => `<option value="${x.id}" ${x.id === p.dienst ? 'selected' : ''}>${x.naam}</option>`).join('')}</select><div id="pl"></div>
     <div id="ul"><label for="u">Link (mag leeg)</label><input class="veld" id="u" inputmode="url" value="${esc(p.url)}" placeholder="https://" autocomplete="off"></div>
     <button class="knop hoofd breed" id="ok">Bewaren</button>${i >= 0 ? `<button class="knop breed" id="leer">${p.stappen ? 'Opnieuw voordoen' : 'Voordoen hoe je er komt'}</button>${p.stappen ? '<button class="knop breed" id="vergeet">Voorgedane stappen wissen</button>' : ''}<button class="knop breed" id="weg">Uit favorieten halen</button>` : ''}`);
   let live = !!p.live;
+  const toonProf = () => { const l = dienst($('#d').value).profielen; $('#pl').innerHTML = l.length > 1 ? `<label for="pr">Welk profiel?</label><select class="veld" id="pr"><option value="">Vraag het bij de volgende keer</option>${l.map(x => `<option value="${esc(x.id)}" ${x.id === p.prof && $('#d').value === p.dienst ? 'selected' : ''}>${esc(x.naam)}</option>`).join('')}</select>` : ''; };
+  toonProf(); $('#d').onchange = toonProf;
   const soort = l => {
     live = l; $('#tl').textContent = l ? 'Welke zender?' : 'Titel'; $('#t').placeholder = l ? 'NPO 1' : ''; $('#ul').hidden = l;
     if (i < 0) { $('#sp').classList.toggle('gekozen', !l); $('#sl').classList.toggle('gekozen', l); $('#sp').setAttribute('aria-pressed', !l); $('#sl').setAttribute('aria-pressed', l); }
@@ -482,20 +531,22 @@ function bewerk(p, i = -1) {
     const n = {...p, titel:$('#t').value.trim(), dienst:$('#d').value, url:live ? '' : $('#u').value.trim(), live};
     if (!n.titel) return meld(live ? 'Vul een zender in' : 'Vul een titel in'); if (S.fav.some((f, j) => j !== i && zelfde(f, n))) return meld('Die staat al bij je favorieten'); if (n.url && !/^https?:\/\/\S+$/.test(n.url)) return meld('Dat is geen geldige link');
     if (!n.dienst) return meld('Zet eerst een dienst aan bij Instellingen');
-    if (n.dienst !== p.dienst) { delete n.stappen; if (n.url === p.url && i >= 0) n.url = ''; }
+    if ($('#pr')) { if (n.prof !== $('#pr').value && n.stappen && !n.na) delete n.stappen; n.prof = $('#pr').value; }
+    if (n.dienst !== p.dienst) { delete n.stappen; if (!$('#pr')) delete n.prof; if (n.url === p.url && i >= 0) n.url = ''; }
     if (i < 0) S.fav.unshift(n); else S.fav[i] = n; bewaar(); sluitLaag(); Z = {q:'', lijst:null, fout:'', bezig:false}; tab = 'kijk'; teken(); if (i < 0) meld(live ? `Tik op ${n.titel} om de weg één keer voor te doen` : `${n.titel} staat bij je favorieten`);
   };
-  if (i >= 0) { $('#leer').onclick = () => leren(p, dienst(p.dienst)); $('#weg').onclick = () => { const terug = momentopname(); S.fav.splice(i, 1); bewaar(); sluitLaag(); teken(); meld(`${p.titel} is weg`, terug); }; if (p.stappen) $('#vergeet').onclick = () => { const terug = momentopname(); delete p.stappen; bewaar(); sluitLaag(); meld('Stappen gewist', terug); }; }
+  if (i >= 0) { $('#leer').onclick = () => leren(p, dienst(p.dienst)); $('#weg').onclick = () => { const terug = momentopname(); S.fav.splice(i, 1); bewaar(); sluitLaag(); teken(); meld(`${p.titel} is weg`, terug); }; if (p.stappen) $('#vergeet').onclick = () => { const terug = momentopname(); delete p.stappen; delete p.na; bewaar(); sluitLaag(); meld('Stappen gewist', terug); }; }
 }
 function dienstScherm(id) {
   const d = dienst(id);
   laag(d.naam, `<p>${{test:'Start een programma, dan ontdekt Zapper hoe het hier werkt.', link:'Zapper opent programma\'s direct.', stappen:'Zapper zoekt de titel op zoals jij het hebt voorgedaan.', open:'Zapper opent alleen de app.'}[d.modus]}</p>
-    <button class="knop breed" id="opnieuw">Alles opnieuw leren</button><button class="knop breed" id="doe">Voordoen hoe je zoekt</button><button class="knop breed" id="prof">${d.profiel ? 'Profielkeuze opnieuw voordoen' : 'Profielkeuze voordoen'}</button>${d.profiel ? '<button class="knop breed" id="profweg">Profielkeuze wissen</button>' : ''}
+    <button class="knop breed" id="opnieuw">Alles opnieuw leren</button><button class="knop breed" id="doe">Voordoen hoe je zoekt</button>
+    <h2>Profielen</h2><p class="zacht">${d.profielen.length ? 'Zapper kiest deze zelf op de tv.' : `Vraagt ${d.naam} om een profiel? Doe het dan één keer voor.`}</p>${d.profielen.map(x => `<button class="knop breed" style="text-align:left" data-profiel="${esc(x.id)}">${esc(x.naam)}</button>`).join('')}<button class="knop breed" id="prof">Profiel toevoegen</button>
     <details><summary>Als het niet werkt</summary><button class="knop breed" id="lett">Hoe Zapper de titel typt</button><label for="ids">App-code op de tv</label><input class="veld" id="ids" value="${esc(d.ids)}" autocomplete="off"><p class="zacht" style="margin-top:6px">Alleen aanpassen als de app niet opent.</p><button class="knop breed" id="ok">App-code bewaren</button></details>`);
-  $('#opnieuw').onclick = () => { const terug = momentopname(); zet(id, {modus:'test', vorm:0, stappen:null, profiel:null}); sluitLaag(); teken(); meld(`${d.naam} is gewist`, terug); };
+  $('#opnieuw').onclick = () => { const terug = momentopname(); zet(id, {modus:'test', vorm:0, stappen:null, profiel:null, profielen:[], geenProfiel:false}); sluitLaag(); teken(); meld(`${d.naam} is gewist`, terug); };
   $('#doe').onclick = () => { const p = S.fav.find(f => f.dienst === id) || S.recent.find(f => f.dienst === id); if (p) leren(p, d); else meld(`Voeg eerst een programma van ${d.naam} toe`); };
-  $('#prof').onclick = () => leren({titel:d.naam, dienst:id, url:''}, d, true);
-  if (d.profiel) $('#profweg').onclick = () => { const terug = momentopname(); zet(id, {profiel:null}); sluitLaag(); meld('Profielkeuze gewist', terug); };
+  $('#prof').onclick = () => leren({titel:d.naam, dienst:id, url:'', alleenApp:true}, d, {profiel:true});
+  document.querySelectorAll('[data-profiel]').forEach(b => { b.onclick = () => profielScherm(id, b.dataset.profiel); });
   $('#lett').onclick = () => letterbord(id);
   $('#ok').onclick = () => { const v = $('#ids').value.replace(/\s/g, ''); if (!/^[\w.]+(,[\w.]+)*$/.test(v)) return meld('Dat is geen geldige app-code'); zet(id, {ids:v, idsZelf:true}); sluitLaag(); };
 }
@@ -579,8 +630,8 @@ document.addEventListener('click', e => {
   else if (d.tab) { const m = $('#main'); tab = d.tab; wijzig = false; teken(); m.scrollTop = 0; m.classList.remove('wissel'); void m.offsetWidth; m.classList.add('wissel'); }
   else if (d.fav) wijzig ? bewerk(S.fav[+d.fav], +d.fav) : start(S.fav[+d.fav]);
   else if (d.do === 'wijzig') { wijzig = !wijzig; tekenZoek(); }
-  else if (d.recent) { const r = S.recent[+d.recent]; start({...r, stappen:(S.fav.find(f => zelfde(f, r)) || {}).stappen}); }
-  else if (d.speelz) { const p = uitZoek(d.speelz); start({...p, stappen:(S.fav.find(f => zelfde(f, p)) || {}).stappen}); }
+  else if (d.recent) { const r = S.recent[+d.recent]; start(metWeg(r)); }
+  else if (d.speelz) { const p = uitZoek(d.speelz); start(metWeg(p)); }
   else if (d.ster) {
     const opt = d.ster.split(';').map(uitZoek), al = S.fav.findIndex(f => opt.some(o => zelfde(f, o)));
     const zetFav = p => { S.fav.unshift(p); bewaar(); sluitLaag(); tekenZoek(); };
@@ -588,7 +639,7 @@ document.addEventListener('click', e => {
     else if (opt.length === 1) zetFav(opt[0]);
     else { laag('Waar kijk je dit?', `<p>${esc(opt[0].titel)} staat op meer diensten.</p>${opt.map((o, i) => `<button class="dienst breed" style="--k:${dienst(o.dienst).kleur}" id="w${i}">${dienst(o.dienst).naam}</button>`).join('')}`); opt.forEach((o, i) => { $('#w' + i).onclick = () => zetFav(o); }); }
   }
-  else if (d.app) (async () => { if (!S.tv) return zoekTv(); try { await zorgAan(meld, () => {}); await openVers(dienst(d.app), () => {}, () => {}); toonBediening(null); } catch (f) { meld(f.message); } })();
+  else if (d.app) start({titel:dienst(d.app).naam, dienst:d.app, url:'', alleenApp:true});
   else if (d.schuif) { zet(d.schuif, {aan:!dienst(d.schuif).aan}); teken(); }
   else if (d.dienst) dienstScherm(d.dienst);
   else if (d.tv) kies(d.tv);
