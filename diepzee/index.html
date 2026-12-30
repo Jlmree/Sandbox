@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diepzee</title><meta name="description" content="Een rustig duikspel: zak steeds dieper en kijk wat er in het donker zit.">
+<meta name="theme-color" content="#04141f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icoon-192.png"><link rel="apple-touch-icon" href="icoon-192.png">
+<style>
+@font-face{font-family:Pix;src:url(lib/jersey-20-latin-400-normal.woff2) format('woff2');font-weight:400 700;font-display:swap}
+:root{--nacht:#04141f;--paneel:#082433;--rand:#1d5468;--schuim:#e9fbf6;--zacht:#a3cdd2;--koper:#e79a4c;--koperd:#8d4c1f;--goud:#ffd873;--alarm:#ff7d66}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#020a10;color:var(--schuim);font:500 20px/1.2 Pix,system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--goud);outline-offset:2px}
+#spel{position:relative;height:100dvh;max-width:calc(100dvh*.62);margin:0 auto;overflow:hidden}
+#zee{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#getallen{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#getallen i{position:absolute;font-style:normal;font-weight:700;transform:translate(-50%,-50%);animation:op 1s ease-out forwards;text-shadow:0 2px 0 #02101a,0 0 6px #02101a}
+#getallen .goud{color:var(--goud);font-size:23px}#getallen .groot{color:var(--goud);font-size:34px;animation-duration:1.5s}
+@keyframes op{to{transform:translate(-50%,-260%);opacity:0}}
+#top{position:absolute;inset:0 0 auto;padding:calc(env(safe-area-inset-top) + 12px) 14px 26px;pointer-events:none;background:linear-gradient(#03131dcc,#03131d00);text-shadow:0 2px 0 #02101a}
+.kop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#geld{font-size:39px;line-height:1;font-weight:700;color:var(--goud);font-variant-numeric:tabular-nums}
+#ps{font-size:17px;color:var(--schuim);min-height:20px}
+.rechts{text-align:right;margin-left:auto}#diep{font-size:28px;line-height:1.1;font-weight:700}#zone{font-size:17px;color:var(--zacht)}
+#geluid{pointer-events:auto;width:44px;height:44px;margin:-6px -8px 0 0;flex:none;display:grid;place-items:center}#geluid svg{width:24px;height:24px}#geluid .golf{opacity:1}#geluid.uit .golf{opacity:0}#geluid .kruis{opacity:0}#geluid.uit .kruis{opacity:1}
+#lucht{margin-top:4px}
+.balk{position:relative;height:16px;background:#03131d;border:2px solid #cfeef0;box-shadow:0 2px 0 #02101a}
+#vul{height:100%;background:#7fe3e0;transform-origin:left}
+#keer{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;background:var(--koper);box-shadow:0 0 0 2px #03131d}
+.onder{display:flex;justify-content:space-between;font-size:17px;margin-top:5px}
+.krap #vul{background:var(--goud)}.te #vul{background:var(--alarm)}.krap #terugt,.te #terugt{color:var(--goud);font-weight:700}.te #terugt{color:var(--alarm)}
+#melding{position:absolute;left:14px;right:14px;top:calc(env(safe-area-inset-top) + 132px);margin:auto;width:fit-content;max-width:calc(100% - 28px);display:flex;gap:12px;align-items:center;background:#082433f2;border:2px solid var(--rand);padding:9px 14px;opacity:0;transform:translateY(-8px);transition:.25s;pointer-events:none}
+#melding.aan{opacity:1;transform:none}#melding b{display:block;font-weight:700}#melding span{color:var(--goud)}canvas{image-rendering:pixelated}#zee{image-rendering:auto}
+#beneden{position:absolute;inset:auto 0 0;padding:0 12px calc(env(safe-area-inset-bottom) + 10px);display:grid;gap:10px;pointer-events:none;background:linear-gradient(#03131d00,#03131dd9 60%)}
+#beneden>*{pointer-events:auto}
+#hint{text-align:center;text-shadow:0 2px 0 #02101a,0 0 8px #02101a;pointer-events:none;min-height:22px}
+#actie{min-height:64px;background:var(--koper);color:#2a1204;border:3px solid #ffd3a0;border-right-color:var(--koperd);border-bottom-color:var(--koperd);display:flex;align-items:center;justify-content:space-between;padding:8px 18px;width:100%}
+#actie b{font-size:30px;font-weight:700}#actie span{font-size:21px}
+#actie:active:not(:disabled){transform:translateY(2px)}
+.duikt #actie{background:#0f4a5e;color:var(--schuim);border-color:#4fa3b4 #0a2c3a #0a2c3a #4fa3b4}#actie:disabled{opacity:.75}
+#actie.dringend{background:var(--alarm)!important;color:#2a0803!important;animation:bons .7s infinite steps(2)}@keyframes bons{50%{filter:brightness(1.18)}}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{position:relative;min-height:48px;background:var(--paneel);border:2px solid var(--rand)}
+nav .aan{background:#12475a;border-color:#7fe3e0}
+nav .kan::after,nav .nieuw::after{content:"";position:absolute;top:-5px;right:-5px;width:12px;height:12px;background:var(--goud);box-shadow:0 0 0 2px #03131d}
+#blad{position:absolute;inset:auto 0 0;height:56%;background:var(--paneel);border-top:3px solid var(--rand);transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding-bottom:calc(env(safe-area-inset-bottom) + 68px)}
+#blad.open{transform:none}
+.bkop{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 0 16px}.bkop h2{font-size:26px;font-weight:700}#dicht{width:48px;height:48px;font-size:30px}
+#inhoud{overflow-y:auto;flex:1;padding:2px 12px 12px;overscroll-behavior:contain}
+.metblad #actie,.metblad #hint,.metblad #wrak{display:none}.metblad #beneden{background:var(--paneel);padding-top:8px}
+.rij{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border-bottom:2px solid #0f3547;min-height:78px}
+.pl{display:grid;place-items:center}.pl canvas,.kaart canvas{max-width:100%;height:auto}
+.mid{display:grid}.mid b{font-size:22px;font-weight:700}.mid small{font-size:17px;color:var(--zacht)}.mid em{font-style:normal;font-size:17px;color:#8fe9dc}
+.prijs{min-width:74px;text-align:center;padding:10px 8px;border:2px solid #27566a;color:var(--zacht);font-weight:700}.prijs:empty{visibility:hidden}
+.kan .prijs{background:var(--goud);border-color:#fff0bd #a8781d #a8781d #fff0bd;color:#2a1c04}
+.slot .pl canvas,.kaart.dicht canvas{filter:brightness(0);opacity:.55}.rij.gekocht .mid b{animation:koop .4s}@keyframes koop{30%{color:var(--goud)}}
+#b-log h3{font-size:21px;font-weight:700;margin:16px 0 8px}.teller,#b-log ul{color:var(--zacht)}#b-log ul{padding-left:20px}#b-log li{margin:5px 0;color:var(--schuim)}#b-log li.dicht{color:var(--zacht)}
+.kaarten{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kaart{background:#051a26;padding:12px 10px;display:grid;justify-items:center;align-content:center;gap:5px;text-align:center}.kaart small{font-size:16px;color:var(--zacht)}.wis{margin:22px 0 8px;min-height:44px;text-decoration:underline;color:var(--zacht)}
+#wrak{background:#082433f2;border:2px solid #7fe3e0;padding:12px 14px;display:grid;gap:10px}#wrak b{font-size:23px;font-weight:700}#wrak p.gevaar{color:var(--alarm)}
+.tijd{height:4px;background:#03131d}#wtijd{height:100%;background:#7fe3e0;transform-origin:left}.kn{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}.kn button{min-height:48px;background:#12475a;border:2px solid #4fa3b4}.kn #wja{background:var(--goud);color:#2a1c04;border-color:#fff0bd #a8781d #a8781d #fff0bd;font-weight:700}
+#dialoog{position:absolute;inset:0;background:#020c13b8;display:grid;place-items:center;padding:18px;z-index:5}.doos{background:var(--paneel);border:3px solid #7fe3e0;padding:22px 18px 18px;width:100%;max-width:380px;display:grid;gap:12px}.doos h2{font-size:30px;line-height:1.1}.doos p{color:var(--zacht)}#dknop{display:grid;gap:10px;margin-top:4px}#dknop button{text-align:left;min-height:52px;padding:12px 14px;background:#12475a;border:2px solid #4fa3b4}#dknop b{font-size:23px;display:block;font-weight:700}#dknop span{color:#c4e6e6;font-size:19px}
+#fout{position:absolute;inset:0;display:grid;place-items:center;padding:30px;text-align:center;background:var(--nacht);z-index:9}
+@media(prefers-reduced-motion:reduce){#blad,#melding{transition:none}#actie.dringend{animation:none}}
+b,h2,h3{font-weight:400}
+</style></head><body>
+<main id="spel"><canvas id="zee" aria-label="De zee. Tik om een lichtflits te geven."></canvas><div id="getallen" aria-hidden="true"></div>
+<header id="top"><div class="kop"><div><div id="geld">0</div><div id="ps"></div></div><div class="rechts"><div id="diep"></div><div id="zone"></div></div>
+<button id="geluid" aria-label="Geluid"><svg viewBox="0 0 12 12" fill="#e9fbf6" shape-rendering="crispEdges"><path d="M1 4h2V3h1V2h1V1h1v10H5v-1H4V9H3V8H1z"/><path class="golf" d="M8 4h1v4H8zM10 2h1v8h-1z"/><path class="kruis" d="M7 4h1v1h1v1h1V5h1V4h1v1h-1v1h-1v1h1v1h1v1h-1V8h-1V7H9v1H8v1H7V8h1V7h1V6H8V5H7z"/></svg></button></div>
+<div id="lucht" hidden><div class="balk"><div id="vul"></div><div id="keer"></div></div><div class="onder"><span id="luchtt"></span><span id="terugt"></span></div></div></header>
+<div id="melding" role="status"></div>
+<section id="blad" aria-labelledby="bladkop"><div class="bkop"><h2 id="bladkop"></h2><button id="dicht" aria-label="Sluiten">×</button></div><div id="inhoud"><div id="b-uit"></div><div id="b-ploeg"></div><div id="b-log"></div></div></section>
+<div id="beneden"><div id="hint"></div><div id="wrak" hidden><div><b id="wnaam"></b><p id="wtekst"></p></div><div class="tijd"><div id="wtijd"></div></div><div class="kn"><button id="wja">Doorzoeken</button><button id="wnee">Laat maar</button></div></div>
+<button id="actie"><b>Duik</b><span></span></button>
+<nav><button data-blad="uit">Uitrusting</button><button data-blad="ploeg">Ploeg</button><button data-blad="log">Logboek</button></nav></div>
+<div id="dialoog" role="dialog" aria-modal="true" aria-labelledby="dkop" hidden><div class="doos"><h2 id="dkop"></h2><p id="dtekst"></p><div id="dknop"></div></div></div>
+<div id="fout" hidden><p>Diepzee heeft WebGL 2 nodig voor het licht. Probeer het in een recente Chrome, Safari of Firefox.</p></div></main>
+<script type="module" src="js/main.js"></script></body></html>
