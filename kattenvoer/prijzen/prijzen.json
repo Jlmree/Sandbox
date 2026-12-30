@@ -1,5 +1,5 @@
 {
-  "bijgewerkt": "2026-12-29T14:10:00+01:00",
+  "bijgewerkt": "2026-12-30T08:30:00+01:00",
   "product": "Royal Canin Light Weight Care (droogvoer voor katten)",
   "zak": "8 kg",
   "beste": {
@@ -15,7 +15,7 @@
       "prijs": 79.49,
       "normaal": null,
       "per_kg": 9.94,
-      "actie": "prijs via vergelijker (vergelijkeven.nl, ook klarna.com € 79,49), eigen winkelpagina niet gevonden; op voorraad",
+      "actie": "prijs via vergelijker (vergelijkeven.nl, 'Beste deal'), eigen winkelpagina niet gevonden; op voorraad",
       "url": "https://www.vergelijkeven.nl/product/royal-canin-light-weight-care-kattenvoer-8-kg"
     },
     {
@@ -55,7 +55,7 @@
       "prijs": 80.95,
       "normaal": null,
       "per_kg": 10.12,
-      "actie": "'Normale prijs € 80,95' (€ 10,12/kg); op voorraad",
+      "actie": "'Normale prijs € 80,95'; op voorraad",
       "url": "https://www.petsplace.nl/royal-canin-light-weight-care-kattenvoer-m-3182550706810-pps?weight_calc=10558"
     },
     {
@@ -63,7 +63,7 @@
       "prijs": 80.99,
       "normaal": null,
       "per_kg": 10.12,
-      "actie": "eenmalige aankoop; met abonnement (autoship) € 68,84; dubbelpak 2 x 8 kg € 159,99; levertijd 1-3 werkdagen",
+      "actie": "eenmalige aankoop; met abonnement (zooplus Gemak) € 68,84; dubbelpak 2 x 8 kg € 159,99",
       "url": "https://www.zooplus.nl/shop/katten/kattenvoer_droog/royal_canin/royal_canin_gevoeligheid/25203"
     },
     {
@@ -135,7 +135,7 @@
       "prijs": 82.99,
       "normaal": null,
       "per_kg": 10.37,
-      "actie": "op voorraad (online en in 26 winkels)",
+      "actie": "op voorraad (online en in 27 winkels)",
       "url": "https://www.intratuin.nl/royal-canin-kattenvoer-light-weight-care-adult-8-kg.html"
     },
     {
@@ -143,7 +143,7 @@
       "prijs": 83.85,
       "normaal": null,
       "per_kg": 10.48,
-      "actie": "prijs via vergelijker (vergelijkeven.nl, ook klarna.com); eigen pagina niet gevonden",
+      "actie": "prijs via vergelijker (vergelijkeven.nl); eigen pagina toont geen 8 kg-prijs",
       "url": "https://www.vergelijkeven.nl/product/royal-canin-light-weight-care-kattenvoer-8-kg"
     },
     {
@@ -151,7 +151,7 @@
       "prijs": 84.1,
       "normaal": null,
       "per_kg": 10.51,
-      "actie": "verkoper Petgamma.nl; op voorraad; andere verkoper vanaf € 80,95; 2% korting bij 2 stuks; opgeslagen kopie van 27-12",
+      "actie": "verkoper Petgamma.nl; op voorraad; laagste andere verkoper € 80,95; 2% korting bij 2 stuks; opgeslagen kopie van 27-12",
       "url": "https://www.bol.com/nl/nl/p/royal-canin-light-weight-care-8-kg/9300000002357034/"
     },
     {
@@ -159,7 +159,7 @@
       "prijs": 84.2,
       "normaal": null,
       "per_kg": 10.53,
-      "actie": "eigen pagina; 10% herhaalkorting met Medpets Herhaal; voorraad onduidelijk",
+      "actie": "eigen pagina; 10% herhaalkorting met Medpets Herhaal; voorraad onduidelijk ('Tijdelijk uitverkocht' en 'Op voorraad')",
       "url": "https://www.medpets.nl/royal-canin-light-weight-care/"
     },
     {
@@ -195,27 +195,27 @@
     "voormijndier.nl",
     "petsplace.nl",
     "zooplus.nl",
+    "bitiba.nl",
     "petfooddiscount.nl",
     "hano.nl",
     "animalcenter.nl",
     "willemsedierenvoeders.nl",
     "vantoldierxl.nl",
     "zooveel.nl",
+    "deboerdierenruiter.nl",
     "intratuin.nl",
     "brekz.nl",
     "bol.com",
     "medpets.nl",
+    "pharmapets.nl",
     "royalcanin.com/nl",
     "newpharma.nl",
     "voedingvoorhondenkat.nl",
-    "deboerdierenruiter.nl",
-    "bitiba.nl",
     "welkoop.nl",
     "boerenbond.nl",
     "huisdiervoordeelshop.nl",
     "maxizoo.nl",
     "tomandco.com",
-    "pharmapets.nl",
     "hubo.be",
     "amazon.nl",
     "groenrijk.nl",
@@ -232,7 +232,8 @@
     "ah.nl",
     "flap.nl",
     "voordeelhondenshop.nl",
-    "dierenvoerkopen.nl"
+    "dierenvoerkopen.nl",
+    "petsplace.be"
   ],
   "aanbiedingen": [
     {
