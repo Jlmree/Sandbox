@@ -521,6 +521,7 @@ try{const j=DEMO?hDemo():await(await fetch('/raw',{headers:{'X-Kv':'1'},cache:'n
 if(HK!==ik)return;
 if(!j.ok)fout='De HX711 reageert niet. Controleer VCC, GND, DT (D16) en SCK (D4).';
 else if(j.vast)fout='De meting staat vast op het uiterste. Er zit waarschijnlijk een draad los op E+, E−, A− of A+, of in de ring van geel en zwart.';
+else if(j.raw===0||j.raw===-1)fout='Er komt alleen maar 0 binnen. DT en SCK zijn waarschijnlijk verwisseld, of een van die twee zit los.';
 else if(!HK.fout)hMeting(j.raw);
 }catch(e){fout='Geen verbinding met de weegschaal. Ik probeer het opnieuw…'}
 if(HK!==ik||HK.klaar)return;

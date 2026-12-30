@@ -1,4 +1,4 @@
-page.h: 59,282 bytes
+page.h: 59,357 bytes
 OK   oude berichten overgeslagen, offset 11
 OK   vreemde chat niet gekoppeld, krijgt uitleg
 OK   vreemde chat ziet geen voerstand
@@ -83,6 +83,7 @@ OK   bijgevuld terwijl de stroom eraf was: alsnog herkend
 OK   herstart met ton eraf, gevuld terug: bijgevuld
 OK   herstart met ton eraf, zelfde inhoud terug: geen valse bijvulmelding
 OK   losse draad (uiterste waarde) telt als sensorfout
+OK   DT en SCK verwisseld (steeds 0) telt als sensorfout
 OK   hoektest alleen vanaf het dashboard
 OK   hoektest geeft meetwaarde en zet meten stil
 OK   na de hoektest gaat meten vanzelf verder

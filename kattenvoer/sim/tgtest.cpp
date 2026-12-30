@@ -12,7 +12,7 @@ void EspClass::restart() {}
 int WiFiClass::status() { return WL_CONNECTED; }
 bool HX711::wait_ready_timeout(unsigned long) { return true; }
 long RAW = 0;
-long HX711::read() { return RAW; }
+long HX711::read() { return RAW == 0 ? 1 : RAW == 999999 ? 0 : RAW; }   // 999999 = verwisselde draden (steeds 0)
 uint32_t T = 1000;
 uint32_t millis() { return T; }
 time_t CLOCK = 1797900000 + 11 * 3600;   // 22-12-2026 11:40 (UTC in de test)
@@ -298,6 +298,7 @@ int main() {
   RAW = (3000 + 1900) * 20; for (int k = 0; k < 15; k++) { T += 5000; takeSample(); }
   check(!bijgevuld(), "herstart met ton eraf, zelfde inhoud terug: geen valse bijvulmelding");
   long uiterste; RAW = 8388607; check(!readRawMedian(uiterste), "losse draad (uiterste waarde) telt als sensorfout"); RAW = 0;
+  { long u; RAW = 999999; check(!readRawMedian(u), "DT en SCK verwisseld (steeds 0) telt als sensorfout"); RAW = 0; }
   // hoektest
   server.vreemd = true; handleRaw(); check(server.lastCode == 403 && !testing(), "hoektest alleen vanaf het dashboard"); server.vreemd = false;
   RAW = -12345; handleRaw(); check(server.lastCode == 200 && testing(), "hoektest geeft meetwaarde en zet meten stil");

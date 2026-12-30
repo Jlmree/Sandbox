@@ -881,6 +881,7 @@ bool readRawMedian(long& out) {
   }
   std::sort(v, v + READS_PER_SAMPLE);
   out = v[READS_PER_SAMPLE / 2];
+  if (v[0] == v[READS_PER_SAMPLE - 1] && (out == 0 || out == -1)) return false;   // steeds precies 0: DT en SCK verwisseld of los
   return out < 8388607L && out > -8388608L;   // vastgelopen op het uiterste: losse draad naar een weegcel
 }
 
