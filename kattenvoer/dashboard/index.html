@@ -177,6 +177,10 @@ a.pill{color:var(--case-t)!important}
   #tabs button.on{opacity:1;font-weight:700;border-top-color:var(--case-t)}
   #tabDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dot);margin-left:6px;vertical-align:middle}#tabDot[hidden]{display:none}
 }
+.plank{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;padding:10px;border:2px solid var(--line);border-radius:var(--r)}
+.hoek{min-height:74px;padding:9px 11px;border-radius:var(--rs);background:var(--well);border:2px solid transparent;font-size:.9em}.hoek b{display:block}.hoek.nu{border-color:var(--accent)}
+.hoek.goed span{color:var(--good)}.hoek.fout span{color:var(--crit)}.hoek span{font-weight:600}
+.htbar{height:12px;border-radius:6px;background:var(--track);overflow:hidden;margin:8px 0}.htbar i{display:block;height:100%;width:0;background:var(--accent)}
 </style>
 </head>
 <body data-t="ov">
@@ -311,6 +315,10 @@ a.pill{color:var(--case-t)!important}
     </div>
   </section>
 
+  <section class="card half" data-tab="in" id="testCard">
+    <div class="head"><h2>Hoektest</h2></div>
+    <div id="ht"></div>
+  </section>
   <section class="card half" data-tab="in">
     <details id="setup"><summary style="font-size:1em;color:var(--t1);font-weight:600;margin:0">Weegschaal instellen</summary>
     <ol>
@@ -481,6 +489,65 @@ async function tgSave(clear){if(DEMO){alert('Dit is een voorbeeld; op de echte w
 function renderNtfy(){const on=A.ntfyOn!==false;$('ntfyOnBox').hidden=!on;$('ntfyOffBox').hidden=on;
   $('ntfyBtn').textContent=on?'ntfy uitzetten':'ntfy weer aanzetten';
   $('ntfyHint').textContent=on?(A.tg&&A.tg.chats&&A.tg.chats.length?'Gebruik je alleen Telegram? Dan kun je ntfy uitzetten.':'Uitzetten kan zodra de Telegram-bot een gekoppelde chat heeft.'):''}
+/* Hoektest: zelfde gewicht op elke hoek, dan zie je per weegcel of hij werkt en goed om zit. */
+const HOEK=['Links boven','Rechts boven','Links onder','Rechts onder'],HMIN=4000;
+let HK=null;
+function hOordeel(d){ // d: verschil per hoek in meetstappen, of null als er niets gebeurde
+  const g=d.filter(x=>x!=null),a=g.map(Math.abs).sort((x,y)=>x-y),med=a.length?a[a.length>>1]:0,pos=g.filter(x=>x>0).length,neg=g.length-pos,gelijk=pos===neg&&g.length>1,m=pos>=neg?1:-1;
+  const u=d.map(x=>x==null?'geen':gelijk?'half':Math.sign(x)!==m?'om':Math.abs(x)<med*.5?'zwak':'ok');
+  const t=[],n=k=>HOEK.filter((_,i)=>u[i]===k).join(' en ').toLowerCase();
+  if(!g.length)t.push('Geen enkele hoek reageert. Kijk of de vier rode draden goed op E+, E−, A− en A+ zitten.');
+  else{
+    if(u.includes('geen'))t.push('Geen reactie: '+n('geen')+'. Controleer de soldeerpunten van die weegcel en of het dopje de grond raakt en vrij kan bewegen.');
+    if(gelijk)t.push('De helft van de hoeken telt op en de andere helft trekt af. Controleer of E+ en E− schuin tegenover elkaar zitten, en A+ en A− ook.');
+    if(u.includes('om'))t.push('Andersom aangesloten: '+n('om')+'. Wissel bij die weegcel geel en zwart om.');
+    if(u.includes('zwak'))t.push('Te zwak: '+n('zwak')+'. Zet het gewicht precies boven die hoek en test opnieuw. Blijft het zo, kijk dan of het dopje de grond goed raakt.');
+    if(!t.length)t.push('Alle vier de weegcellen werken en zitten goed om. Je kunt nu het nulpunt zetten en kalibreren.');
+  }
+  return{u,t,goed:u.every(x=>x==='ok')};
+}
+const HT={ok:'✓ werkt',geen:'✗ geen reactie',om:'✗ andersom',zwak:'! te zwak',half:'✗ klopt niet'};
+function hTeken(){
+  const e=$('ht');if(!e)return;
+  if(!HK){e.innerHTML='<div class="muted small">Test elke weegcel apart. Je hebt iets nodig van 1 tot 5 kg, zoals een vol pak water. Haal de plank eerst leeg.</div><button class="b" onclick="hStart()">Hoektest starten</button>';return}
+  const o=HK.klaar?hOordeel(HK.d):null;
+  const vak=i=>`<div class="hoek ${!HK.klaar&&HK.i===i&&HK.fase!=='nul'?'nu':''} ${o?(o.u[i]==='ok'?'goed':'fout'):''}"><b>${HOEK[i]}</b><span>${o?HT[o.u[i]]:i in HK.d?(HK.d[i]==null?'✗ geen reactie':'gemeten'):HK.i===i&&HK.fase!=='nul'?'nu testen':'…'}</span></div>`;
+  e.innerHTML=(HK.klaar?o.t.map(x=>`<div><b>${esc(x)}</b></div>`).join(''):`<div aria-live="polite"><b>${esc(HK.fout||HK.tekst)}</b></div><div class="htbar"><i id="htb"></i></div>`)+
+    `<div class="plank">${HOEK.map((_,i)=>vak(i)).join('')}</div><div class="muted small">Zoals je van bovenaf op de plank kijkt.</div>`+
+    (HK.klaar?'<button class="b" onclick="hStart()">Opnieuw testen</button> <button class="b sec" onclick="hStop()">Sluiten</button>':(HK.fase==='op'?'<button class="b sec" onclick="hGeen()">Er gebeurt niets</button> ':'')+'<button class="b sec" onclick="hStop()">Stoppen</button>');
+}
+function hFase(f){HK.fase=f;HK.r=[];HK.tekst=f==='nul'?'Plank leeg laten, even wachten…':f==='op'?'Zet het gewicht op: '+HOEK[HK.i].toLowerCase():'Gemeten. Haal het gewicht er weer af.';hTeken()}
+function hVolgende(v){HK.d[HK.i]=v;if(v==null){HK.i++;HK.i>3?hEinde():hFase('op')}else hFase('af')}
+function hEinde(){HK.klaar=true;hTeken()}
+function hGeen(){if(HK)hVolgende(null)}
+function hStop(){HK=null;hTeken()}
+function hMeting(x){ // verwerkt een meetwaarde
+  HK.r.push(x);if(HK.r.length>4)HK.r.shift();
+  const v=x-(HK.nul||0),b=$('htb');if(b&&HK.fase!=='nul')b.style.width=Math.min(100,Math.abs(v)/HMIN*25)+'%';
+  if(HK.r.length<4)return;
+  const s=[...HK.r].sort((a,b)=>a-b),mid=(s[1]+s[2])/2,rust=s[3]-s[0]<Math.max(800,Math.abs(mid-(HK.nul||0))*.06);
+  if(!rust)return;
+  if(HK.fase==='nul'){HK.nul=mid;HK.i=0;hFase('op')}
+  else if(HK.fase==='op'&&Math.abs(mid-HK.nul)>HMIN)hVolgende(mid-HK.nul);
+  else if(HK.fase==='af'&&Math.abs(mid-HK.nul)<Math.max(HMIN/2,Math.abs(HK.d[HK.i])*.15)){HK.nul=mid;HK.i++;HK.i>3?hEinde():hFase('op')}
+}
+async function hStart(){
+  const ik=HK={d:[],i:0};hFase('nul');
+  while(HK===ik&&!HK.klaar){
+    let fout='';
+    try{const j=DEMO?hDemo():await(await fetch('/raw',{headers:{'X-Kv':'1'},cache:'no-store'})).json();
+      if(HK!==ik)return;
+      if(!j.ok)fout='De HX711 reageert niet. Controleer VCC, GND, DT (D16) en SCK (D4).';
+      else if(j.vast)fout='De meting staat vast op het uiterste. Er zit waarschijnlijk een draad los op E+, E−, A− of A+, of in de ring van geel en zwart.';
+      else if(!HK.fout)hMeting(j.raw);
+    }catch(e){fout='Geen verbinding met de weegschaal. Ik probeer het opnieuw…'}
+    if(HK!==ik||HK.klaar)return;
+    if(fout!==(HK.fout||'')){HK.fout=fout;hTeken()}
+    await new Promise(k=>setTimeout(k,350));
+  }
+}
+let hT=0;function hDemo(){hT++;const op=HK.fase==='op'&&hT%12>5;return{ok:true,raw:52000+Math.random()*200+(op?21000+HK.i*900:0)}}
+hTeken();
 function saveBin(){const g=Math.round(parseFloat(v('binkg').replace(',','.'))*1000);if(!(g>=100)){alert('Vul het gewicht van de lege ton in, bijvoorbeeld 2,6.');return}act('bin','&g='+g)}
 function saveQuiet(){const mm=x=>{const[h,m]=(x||'0:0').split(':').map(Number);return h*60+m};
   act('quiet','&on='+($('qOn').checked?1:0)+'&from='+mm(v('qFrom'))+'&to='+mm(v('qTo')))}

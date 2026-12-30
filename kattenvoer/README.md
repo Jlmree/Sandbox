@@ -125,3 +125,9 @@ Alleen gekoppelde chats krijgen antwoord, en koppelen kan alleen in de 5 minuten
 - **Stroomuitval.** Is er bijgevuld terwijl de stroom eraf was, dan ziet de weegschaal dat na de herstart alsnog
   (binnen ongeveer 3 uur).
 - **Telegram stuk of bot verwijderd.** Meldingen gaan dan vanzelf weer via ntfy.
+
+## Hoektest
+
+Dashboard, tabblad **Instellen**, blok **Hoektest**: zet steeds hetzelfde gewicht (1 tot 5 kg) op elke hoek. Per weegcel
+zie je of hij werkt, geen reactie geeft, te zwak is of andersom zit. Kan ook vóór het kalibreren. Tijdens de test staat het
+gewone meten stil.

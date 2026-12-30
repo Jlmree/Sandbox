@@ -298,6 +298,10 @@ int main() {
   RAW = (3000 + 1900) * 20; for (int k = 0; k < 15; k++) { T += 5000; takeSample(); }
   check(!bijgevuld(), "herstart met ton eraf, zelfde inhoud terug: geen valse bijvulmelding");
   long uiterste; RAW = 8388607; check(!readRawMedian(uiterste), "losse draad (uiterste waarde) telt als sensorfout"); RAW = 0;
+  // hoektest
+  server.vreemd = true; handleRaw(); check(server.lastCode == 403 && !testing(), "hoektest alleen vanaf het dashboard"); server.vreemd = false;
+  RAW = -12345; handleRaw(); check(server.lastCode == 200 && testing(), "hoektest geeft meetwaarde en zet meten stil");
+  T += 16000; check(!testing(), "na de hoektest gaat meten vanzelf verder"); testAt = 0; RAW = 0;
   printf(fails ? "\n%d FOUT(EN)\n" : "\nAlles goed.\n", fails);
   return fails != 0;
 }

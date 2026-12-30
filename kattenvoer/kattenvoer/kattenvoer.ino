@@ -1295,6 +1295,21 @@ bool hostOk() {
 }
 bool fromDashboard() { return hostOk() && server.header("X-Kv") == "1"; }
 
+// Hoektest: het dashboard vraagt snel achter elkaar de kale meetwaarde op. Zolang dat loopt staat het
+// gewone meten stil, zodat testgewichten geen "ton eraf" of "bijgevuld" opleveren.
+uint32_t testAt = 0;
+bool testing() { return testAt && millis() - testAt < 15000; }
+void handleRaw() {
+  if (!fromDashboard()) { server.send(403, "text/plain", "Dit kan alleen vanaf het dashboard zelf."); return; }
+  testAt = millis() ? millis() : 1;
+  long v[3]; bool ok = true;
+  for (int i = 0; i < 3 && ok; i++) { ok = scale.wait_ready_timeout(400); if (ok) v[i] = scale.read(); }
+  if (ok) std::sort(v, v + 3);
+  bool vast = ok && (v[1] >= 8388607L || v[1] <= -8388608L);
+  server.send(200, "application/json", String("{\"ok\":") + (ok ? "true" : "false") + ",\"vast\":" + (vast ? "true" : "false") +
+              ",\"raw\":" + String(ok ? v[1] : 0L) + "}");
+}
+
 // Na opnieuw ijken zijn oude metingen niet meer vergelijkbaar.
 void forgetLevels() {
   clearBuckets(); levelRef = -1; dayMin = 1e9; hourMin = 1e9; cfg.dayRef = -1; guess.active = false;
@@ -1511,6 +1526,7 @@ void setup() {
   server.on("/api", []() { if (hostOk()) handleApi(); else server.send(403); });
   server.on("/history", []() { if (hostOk()) handleHistory(); else server.send(403); });
   server.on("/events", []() { if (hostOk()) handleEvents(); else server.send(403); });
+  server.on("/raw", handleRaw);
   server.on("/act", HTTP_POST, handleAct);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
   const char* hdrs[] = {"X-Pin", "X-Kv"};
@@ -1537,7 +1553,7 @@ void loop() {
 
   if (now - lastSample >= SAMPLE_MS) {
     lastSample = now;
-    takeSample();
+    if (!testing()) { testAt = 0; takeSample(); }
     timedTasks();
   }
   if (now - hourStart >= 3600000UL) {
