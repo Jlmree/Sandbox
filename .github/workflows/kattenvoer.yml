@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # altijd de nieuwste code, ook als deze opdracht lang in de wachtrij stond
 
       - uses: arduino/setup-arduino-cli@v2
 
@@ -89,5 +91,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add kattenvoer/firmware
           git commit -m "Kattenvoer firmware $VERSION [skip ci]" || exit 0
-          git pull --rebase
+          git pull --rebase -X theirs   # bij een botsing telt deze nieuwe build
           git push
