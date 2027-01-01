@@ -1,0 +1,12 @@
+Package: nfc-inloggen
+Version: 1.0
+Architecture: all
+Maintainer: Jlmree <jlmree@users.noreply.github.com>
+Depends: python3 (>= 3.8), python3-cryptography, libpam-modules, libpam-runtime, adduser, systemd
+Section: admin
+Priority: optional
+Homepage: https://jlmree.github.io/Sandbox/nfc-inloggen/
+Description: Inloggen met wachtwoord of met een NFC-scan op je telefoon
+ Voegt naast het wachtwoord een tweede manier van inloggen toe: een
+ gekoppelde telefoon keurt de aanvraag goed na het scannen van een sticker.
+ Het wachtwoord blijft altijd werken.

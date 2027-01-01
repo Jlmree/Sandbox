@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NFC-inloggen</title>
+<style>
+:root{color-scheme:dark;--nacht:#12211f;--vlak:#1d312e;--licht:#eaf1ef;--zacht:#a9bdb9;--geel:#f2b84b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--nacht);color:var(--licht);font:17px/1.55 system-ui,sans-serif}
+main{max-width:42rem;margin:auto;padding:2.5rem 1.25rem 4rem}
+h1{font-size:2.3rem;line-height:1.1;margin:0 0 .5rem}
+h2{font-size:1.3rem;margin:2.5rem 0 .4rem}
+p{margin:.5rem 0}.in{color:var(--zacht)}
+pre{background:#0b1614;border-radius:10px;padding:.8rem 1rem;overflow-x:auto;margin:.7rem 0;color:var(--geel)}
+code{font-family:ui-monospace,monospace;font-size:.95em}
+a{color:var(--geel)}
+.knop{display:inline-block;background:var(--geel);color:var(--nacht);font-weight:700;text-decoration:none;padding:.8rem 1.2rem;border-radius:12px;margin:.5rem 0}
+:focus-visible{outline:3px solid var(--licht);outline-offset:3px}
+.let{background:var(--vlak);border-radius:12px;padding:.9rem 1.1rem;margin:1rem 0}
+li{margin:.4rem 0}
+</style>
+</head>
+<body><main>
+<h1>NFC-inloggen</h1>
+<p class="in">Log op Linux Mint in met je wachtwoord, of door met je telefoon een sticker te scannen. Je wachtwoord blijft altijd werken.</p>
+
+<h2>1. Op je pc</h2>
+<p><a class="knop" href="nfc-inloggen.deb" download>Download voor de pc (.deb)</a></p>
+<p>Open daarna de terminal:</p>
+<pre><code>sudo apt install ~/Downloads/nfc-inloggen.deb</code></pre>
+
+<h2>2. Op je telefoon</h2>
+<p><a class="knop" href="nfc-inloggen.apk">Download voor Android (.apk)</a></p>
+<p>Open het bestand en sta installeren uit deze bron toe als Android daarom vraagt.</p>
+
+<h2>3. Koppelen</h2>
+<p>Zet telefoon en pc op hetzelfde netwerk. Start op de pc:</p>
+<pre><code>sudo nfc-inloggen koppel</code></pre>
+<p>Typ de code van je scherm over in de app.</p>
+
+<h2>4. Sticker beschrijven</h2>
+<p>Kies in de app <b>Sticker beschrijven</b> en houd je telefoon tegen een lege NTAG213- of NTAG215-sticker. Nog geen sticker? Met <b>Nu goedkeuren zonder sticker</b> kun je alles alvast proberen.</p>
+
+<h2>5. Proberen, in deze volgorde</h2>
+<p>Alleen <code>sudo</code> staat meteen aan. Zet de rest pas aan als de vorige stap werkt.</p>
+<pre><code>sudo nfc-inloggen test
+sudo -k; sudo true
+sudo nfc-inloggen aan vergrendeling
+sudo nfc-inloggen aan updates
+sudo nfc-inloggen aan inlogscherm</code></pre>
+<p>Druk bij de wachtwoordvraag op <b>Enter zonder iets te typen</b> en scan binnen 15 seconden. Eerst scannen kan ook: druk dan binnen 30 seconden op Enter.</p>
+
+<h2>Werkt er iets niet?</h2>
+<ul>
+<li>Typ gewoon je wachtwoord.</li>
+<li><code>sudo nfc-inloggen status</code> laat zien wat aanstaat.</li>
+<li><code>sudo nfc-inloggen uit inlogscherm</code> zet een onderdeel uit.</li>
+<li><code>sudo apt remove nfc-inloggen</code> haalt alles weg en zet de inloginstellingen terug.</li>
+<li>Telefoon kwijt? Zoek het nummer op met <code>status</code> en geef <code>sudo nfc-inloggen vergeet &lt;nummer&gt;</code>.</li>
+</ul>
+<div class="let">Het wachtwoord van een versleutelde schijf en je sleutelbos vallen hierbuiten. Die kunnen nog om je wachtwoord vragen.</div>
+<p class="in"><a href="https://github.com/Jlmree/Sandbox/tree/main/nfc-inloggen">Broncode en uitleg over de beveiliging</a></p>
+</main></body></html>

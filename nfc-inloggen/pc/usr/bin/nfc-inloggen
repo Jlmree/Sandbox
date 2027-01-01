@@ -1,0 +1,167 @@
+#!/usr/bin/python3 -I
+"""Bediening van NFC-inloggen."""
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+
+SOCKET = "/run/nfc-inloggen/pam.sock"
+POORT = 47600
+UITLEG = {
+    "sudo": "sudo in de terminal",
+    "vergrendeling": "het vergrendelde scherm",
+    "updates": "vensters die om je wachtwoord vragen (updates, software)",
+    "inlogscherm": "het inlogscherm na het opstarten",
+}
+HULP = """NFC-inloggen: je wachtwoord of een scan met je telefoon.
+
+  sudo nfc-inloggen koppel              je telefoon koppelen
+  sudo nfc-inloggen test                scannen proberen, zonder ergens in te loggen
+  sudo nfc-inloggen status              wat staat aan, welke telefoons
+  sudo nfc-inloggen aan  <onderdeel>    aanzetten
+  sudo nfc-inloggen uit  <onderdeel>    uitzetten
+  sudo nfc-inloggen vergeet <id>        telefoon verwijderen (id staat bij status)
+
+Onderdelen: sudo, vergrendeling, updates, inlogscherm
+Alles verwijderen: sudo apt remove nfc-inloggen"""
+
+
+def stop(tekst):
+    print(tekst, file=sys.stderr)
+    sys.exit(1)
+
+
+def vraag(**bericht):
+    s = socket.socket(socket.AF_UNIX)
+    try:
+        s.connect(SOCKET)
+    except OSError:
+        stop("De achtergronddienst draait niet. Kijk met: systemctl status nfc-inloggen")
+    s.sendall(json.dumps(bericht).encode() + b"\n")
+    for regel in s.makefile():
+        yield json.loads(regel)
+
+
+def uitvoer(*opdracht):
+    if not shutil.which(opdracht[0]):
+        return ""
+    return subprocess.run(opdracht, capture_output=True, text=True,
+                          env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"}).stdout
+
+
+def gebruiker():
+    naam = os.environ.get("SUDO_USER", "")
+    if not naam or naam == "root":
+        stop("Start dit met sudo vanuit je eigen account, niet als root.")
+    return naam
+
+
+def adressen():
+    uit = []
+    for deel in json.loads(uitvoer("ip", "-j", "-4", "addr") or "[]"):
+        if deel["ifname"] != "lo" and not deel["ifname"].startswith(("docker", "br-", "virbr", "veth")):
+            uit += [a["local"] for a in deel["addr_info"]]
+    return uit
+
+
+def wifi_waarschuwing():
+    """Wifi die pas na het inloggen verbindt, is er op het inlogscherm nog niet."""
+    for regel in uitvoer("nmcli", "-t", "-f", "UUID,TYPE", "connection", "show", "--active").splitlines():
+        uuid, _, soort = regel.partition(":")
+        if soort != "802-11-wireless":
+            continue
+        w = uitvoer("nmcli", "-g", "connection.id,connection.permissions,802-11-wireless-security.psk-flags",
+                    "connection", "show", uuid).splitlines()
+        if len(w) == 3 and (w[1].strip() or not w[2].startswith("0")):
+            print(f"\nLET OP: de wifi '{w[0]}' verbindt pas nadat je bent ingelogd. Op het inlogscherm"
+                  "\nkan je telefoon de pc dan niet bereiken. Oplossen: Netwerkverbindingen > deze wifi >"
+                  "\n  tab Algemeen: vink 'Alle gebruikers mogen verbinding maken met dit netwerk' aan"
+                  "\n  tab Wifi-beveiliging: icoontje in het wachtwoordveld > 'voor alle gebruikers opslaan'")
+
+
+def koppel():
+    wie = gebruiker()
+    if "Status: active" in uitvoer("ufw", "status") and str(POORT) not in uitvoer("ufw", "status"):
+        print("Je firewall (ufw) staat aan en houdt je telefoon tegen.")
+        if input(f"Poort {POORT} openzetten voor je thuisnetwerk? [j/n] ").strip().lower() == "j":
+            for net in ("192.168.0.0/16", "10.0.0.0/8", "172.16.0.0/12"):
+                subprocess.run(["ufw", "allow", "from", net, "to", "any", "port", str(POORT),
+                                "comment", "nfc-inloggen"], check=False)
+    for a in vraag(cmd="koppel", gebruiker=wie):
+        if "code" in a:
+            c = a["code"]
+            print(f"\nOpen de app NFC-inloggen op je telefoon en typ bij 'Koppelen' deze code:\n"
+                  f"\n      {c[:4]} {c[4:8]} {c[8:]}\n"
+                  f"\nAdres van deze pc (alleen nodig als de app hem niet vindt): {', '.join(adressen())}"
+                  f"\nDe code geldt 3 minuten. Stoppen met Ctrl+C.", flush=True)
+        elif a["status"] == "gekoppeld":
+            print(f"\nGekoppeld met {a['naam']} voor gebruiker {wie}.\n"
+                  "Beschrijf nu in de app de sticker en probeer daarna:  sudo nfc-inloggen test")
+            return
+        else:
+            stop({"verlopen": "De code is verlopen.", "te-vaak-fout": "Te vaak een foute code.",
+                  "niet-root": "Root kun je niet koppelen."}.get(a["status"], "Koppelen afgebroken.")
+                 + " Start het commando opnieuw.")
+
+
+def test():
+    for a in vraag(cmd="pam", dienst="test", gebruiker=gebruiker()):
+        if a["status"] == "wacht":
+            print("Scan nu de sticker met je telefoon (15 seconden)...", flush=True)
+        elif a["status"] == "ja":
+            return print("Gelukt: je telefoon heeft goedgekeurd.")
+        else:
+            stop("Geen goedkeuring gekregen. Is je telefoon gekoppeld en zit hij op hetzelfde netwerk?")
+
+
+def status():
+    a = next(vraag(cmd="status"))
+    print("Onderdelen:")
+    for g in a["groepen"]:
+        print(f"  {'AAN' if g in a['aan'] else 'uit'}  {g:<14} {UITLEG[g]}")
+    print("Telefoons:")
+    for t in a["telefoons"]:
+        print(f"  {t['id']}  {t['naam']}, voor {t['gebruiker']}, sinds {t['sinds']}")
+    if not a["telefoons"]:
+        print("  geen. Koppel er een met: sudo nfc-inloggen koppel")
+    with open("/etc/pam.d/common-auth") as f:
+        if "/usr/lib/nfc-inloggen/pam" not in f.read():
+            print("\nLET OP: NFC-inloggen staat niet in de inloginstellingen. Zet het aan met:\n"
+                  "  sudo pam-auth-update --enable nfc-inloggen")
+
+
+def zet(groep, aan):
+    if groep not in UITLEG:
+        stop("Kies uit: " + ", ".join(UITLEG))
+    next(vraag(cmd="zet", groep=groep, aan=aan))
+    print(f"{UITLEG[groep][0].upper()}{UITLEG[groep][1:]}: NFC staat nu {'aan' if aan else 'uit'}."
+          " Je wachtwoord blijft werken.")
+    if aan and groep == "inlogscherm":
+        wifi_waarschuwing()
+        print("\nNa inloggen met NFC kan je sleutelbos nog een keer om je wachtwoord vragen.")
+
+
+def main():
+    arg = sys.argv[1:]
+    if not arg or arg[0] in ("hulp", "help", "-h", "--help"):
+        return print(HULP)
+    if os.geteuid() != 0:
+        stop(f"Zet er sudo voor: sudo nfc-inloggen {' '.join(arg)}")
+    if arg[0] in ("koppel", "test", "status") and len(arg) == 1:
+        {"koppel": koppel, "test": test, "status": status}[arg[0]]()
+    elif arg[0] in ("aan", "uit") and len(arg) == 2:
+        zet(arg[1], arg[0] == "aan")
+    elif arg[0] == "vergeet" and len(arg) == 2 and len(arg[1]) >= 8:
+        print("Verwijderd." if next(vraag(cmd="vergeet", id=arg[1]))["aantal"] else "Die telefoon ken ik niet.")
+    else:
+        stop(HULP)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

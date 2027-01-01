@@ -1,0 +1,303 @@
+#!/usr/bin/python3 -I
+"""Achtergronddienst: praat met de telefoon (TCP/UDP 47600) en met de inlogvraag (unix-socket).
+
+Goedkeuren: de pc stuurt een eenmalig getal, de telefoon ondertekent dat met een sleutel
+die de telefoon niet kan verlaten. Een goedkeuring geldt 30 seconden en voor een keer.
+"""
+import asyncio
+import base64
+import binascii
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+import pwd
+import secrets
+import socket
+import struct
+import sys
+import time
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+POORT = int(os.environ.get("NFCI_POORT", 47600))
+STAAT = os.environ.get("NFCI_STAAT", "/var/lib/nfc-inloggen")
+SOCKET = os.environ.get("NFCI_SOCKET", "/run/nfc-inloggen/pam.sock")
+GELDIG = float(os.environ.get("NFCI_GELDIG", 30))   # seconden na de scan
+WACHT = float(os.environ.get("NFCI_WACHT", 15))     # seconden na Enter
+KOPPELTIJD = 180
+ALFABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+MAX_VERBINDINGEN = 20
+
+GROEPEN = {
+    "sudo": {"sudo", "sudo-i"},
+    "vergrendeling": {"cinnamon-screensaver", "cinnamon", "mate-screensaver",
+                      "xfce4-screensaver", "light-locker"},
+    "updates": {"polkit-1"},
+    "inlogscherm": {"lightdm", "gdm-password", "sddm"},
+}
+NAMEN = {"sudo": "sudo", "vergrendeling": "schermvergrendeling",
+         "updates": "beheervenster", "inlogscherm": "inlogscherm"}
+
+
+def nu():
+    return time.clock_gettime(time.CLOCK_BOOTTIME)   # loopt door in slaapstand
+
+
+def b64(tekst):
+    return base64.b64encode(tekst.encode()).decode()
+
+
+def groep_van(dienst):
+    return next((g for g, d in GROEPEN.items() if dienst in d), None)
+
+
+def prive_adres(adres):
+    ip = ipaddress.ip_address(adres)
+    return ip.is_private or ip.is_loopback or ip.is_link_local
+
+
+class Dienst:
+    def __init__(self):
+        self.pad = os.path.join(STAAT, "staat.json")
+        try:
+            with open(self.pad) as f:
+                self.staat = json.load(f)
+        except FileNotFoundError:
+            self.staat = {"id": secrets.token_hex(16), "aan": ["sudo"], "telefoons": {}}
+            self.bewaar()
+        self.goedgekeurd = {}   # gebruiker -> tijdstip waarop het vervalt
+        self.wachters = []      # [(gebruiker, groep, future)]
+        self.koppeling = None
+        self.verbindingen = 0
+
+    def bewaar(self):
+        nieuw = self.pad + ".nieuw"
+        with open(os.open(nieuw, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump(self.staat, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(nieuw, self.pad)
+
+    # ---- telefoon ----
+
+    async def telefoon(self, r, w):
+        adres = w.get_extra_info("peername")[0]
+        if self.verbindingen >= MAX_VERBINDINGEN or not prive_adres(adres):
+            w.close()
+            return
+        self.verbindingen += 1
+        try:
+            await asyncio.wait_for(self.gesprek(r, w, adres), 10)
+        except (asyncio.TimeoutError, OSError, ValueError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            self.verbindingen -= 1
+            w.close()
+
+    async def gesprek(self, r, w, adres):
+        if (await r.readline()).split() != [b"HALLO", b"1"]:
+            return
+        nonce = secrets.token_hex(32)
+        w.write(f"PC {self.staat['id']} {b64(socket.gethostname())} {nonce}\n".encode())
+        await w.drain()
+        deel = (await r.readline()).decode("ascii").split()
+        if len(deel) == 3 and deel[0] == "AKKOORD":
+            antwoord = self.akkoord(nonce, deel[1], deel[2], adres)
+        elif len(deel) == 4 and deel[0] == "KOPPEL":
+            antwoord = self.koppel(nonce, *deel[1:])
+        else:
+            antwoord = "FOUT begrijp-ik-niet"
+        w.write((antwoord + "\n").encode())
+        await w.drain()
+
+    def akkoord(self, nonce, sleutel_id, handtekening, adres):
+        tel = self.staat["telefoons"].get(sleutel_id)
+        if not tel:
+            print(f"Onbekende telefoon op {adres} geweigerd", flush=True)
+            return "FOUT onbekend"
+        bericht = f"nfc-inloggen:1:akkoord\n{self.staat['id']}\n{nonce}".encode()
+        try:
+            sleutel = serialization.load_der_public_key(base64.b64decode(tel["sleutel"]))
+            sleutel.verify(base64.b64decode(handtekening, validate=True), bericht,
+                           ec.ECDSA(hashes.SHA256()))
+        except (InvalidSignature, binascii.Error):
+            print(f"Ongeldige handtekening van {adres} geweigerd", flush=True)
+            return "FOUT handtekening"
+        gebruiker = tel["gebruiker"]
+        for i, (wie, groep, fut) in enumerate(self.wachters):
+            if wie == gebruiker and not fut.done():
+                del self.wachters[i]
+                fut.set_result(True)
+                print(f"{tel['naam']} keurt {groep} goed voor {gebruiker}", flush=True)
+                return "OK " + b64(NAMEN.get(groep, groep))
+        self.goedgekeurd[gebruiker] = nu() + GELDIG
+        print(f"{tel['naam']} zet een goedkeuring klaar voor {gebruiker}", flush=True)
+        return "OK -"
+
+    def koppel(self, nonce, sleutel_b64, naam_b64, mac):
+        k = self.koppeling
+        if not k or nu() > k["tot"]:
+            return "FOUT niet-aan-het-koppelen"
+        verwacht = hmac.new(
+            k["code"].encode(),
+            f"nfc-inloggen:1:koppel\n{self.staat['id']}\n{nonce}\n{sleutel_b64}\n{naam_b64}".encode(),
+            hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(verwacht, mac):
+            k["pogingen"] += 1
+            if k["pogingen"] >= 5:
+                self.stop_koppelen({"status": "te-vaak-fout"})
+            return "FOUT code"
+        der = base64.b64decode(sleutel_b64, validate=True)
+        sleutel = serialization.load_der_public_key(der)
+        if not isinstance(sleutel, ec.EllipticCurvePublicKey) or sleutel.curve.name != "secp256r1":
+            return "FOUT sleutel"
+        naam = base64.b64decode(naam_b64, validate=True).decode("utf-8", "replace")
+        naam = "".join(c for c in naam if c.isprintable())[:40] or "telefoon"
+        self.staat["telefoons"][hashlib.sha256(der).hexdigest()] = {
+            "naam": naam, "gebruiker": k["gebruiker"], "sleutel": sleutel_b64,
+            "sinds": time.strftime("%Y-%m-%d")}
+        self.bewaar()
+        bewijs = hmac.new(
+            k["code"].encode(),
+            f"nfc-inloggen:1:gekoppeld\n{self.staat['id']}\n{nonce}".encode(),
+            hashlib.sha256).hexdigest()
+        antwoord = f"OK {b64(k['gebruiker'])} {bewijs}"
+        self.stop_koppelen({"status": "gekoppeld", "naam": naam})
+        return antwoord
+
+    def stop_koppelen(self, uitslag):
+        if self.koppeling and not self.koppeling["klaar"].done():
+            self.koppeling["klaar"].set_result(uitslag)
+        self.koppeling = None
+
+    # ---- deze pc ----
+
+    async def lokaal(self, r, w):
+        cred = w.get_extra_info("socket").getsockopt(
+            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        uid = struct.unpack("3i", cred)[1]
+
+        async def zeg(**bericht):
+            w.write(json.dumps(bericht).encode() + b"\n")
+            await w.drain()
+
+        try:
+            vraag = json.loads(await asyncio.wait_for(r.readline(), 5))
+            cmd = vraag.get("cmd")
+            if cmd == "pam":
+                await self.pam(vraag, uid, r, zeg)
+            elif uid != 0:
+                await zeg(status="alleen-root")
+            elif cmd == "status":
+                await zeg(aan=self.staat["aan"], groepen=list(GROEPEN),
+                          telefoons=[{**{x: t[x] for x in ("naam", "gebruiker", "sinds")}, "id": i[:8]}
+                                     for i, t in self.staat["telefoons"].items()])
+            elif cmd == "zet" and vraag["groep"] in GROEPEN:
+                aan = set(self.staat["aan"]) - {vraag["groep"]}
+                if vraag["aan"]:
+                    aan.add(vraag["groep"])
+                self.staat["aan"] = [g for g in GROEPEN if g in aan]
+                self.bewaar()
+                await zeg(status="ok")
+            elif cmd == "vergeet":
+                weg = [i for i in self.staat["telefoons"] if i.startswith(vraag["id"])]
+                for i in weg:
+                    self.goedgekeurd.pop(self.staat["telefoons"].pop(i)["gebruiker"], None)
+                self.bewaar()
+                await zeg(aantal=len(weg))
+            elif cmd == "koppel":
+                await self.start_koppelen(vraag["gebruiker"], r, zeg)
+            else:
+                await zeg(status="fout")
+        except (asyncio.TimeoutError, OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+        finally:
+            w.close()
+
+    async def start_koppelen(self, gebruiker, r, zeg):
+        if pwd.getpwnam(gebruiker).pw_uid == 0:
+            return await zeg(status="niet-root")
+        self.stop_koppelen({"status": "afgebroken"})
+        code = "".join(secrets.choice(ALFABET) for _ in range(12))
+        k = self.koppeling = {"code": code, "gebruiker": gebruiker, "pogingen": 0,
+                              "tot": nu() + KOPPELTIJD, "klaar": asyncio.get_running_loop().create_future()}
+        await zeg(code=code, seconden=KOPPELTIJD)
+        weg = asyncio.ensure_future(r.read(1))
+        await asyncio.wait({k["klaar"], weg}, timeout=KOPPELTIJD, return_when=asyncio.FIRST_COMPLETED)
+        weg.cancel()
+        if k["klaar"].done():
+            await zeg(**k["klaar"].result())
+        else:
+            if self.koppeling is k:
+                self.koppeling = None
+            await zeg(status="verlopen")
+
+    async def pam(self, vraag, uid, r, zeg):
+        gebruiker, dienst = vraag["gebruiker"], vraag["dienst"]
+        try:
+            eigen = pwd.getpwnam(gebruiker).pw_uid
+        except KeyError:
+            return await zeg(status="nee")
+        groep = "test" if dienst == "test" and uid == 0 else groep_van(dienst)
+        mag = uid in (0, eigen) and eigen != 0
+        staat_aan = groep == "test" or groep in self.staat["aan"]
+        heeft = any(t["gebruiker"] == gebruiker for t in self.staat["telefoons"].values())
+        if not (mag and staat_aan and heeft):
+            return await zeg(status="nee")
+        if self.goedgekeurd.pop(gebruiker, 0) > nu():
+            print(f"Goedkeuring gebruikt voor {groep} door {gebruiker}", flush=True)
+            return await zeg(status="ja")
+        fut = asyncio.get_running_loop().create_future()
+        wachter = (gebruiker, groep, fut)
+        self.wachters.append(wachter)
+        try:
+            await zeg(status="wacht")
+            weg = asyncio.ensure_future(r.read(1))   # vraag afgebroken (Ctrl+C)?
+            await asyncio.wait({fut, weg}, timeout=WACHT, return_when=asyncio.FIRST_COMPLETED)
+            weg.cancel()
+            await zeg(status="ja" if fut.done() else "nee")
+        finally:
+            if wachter in self.wachters:
+                self.wachters.remove(wachter)
+            if not fut.done():
+                fut.cancel()
+
+
+class Zoeken(asyncio.DatagramProtocol):
+    def __init__(self, dienst):
+        self.dienst = dienst
+
+    def connection_made(self, transport):
+        self.transport = transport
+
+    def datagram_received(self, data, adres):
+        if data == b"NFCINLOGGEN 1?" and prive_adres(adres[0]):
+            bezig = 1 if self.dienst.koppeling else 0
+            self.transport.sendto(f"NFCINLOGGEN 1! {self.dienst.staat['id']} {bezig}".encode(), adres)
+
+
+async def main():
+    os.umask(0o077)
+    dienst = Dienst()
+    await asyncio.start_server(dienst.telefoon, "0.0.0.0", POORT, limit=2048)
+    await asyncio.get_running_loop().create_datagram_endpoint(
+        lambda: Zoeken(dienst), local_addr=("0.0.0.0", POORT))
+    try:
+        os.unlink(SOCKET)
+    except FileNotFoundError:
+        pass
+    await asyncio.start_unix_server(dienst.lokaal, SOCKET, limit=4096)
+    os.chmod(SOCKET, 0o666)   # wie er mag vragen wordt per verbinding gecontroleerd
+    print(f"Klaar op poort {POORT}", flush=True)
+    await asyncio.Event().wait()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        sys.exit(0)

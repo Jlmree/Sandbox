@@ -12,3 +12,4 @@ Aparte repo voor probeersels zonder elke keer een bieuwe repo te maken voor klei
 - [`flip7/`](flip7/) – Onofficieel scorebord voor het kaartspel Flip 7: kaarten aantikken, score wordt uitgerekend. Werkt ook offline. Live: https://jlmree.github.io/Sandbox/flip7/
 - [`zapper/`](zapper/) – Android-app: afstandsbediening voor een Samsung-tv, simpel of uitgebreid, met app-knoppen en updates vanuit de app. Installeren: https://jlmree.github.io/Sandbox/zapper/
 - [`diepzee/`](diepzee/) – Idle clicker voor de telefoon: duik steeds dieper door een pixelzee met echt licht, met zuurstof, wrakken en een ploeg die doorwerkt. Live: https://jlmree.github.io/Sandbox/diepzee/
+- [`nfc-inloggen/`](nfc-inloggen/) – Linux Mint: inloggen met je wachtwoord of door met je telefoon een NFC-sticker te scannen. Installeren: https://jlmree.github.io/Sandbox/nfc-inloggen/

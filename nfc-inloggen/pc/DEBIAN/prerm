@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ]; then
+    # Eerst uit de inloginstellingen, dan pas de bestanden weg.
+    pam-auth-update --package --remove nfc-inloggen
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --quiet --now nfc-inloggen.service || true
+    fi
+fi

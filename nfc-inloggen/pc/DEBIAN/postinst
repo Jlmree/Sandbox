@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    getent passwd nfc-inloggen >/dev/null || adduser --system --group --no-create-home \
+        --home /nonexistent --quiet nfc-inloggen
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --quiet nfc-inloggen.service
+        systemctl restart nfc-inloggen.service || true
+    fi
+    pam-auth-update --package
+    if [ -z "$2" ]; then
+        echo
+        echo "NFC-inloggen staat klaar. Koppel nu je telefoon met:  sudo nfc-inloggen koppel"
+    fi
+fi

@@ -1,0 +1,30 @@
+[Unit]
+Description=Inloggen met telefoon en NFC-sticker
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/nfc-inloggen/dienst
+User=nfc-inloggen
+Group=nfc-inloggen
+StateDirectory=nfc-inloggen
+StateDirectoryMode=0700
+RuntimeDirectory=nfc-inloggen
+RuntimeDirectoryMode=0755
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

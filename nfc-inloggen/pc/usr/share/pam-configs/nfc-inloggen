@@ -1,0 +1,6 @@
+Name: Inloggen met telefoon en NFC-sticker (naast het wachtwoord)
+Default: yes
+Priority: 200
+Auth-Type: Primary
+Auth:
+	[success=end default=ignore]	pam_exec.so quiet stdout expose_authtok /usr/lib/nfc-inloggen/pam

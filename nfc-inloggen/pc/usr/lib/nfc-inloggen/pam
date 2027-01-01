@@ -1,0 +1,49 @@
+#!/usr/bin/python3 -IS
+"""Wordt door pam_exec gestart. Afsluitcode 0 = goedgekeurd, anders telt alleen het wachtwoord.
+
+Alleen een LEEG wachtwoordveld vraagt om de telefoon; een getypt (fout) wachtwoord niet.
+Elke fout hier betekent gewoon "nee", zodat het wachtwoord altijd blijft werken.
+"""
+import json
+import os
+import select
+import socket
+import sys
+
+SOCKET = "/run/nfc-inloggen/pam.sock"
+
+
+def main():
+    if os.environ.get("PAM_TYPE") != "auth" or os.environ.get("PAM_RHOST"):
+        return 1
+    if sys.stdin.buffer.read(4096).strip(b"\0\r\n"):
+        return 1
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(2)
+    s.connect(SOCKET)
+    vraag = {"cmd": "pam", "dienst": os.environ.get("PAM_SERVICE", ""),
+             "gebruiker": os.environ.get("PAM_USER", "")}
+    s.sendall(json.dumps(vraag).encode() + b"\n")
+    ouder, rest = os.getppid(), b""
+    for _ in range(60):   # hooguit 30 seconden
+        if os.getppid() != ouder:
+            return 1      # de inlogvraag is afgebroken: geen scan meer opeten
+        if not select.select([s], [], [], 0.5)[0]:
+            continue
+        nieuw = s.recv(4096)
+        if not nieuw:
+            return 1
+        *regels, rest = (rest + nieuw).split(b"\n")
+        for regel in regels:
+            status = json.loads(regel).get("status")
+            if status != "wacht":
+                return 0 if status == "ja" else 1
+            print("Scan nu de NFC-sticker met je telefoon...", flush=True)
+    return 1
+
+
+try:
+    code = main()
+except Exception:
+    code = 1
+sys.exit(code)
